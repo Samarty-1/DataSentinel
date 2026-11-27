@@ -166,6 +166,18 @@ def _evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evaluate_agents(args: argparse.Namespace) -> int:
+    from datasentinel.agents.llm import OpenAICompatibleClient  # noqa: PLC0415
+    from datasentinel.evaluation.agents_eval import evaluate_agents  # noqa: PLC0415
+
+    client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
+    result = evaluate_agents(Path(args.data_dir), Path(args.truth), client, limit=args.limit)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    print(json.dumps(result["summary"], indent=2))
+    return 0
+
+
 def _health(settings: Settings) -> int:
     from datasentinel.observability import assess_health  # noqa: PLC0415
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
@@ -217,6 +229,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     evaluate.add_argument("--truth", required=True)
     evaluate.add_argument("--out", required=True)
     evaluate.add_argument("--calibration-days", type=int, default=14)
+    agents = sub.add_parser("evaluate-agents", help="compare LLM diagnosis with graph RCA on a campaign")
+    agents.add_argument("--data-dir", required=True)
+    agents.add_argument("--truth", required=True)
+    agents.add_argument("--out", required=True)
+    agents.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
+    agents.add_argument("--model", default="gemma-4-12b-it-qat")
+    agents.add_argument("--limit", type=int)
     health = sub.add_parser("health", help="show the latest health of every monitored node")
     health.add_argument("--data-dir")
     args = parser.parse_args(argv)
@@ -230,6 +249,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _campaign(args, settings)
     if args.command == "evaluate":
         return _evaluate(args)
+    if args.command == "evaluate-agents":
+        return _evaluate_agents(args)
     if args.command == "health":
         return _health(settings)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first
