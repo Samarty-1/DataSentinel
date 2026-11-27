@@ -26,6 +26,7 @@ maps them to code and records the deviations (ADR-0002).
 | `recovery` | Policy engine, plan validation, sandbox, executor, rollback | `services/recovery-engine`, `packages/policy-engine` |
 | `simulation` | Synthetic enterprise, workloads, chaos faults, ground truth | `simulations/*`, `services/chaos-engine` |
 | `evaluation` | Scoring against ground truth, experiment reports | `benchmarks/*`, `machine-learning/model-evaluation` |
+| `storage` | Operational store: runs, checkpoints, metrics, plans, leases, audit log | `packages/core` (persistence) |
 | `api` | FastAPI control plane | `apps/control-api` |
 | `cli` | Command-line entry point | `apps/cli` |
 
@@ -38,24 +39,27 @@ Arrows point from a package to what it may import.
 ```mermaid
 flowchart TD
   contracts --> core
-  eventlog --> core
+  storage --> contracts
+  eventlog --> contracts
   lakehouse --> core
-  ingestion --> eventlog & lakehouse & contracts
-  orchestration --> contracts & core
-  pipelines --> ingestion & lakehouse & orchestration
-  quality --> lakehouse & contracts
-  observability --> contracts
+  orchestration --> storage
+  ingestion --> eventlog & lakehouse
+  quality --> lakehouse & orchestration
+  pipelines --> ingestion & quality
+  observability --> storage
   lineage --> contracts
-  detection --> observability & contracts
-  prediction --> observability & contracts
-  rca --> detection & lineage
-  incidents --> detection & rca & lineage
-  agents --> incidents & lineage & observability
-  recovery --> lakehouse & orchestration & lineage & contracts
-  simulation --> pipelines & eventlog & lakehouse
-  evaluation --> simulation & detection & rca & recovery
-  api --> incidents & recovery & lineage & observability
+  detection --> storage
+  incidents --> lineage
+  rca --> incidents
+  agents --> rca & storage
+  recovery --> pipelines & quality & rca & incidents
+  simulation --> pipelines & lineage
+  evaluation --> simulation & detection & rca & agents
+  api --> recovery & detection & observability
 ```
+
+As built (2026-11-28): `quality` depends on `orchestration` because its checks run as a DAG task, and
+`recovery` depends on `pipelines` for the silver checkpoint stamp it restores on rollback.
 
 Hard rules, enforced by `tests/architecture/test_boundaries.py`:
 
