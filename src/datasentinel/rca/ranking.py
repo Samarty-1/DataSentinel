@@ -1,0 +1,196 @@
+"""Rank root-cause candidates for a detected incident.
+
+Candidates are the nodes that can *originate* a fault in this platform: source topics, tasks and the
+shared compute node. Every method returns hypotheses with the evidence that produced the score; none
+treats correlation or temporal order as proof, which is why the output is a ranked list with
+confidence, not a verdict.
+
+Methods (compared in ``evaluation``):
+
+``earliest``
+    Baseline: candidates ordered by the earliest alert on a node they directly produce.
+``coverage``
+    Baseline: share of alert weight explained (candidate or its descendants), most specific first.
+``pagerank``
+    Personalised PageRank on the reversed lineage graph, seeded with alert weight.
+``evidence``
+    Coverage x specificity, plus local evidence: a task's own failure/latency alerts, data-shape alerts
+    directly below a topic with a healthy ingest task, and slowdowns across many tasks for compute.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import networkx as nx
+
+from datasentinel.contracts import Alert
+from datasentinel.incidents import DetectedIncident
+from datasentinel.lineage import INFRA_NODE, LineageGraph, NodeKind, node_kind
+
+TASK_HEALTH_METRICS = ("failed", "attempts")
+TASK_LATENCY_METRICS = ("duration_s", "finish_delay_s")
+
+
+@dataclass(frozen=True)
+class Hypothesis:
+    node: str
+    score: float
+    confidence: float
+    evidence: tuple[str, ...] = field(default_factory=tuple)
+
+
+def _candidates(lineage: LineageGraph) -> list[str]:
+    return [n for n in lineage.graph.nodes if node_kind(n) in (NodeKind.TOPIC, NodeKind.TASK, NodeKind.INFRA)]
+
+
+def _weights(incident: DetectedIncident) -> dict[str, float]:
+    weights: dict[str, float] = defaultdict(float)
+    for alert in incident.alerts:
+        weights[alert.entity] = max(weights[alert.entity], min(alert.score, 10.0))
+    return dict(weights)
+
+
+def _normalise(scores: dict[str, float], evidence: dict[str, list[str]]) -> list[Hypothesis]:
+    total = sum(max(v, 0.0) for v in scores.values()) or 1.0
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [
+        Hypothesis(node, score, max(score, 0.0) / total, tuple(evidence.get(node, ())))
+        for node, score in ranked
+    ]
+
+
+def _earliest(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:
+    first: dict[str, Alert] = {}
+    for alert in sorted(incident.alerts, key=lambda a: (a.ts, -a.score)):
+        first.setdefault(alert.entity, alert)
+    scores: dict[str, float] = {}
+    evidence: dict[str, list[str]] = {}
+    origin = min(a.ts for a in incident.alerts)
+    for candidate in _candidates(lineage):
+        direct = {candidate, *lineage.graph.successors(candidate)}
+        hits = [first[n] for n in direct if n in first]
+        if hits:
+            earliest = min(hits, key=lambda a: a.ts)
+            hours_late = (earliest.ts - origin).total_seconds() / 3600
+            scores[candidate] = 1.0 / (1.0 + hours_late) + 1e-3 * earliest.score
+            evidence[candidate] = [
+                f"first alert {earliest.metric} on {earliest.entity} at {earliest.ts:%Y-%m-%d %H:%M}"
+            ]
+    return _normalise(scores, evidence)
+
+
+def _coverage(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:
+    weights = _weights(incident)
+    total = sum(weights.values()) or 1.0
+    scores: dict[str, float] = {}
+    evidence: dict[str, list[str]] = {}
+    for candidate in _candidates(lineage):
+        reach = lineage.downstream(candidate) | {candidate}
+        covered = sum(w for e, w in weights.items() if e in reach)
+        if covered:
+            # Prefer the most specific explanation: same coverage, smaller blast radius ranks higher.
+            scores[candidate] = covered / total - 1e-4 * len(reach)
+            evidence[candidate] = [f"explains {covered / total:.0%} of alert weight"]
+    return _normalise(scores, evidence)
+
+
+def _pagerank(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:
+    weights = {e: w for e, w in _weights(incident).items() if e in lineage.graph}
+    if not weights:
+        return []
+    reversed_graph = lineage.graph.reverse(copy=True)
+    rank = nx.pagerank(reversed_graph, alpha=0.85, personalization=weights)
+    candidates = set(_candidates(lineage))
+    scores = {n: v for n, v in rank.items() if n in candidates and v > 0}
+    return _normalise(scores, {n: [f"pagerank {v:.3f}"] for n, v in scores.items()})
+
+
+def _task_evidence(
+    candidate: str, lineage: LineageGraph, by_entity: dict[str, set[str]], weights: dict[str, float]
+) -> tuple[float, str | None]:
+    own = by_entity.get(candidate, set())
+    if own & set(TASK_HEALTH_METRICS):
+        return 2.0, f"own failures/retries: {sorted(own & set(TASK_HEALTH_METRICS))}"
+    if own & set(TASK_LATENCY_METRICS):
+        return 1.5, f"own latency: {sorted(own & set(TASK_LATENCY_METRICS))}"
+    inputs = set(lineage.graph.predecessors(candidate)) - {INFRA_NODE}
+    descendants_abnormal = any(e in weights for e in lineage.downstream(candidate))
+    if descendants_abnormal and not inputs & set(weights):
+        # Clean inputs, broken outputs or descendants: the transformation itself is suspect.
+        return 1.3, "inputs normal, outputs or descendants abnormal"
+    return 1.0, None
+
+
+def _topic_evidence(
+    candidate: str, lineage: LineageGraph, by_entity: dict[str, set[str]], weights: dict[str, float]
+) -> tuple[float, str | None]:
+    ingest = list(lineage.graph.successors(candidate))
+    bronze = {b for t in ingest for b in lineage.graph.successors(t)}
+    ingest_failing = any(by_entity.get(t, set()) & set(TASK_HEALTH_METRICS) for t in ingest)
+    if bronze & set(weights) and not ingest_failing:
+        return 1.5, "data-shape alerts directly below the source with a healthy ingest task"
+    return 1.0, None
+
+
+def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0.5) -> list[Hypothesis]:
+    weights = _weights(incident)
+    total = sum(weights.values()) or 1.0
+    observable = {n for n in lineage.graph.nodes if node_kind(n) in (NodeKind.TABLE, NodeKind.TASK)}
+    by_entity: dict[str, set[str]] = defaultdict(set)
+    for alert in incident.alerts:
+        by_entity[alert.entity].add(alert.metric)
+    task_signals = set(TASK_LATENCY_METRICS + TASK_HEALTH_METRICS)
+    stressed_tasks = {
+        e for e, metrics in by_entity.items() if e.startswith("task:") and metrics & task_signals
+    }
+    scores: dict[str, float] = {}
+    evidence: dict[str, list[str]] = {}
+    for candidate in _candidates(lineage):
+        reach = lineage.downstream(candidate) | {candidate}
+        covered = sum(w for e, w in weights.items() if e in reach)
+        if not covered:
+            continue
+        coverage = covered / total
+        reach_observable = reach & observable
+        alerted = {e for e in weights if e in reach_observable}
+        specificity = len(alerted) / max(len(reach_observable), 1)
+        score = coverage * specificity**beta
+        notes = [
+            f"explains {coverage:.0%} of alert weight",
+            f"{len(alerted)}/{len(reach_observable)} reachable nodes alerting",
+        ]
+        kind = node_kind(candidate)
+        if kind is NodeKind.INFRA:
+            tasks = set(lineage.graph.successors(candidate))
+            share = len(stressed_tasks & tasks) / max(len(tasks), 1)
+            if share >= 0.25:
+                score = max(score, coverage) * (1 + 2 * share)
+                notes.append(f"{share:.0%} of tasks show latency or retry alerts at once")
+            else:
+                score *= 0.1
+        else:
+            local = _task_evidence if kind is NodeKind.TASK else _topic_evidence
+            factor, note = local(candidate, lineage, by_entity, weights)
+            score *= factor
+            if note:
+                notes.append(note)
+        scores[candidate] = score
+        evidence[candidate] = notes
+    return _normalise(scores, evidence)
+
+
+METHODS: dict[str, Callable[[DetectedIncident, LineageGraph], list[Hypothesis]]] = {
+    "earliest": _earliest,
+    "coverage": _coverage,
+    "pagerank": _pagerank,
+    "evidence": _evidence,
+}
+
+
+def rank_root_causes(
+    incident: DetectedIncident, lineage: LineageGraph, method: str = "evidence"
+) -> list[Hypothesis]:
+    return METHODS[method](incident, lineage)

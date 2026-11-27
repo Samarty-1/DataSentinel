@@ -17,6 +17,8 @@ from enum import StrEnum
 
 import networkx as nx
 
+from datasentinel.contracts import TaskRun
+
 INFRA_NODE = "infra:compute"
 
 
@@ -86,24 +88,32 @@ def build_lineage(
     consumers: Mapping[str, Sequence[str]],
     *,
     criticality: Mapping[str, float] | None = None,
+    task_edge_source: str = "declared",
 ) -> LineageGraph:
+    """Edges carry ``source``: ``observed`` (recorded by task runs) or ``declared`` (configuration)."""
     graph = nx.DiGraph()
     graph.add_node(INFRA_NODE, kind=NodeKind.INFRA.value)
     for task in tasks:
         task_node = f"task:{task.task_id}"
         graph.add_node(task_node, kind=NodeKind.TASK.value)
-        graph.add_edge(INFRA_NODE, task_node)
+        graph.add_edge(INFRA_NODE, task_node, source="declared")
         for source in task.inputs:
             graph.add_node(source, kind=node_kind(source).value)
-            graph.add_edge(source, task_node)
+            graph.add_edge(source, task_node, source=task_edge_source)
         for target in task.outputs:
             graph.add_node(target, kind=node_kind(target).value)
-            graph.add_edge(task_node, target)
+            graph.add_edge(task_node, target, source=task_edge_source)
     for consumer, tables in consumers.items():
         graph.add_node(consumer, kind=NodeKind.CONSUMER.value)
         for table in tables:
-            graph.add_edge(table, consumer)
+            graph.add_edge(table, consumer, source="declared")
     for node, weight in (criticality or {}).items():
         if node in graph:
             graph.nodes[node]["criticality"] = weight
     return LineageGraph(graph)
+
+
+def observed_lineage(runs: Iterable[TaskRun], consumers: Mapping[str, Sequence[str]]) -> LineageGraph:
+    """Lineage from the inputs and outputs that task runs actually recorded."""
+    edges = {run.task_id: TaskEdges(run.task_id, run.inputs, run.outputs) for run in runs}
+    return build_lineage(edges.values(), consumers, task_edge_source="observed")

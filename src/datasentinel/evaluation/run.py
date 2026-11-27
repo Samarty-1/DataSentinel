@@ -1,0 +1,164 @@
+"""Evaluate detector and RCA configurations on a finished campaign."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from datasentinel.core.config import Settings
+from datasentinel.detection import AlertEngine, load_series
+from datasentinel.detection.multivariate import isolation_forest_alerts
+from datasentinel.evaluation.scoring import DetectionReport, bootstrap_ci, score
+from datasentinel.incidents import group_alerts
+from datasentinel.lineage.graph import observed_lineage
+from datasentinel.pipelines.dag import CONSUMERS
+from datasentinel.simulation.ground_truth import GroundTruthStore
+from datasentinel.storage import OperationalStore
+
+
+@dataclass(frozen=True)
+class DetectorConfig:
+    name: str
+    detectors: tuple[str, ...]
+    min_votes: int = 1
+    per_series: bool = True
+    false_alerts_per_series_day: float = 0.05
+
+
+DEFAULT_CONFIGS = (
+    DetectorConfig("rolling_z", ("rolling_z",)),
+    DetectorConfig("robust_z", ("robust_z",)),
+    DetectorConfig("seasonal_robust_z", ("seasonal_robust_z",)),
+    DetectorConfig("ewma", ("ewma",)),
+    DetectorConfig("cusum", ("cusum",)),
+    DetectorConfig("iqr", ("iqr",)),
+    DetectorConfig("ensemble_any", ("seasonal_robust_z", "robust_z", "cusum")),
+    DetectorConfig("ensemble_2of3", ("seasonal_robust_z", "robust_z", "cusum"), min_votes=2),
+    DetectorConfig("seasonal_pooled_only", ("seasonal_robust_z",), per_series=False),
+    DetectorConfig("isolation_forest", ("isolation_forest",)),
+)
+
+
+def _report_dict(config: DetectorConfig, report: DetectionReport, seconds: float) -> dict[str, Any]:
+    detected = [1.0 if o.detected else 0.0 for o in report.outcomes]
+    out: dict[str, Any] = {
+        "config": config.name,
+        "detectors": list(config.detectors),
+        "min_votes": config.min_votes,
+        "per_series_thresholds": config.per_series,
+        "faults": report.faults,
+        "detected": report.detected_faults,
+        "recall": report.recall,
+        "recall_ci95": bootstrap_ci(detected),
+        "alerts": report.alerts,
+        "alert_precision": report.alert_precision,
+        "incidents": report.incidents,
+        "incident_precision": report.incident_precision,
+        "false_alerts_per_series_day": report.false_alerts_per_series_day,
+        "false_incidents_per_day": report.false_incidents_per_day,
+        "median_latency_hours": report.median_latency_hours,
+        "seconds": round(seconds, 2),
+        "rca": {},
+        "per_kind": {},
+    }
+    for method in ("earliest", "coverage", "pagerank", "evidence"):
+        top1 = [1.0 if (r := o.rca_rank.get(method)) == 1 else 0.0 for o in report.outcomes if o.detected]
+        top3 = [
+            1.0 if (r := o.rca_rank.get(method)) is not None and r <= 3 else 0.0
+            for o in report.outcomes
+            if o.detected
+        ]
+        out["rca"][method] = {
+            "top1": report.top_k(method, 1),
+            "top3": report.top_k(method, 3),
+            "top1_ci95": bootstrap_ci(top1),
+            "top3_ci95": bootstrap_ci(top3),
+        }
+    kinds: dict[str, dict[str, Any]] = {}
+    for o in report.outcomes:
+        entry = kinds.setdefault(
+            o.fault.kind, {"faults": 0, "detected": 0, "latency": [], "evidence_top1": 0}
+        )
+        entry["faults"] += 1
+        if o.detected:
+            entry["detected"] += 1
+            entry["latency"].append(o.latency_hours)
+            if o.rca_rank.get("evidence") == 1:
+                entry["evidence_top1"] += 1
+    out["per_kind"] = {k: {**v, "latency": sorted(v["latency"])} for k, v in sorted(kinds.items())}
+    return out
+
+
+def evaluate_campaign(
+    data_dir: Path,
+    truth_path: Path,
+    *,
+    calibration_days: int = 14,
+    configs: Sequence[DetectorConfig] = DEFAULT_CONFIGS,
+    grace: timedelta = timedelta(hours=12),
+) -> dict[str, Any]:
+    settings = Settings(data_dir=data_dir)
+    store = OperationalStore(settings.operational_db_url)
+    truth = GroundTruthStore(truth_path)
+    try:
+        series = load_series(store)
+        if not series:
+            raise ValueError(f"no metrics in {data_dir}")
+        index = series[0].index
+        calibration_end = index[0].to_pydatetime() + timedelta(days=calibration_days)
+        eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
+        lineage = observed_lineage(store.runs(), CONSUMERS)
+        faults = truth.faults()
+        results = []
+        scored_cache: dict[tuple[str, ...], Any] = {}
+        for config in configs:
+            started = time.perf_counter()
+            engine = AlertEngine(
+                config.detectors if config.detectors != ("isolation_forest",) else ("robust_z",),
+                calibration_end=calibration_end,
+                false_alerts_per_series_day=config.false_alerts_per_series_day,
+                per_series=config.per_series,
+                min_votes=config.min_votes,
+            )
+            if config.detectors == ("isolation_forest",):
+                alerts = isolation_forest_alerts(
+                    series,
+                    calibration_end=calibration_end,
+                    false_alerts_per_entity_day=config.false_alerts_per_series_day,
+                )
+            else:
+                if config.detectors not in scored_cache:
+                    scored_cache[config.detectors] = engine.score(series)
+                scored = scored_cache[config.detectors]
+                engine.fit(scored)
+                alerts = engine.alerts(scored)
+            incidents = group_alerts(alerts, lineage)
+            report = score(
+                alerts,
+                incidents,
+                faults,
+                lineage,
+                series=len(series),
+                eval_start=calibration_end,
+                eval_end=eval_end,
+                grace=grace,
+            )
+            results.append(_report_dict(config, report, time.perf_counter() - started))
+        return {
+            "data_dir": str(data_dir),
+            "series": len(series),
+            "hours": len(index),
+            "calibration_end": calibration_end.isoformat(),
+            "eval_end": eval_end.isoformat(),
+            "grace_hours": grace.total_seconds() / 3600,
+            "faults_in_eval": sum(1 for f in faults if f.start >= calibration_end),
+            "held_out_faults": sum(1 for f in faults if f.held_out),
+            "results": results,
+        }
+    finally:
+        store.close()
+        truth.close()

@@ -100,6 +100,72 @@ def _simulate(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _campaign(args: argparse.Namespace, settings: Settings) -> int:
+    from datasentinel.simulation.campaign import CampaignSpec, run_campaign  # noqa: PLC0415
+    from datasentinel.simulation.enterprise import EnterpriseConfig  # noqa: PLC0415
+
+    if settings.event_log_path.exists():
+        print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
+        return 2
+    spec = CampaignSpec(
+        name=args.name, seed=args.seed, incidents=args.incidents, combined_rate=args.combined_rate
+    )
+    config = EnterpriseConfig(
+        seed=args.seed,
+        start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
+        base_orders_per_hour=args.orders_per_hour,
+    )
+    started = time.perf_counter()
+
+    def progress(day: int, sim: object) -> None:
+        print(
+            json.dumps(
+                {
+                    "day": day,
+                    "sim_time": getattr(sim, "now").isoformat(),  # noqa: B009
+                    "wall_s": round(time.perf_counter() - started, 1),
+                }
+            ),
+            flush=True,
+        )
+
+    plan = run_campaign(spec, settings, Path(args.truth), config, on_day=progress)
+    print(
+        json.dumps(
+            {
+                "campaign": plan.name,
+                "faults": len(plan.faults),
+                "combined": len(plan.combined_ids),
+                "wall_s": round(time.perf_counter() - started, 1),
+            }
+        )
+    )
+    return 0
+
+
+def _evaluate(args: argparse.Namespace) -> int:
+    from datasentinel.evaluation.run import evaluate_campaign  # noqa: PLC0415
+
+    result = evaluate_campaign(Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    columns = ("recall", "alertP", "incP", "FA/s/d", "lat_h", "ev@1", "ev@3")
+    print(f"{'config':22} " + " ".join(f"{c:>7}" for c in columns))
+    for r in result["results"]:
+        ev = r["rca"]["evidence"]
+        values = (
+            r["recall"],
+            r["alert_precision"],
+            r["incident_precision"],
+            r["false_alerts_per_series_day"],
+            r["median_latency_hours"],
+            ev["top1"],
+            ev["top3"],
+        )
+        print(f"{r['config']:22} " + " ".join(f"{v:7.3f}" for v in values))
+    return 0
+
+
 def _health(settings: Settings) -> int:
     from datasentinel.observability import assess_health  # noqa: PLC0415
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
@@ -137,6 +203,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     simulate.add_argument("--start", default="2026-01-05T00:00:00")
     simulate.add_argument("--orders-per-hour", type=float, default=120.0)
     simulate.add_argument("--resume-ok", action="store_true", help=argparse.SUPPRESS)
+    campaign = sub.add_parser("campaign", help="run the enterprise with a planned fault campaign")
+    campaign.add_argument("--name", required=True)
+    campaign.add_argument("--data-dir", required=True)
+    campaign.add_argument("--truth", required=True, help="ground-truth SQLite path, outside --data-dir")
+    campaign.add_argument("--seed", type=int, required=True)
+    campaign.add_argument("--incidents", type=int, default=26)
+    campaign.add_argument("--combined-rate", type=float, default=0.0)
+    campaign.add_argument("--start", default="2026-01-05T00:00:00")
+    campaign.add_argument("--orders-per-hour", type=float, default=120.0)
+    evaluate = sub.add_parser("evaluate", help="score detectors and RCA on a finished campaign")
+    evaluate.add_argument("--data-dir", required=True)
+    evaluate.add_argument("--truth", required=True)
+    evaluate.add_argument("--out", required=True)
+    evaluate.add_argument("--calibration-days", type=int, default=14)
     health = sub.add_parser("health", help="show the latest health of every monitored node")
     health.add_argument("--data-dir")
     args = parser.parse_args(argv)
@@ -146,6 +226,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _info(settings)
     if args.command == "simulate":
         return _simulate(args, settings)
+    if args.command == "campaign":
+        return _campaign(args, settings)
+    if args.command == "evaluate":
+        return _evaluate(args)
     if args.command == "health":
         return _health(settings)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first

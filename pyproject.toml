@@ -77,7 +77,7 @@ packages = ["datasentinel"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*"]
+module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*", "pandas.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
