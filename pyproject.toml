@@ -1,0 +1,93 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datasentinel"
+version = "0.1.0"
+description = "Autonomous data reliability platform: observe, detect, diagnose and recover data pipelines"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+    "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
+    "pyarrow>=20",
+    "duckdb>=1.3",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "scipy>=1.14",
+    "statsmodels>=0.14",
+    "scikit-learn>=1.6",
+    "networkx>=3.4",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pyyaml>=6",
+    "sqlalchemy>=2.0",
+    "prometheus-client>=0.21",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6",
+    "hypothesis>=6.120",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-PyYAML",
+    "httpx>=0.28",
+]
+
+[project.scripts]
+datasentinel = "datasentinel.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+datasentinel = ["py.typed", "**/*.yaml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "S", "BLE", "TRY", "DTZ"]
+ignore = [
+    "PLR0913",  # domain constructors legitimately take many arguments
+    "PLR2004",  # magic values are fine in tests and thresholds documented inline
+    "TRY003",   # descriptive exception messages
+    "S311",     # random is used for seeded simulation, not cryptography
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "S608"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["datasentinel"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: long-running scenario or benchmark tests",
+]
+filterwarnings = [
+    "error",
+    # pyiceberg 0.12 emits these from its own code paths; they are not actionable here
+    "ignore::DeprecationWarning:pyiceberg.*",
+    "ignore::UserWarning:pyiceberg.*",
+]
+
+[tool.coverage.run]
+source = ["datasentinel"]
+branch = true

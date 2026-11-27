@@ -6,14 +6,14 @@ Status: `todo`, `doing`, `done`, `blocked`. IDs are stable; dependencies refer t
 
 | ID | Item | Depends on | Status |
 |---|---|---|---|
-| F-1 | `pyproject.toml`, src layout, ruff, mypy, pytest config | | todo |
-| F-2 | `core.config`: typed settings per profile, no secrets in code | F-1 | todo |
-| F-3 | `core.clock`: `SystemClock`, `SimulatedClock` | F-1 | todo |
-| F-4 | `core.ids`, `core.errors`, structured JSON logging | F-1 | todo |
-| F-5 | `core.metrics`: in-process registry with Prometheus exposition | F-1 | todo |
-| F-6 | `contracts`: records, runs, metric points, alerts, incidents | F-1 | todo |
-| F-7 | Architecture boundary test | F-1 | todo |
-| F-8 | GitHub Actions workflow (lint, types, tests) | F-1 | todo |
+| F-1 | `pyproject.toml`, src layout, ruff, mypy, pytest config | | done |
+| F-2 | `core.config`: typed settings per profile, no secrets in code | F-1 | done |
+| F-3 | `core.clock`: `SystemClock`, `SimulatedClock` | F-1 | done |
+| F-4 | `core.ids`, `core.errors`, structured JSON logging | F-1 | done |
+| F-5 | `core.metrics`: in-process registry with Prometheus exposition | F-1 | done |
+| F-6 | `contracts`: records, runs, metric points, alerts, incidents | F-1 | done |
+| F-7 | Architecture boundary test | F-1 | done |
+| F-8 | GitHub Actions workflow (lint, types, tests) | F-1 | done |
 
 ## Phase 2 — Data platform
 
