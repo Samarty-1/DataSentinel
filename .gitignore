@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.hypothesis/
+
+# Runtime data (warehouses, event logs, operational stores, ground truth)
+var/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Models and large artefacts
+*.pt
+*.onnx
+*.joblib
+mlruns/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dashboard/dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
