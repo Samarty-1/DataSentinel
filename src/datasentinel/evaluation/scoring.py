@@ -104,7 +104,8 @@ def score(
     grace: timedelta = timedelta(hours=12),
     methods: Sequence[str] = ("earliest", "coverage", "pagerank", "evidence"),
 ) -> DetectionReport:
-    faults = [f for f in faults if f.start >= eval_start]
+    # Only faults that began inside the evaluated period count (a campaign may still be running).
+    faults = [f for f in faults if eval_start <= f.start < eval_end]
     tp_ids = {a.alert_id for a in alerts if any(matches(a, f, grace) for f in faults)}
     incident_of = {a.alert_id: inc for inc in incidents for a in inc.alerts}
     outcomes = []

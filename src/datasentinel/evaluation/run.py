@@ -155,7 +155,7 @@ def evaluate_campaign(
             "calibration_end": calibration_end.isoformat(),
             "eval_end": eval_end.isoformat(),
             "grace_hours": grace.total_seconds() / 3600,
-            "faults_in_eval": sum(1 for f in faults if f.start >= calibration_end),
+            "faults_in_eval": sum(1 for f in faults if calibration_end <= f.start < eval_end),
             "held_out_faults": sum(1 for f in faults if f.held_out),
             "results": results,
         }
