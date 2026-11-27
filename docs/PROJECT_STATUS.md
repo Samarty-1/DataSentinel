@@ -11,8 +11,7 @@ Phases 0–8 and 10 are built in the native development profile. Two 74–77-day
 (`tune`, `heldout`) have been run and scored. Phases 9, 11 and 12 are not started, and phase 13 is
 partial. Results and target misses: [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
-The repository is local only. No GitHub repository exists and nothing has been pushed (owner
-decision).
+Repository: private, https://github.com/Samarty-1/DataSentinel (created and pushed 2026-11-28).
 
 ## Environment (inspected 2026-11-28)
 
@@ -44,9 +43,10 @@ TypeScript 5.9.
 
 ## Tests and checks
 
-As of commit `05f0d67`: 120 tests pass in 306 s (unit, property, integration, architecture), line+branch coverage 79%. `ruff check`, `ruff format --check` and `mypy --strict` are
-clean. The CI workflow (lint, types, tests on Ubuntu and Windows × Python 3.12/3.13, pip-audit,
-dashboard build) is written but has never run, because there is no remote repository.
+As of commit `05f0d67` (unchanged since): 120 tests pass in 306 s (unit, property, integration, architecture), line+branch coverage 79%. `ruff check`, `ruff format --check` and `mypy --strict` are
+clean. CI (lint, types, tests on Ubuntu and Windows × Python 3.12/3.13, pip-audit, dashboard build) is
+green on GitHub Actions as of run 46083504751. The first run failed on an environment-dependent
+mypy ignore in `lakehouse/expressions.py`, fixed in the next commit.
 
 ## Headline results
 
@@ -72,7 +72,7 @@ See `docs/benchmarks/RESULTS.md`. Primary configuration frozen before held-out s
 | Campaign-scale recovery *execution* benchmark | Not built; decisions are scored offline, execution only in integration tests |
 | Stuck-partition fault | Not built (backlog C-3) |
 | LICENSE | Owner decision |
-| GitHub repository, push, CI runs | Owner decision |
+| Public visibility | Owner decision (repository is private) |
 
 ## Known defects
 
@@ -100,7 +100,7 @@ See `docs/benchmarks/RESULTS.md`. Primary configuration frozen before held-out s
    evidence ranker is tested on failure modes it was not designed around.
 2. Replace the per-series alert budget with a platform-wide incident budget.
 3. Online recovery planning during campaigns, scoring execution as well as decisions.
-4. Owner decisions: licence, GitHub repository, Docker (unblocks phase 11).
+4. Owner decisions: licence, public visibility, Docker (unblocks phase 11).
 
 ## Commits
 
