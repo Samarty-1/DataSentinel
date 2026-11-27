@@ -21,3 +21,32 @@ Data sets:
 
 Campaign results are appended below as they are produced, each with the configuration frozen at the
 time.
+
+### Trial 6: tune campaign evaluation (2026-11-28)
+
+`datasentinel evaluate` on `campaign-tune` (26 faults, 2 per kind, 189 series, calibration ends
+2026-01-19, scored to 2026-03-19). Raw output: `docs/benchmarks/results/tune.json`.
+
+| Config | Recall | Alert precision | Incident precision | False alerts / series / day | RCA evidence top-1 / top-3 |
+|---|---|---|---|---|---|
+| rolling_z | 0.962 | 0.648 | 0.412 | 0.024 | 0.36 / 0.88 |
+| robust_z | 0.769 | 0.836 | 0.468 | 0.005 | 0.35 / 1.00 |
+| seasonal_robust_z | 0.962 | 0.706 | 0.448 | 0.016 | 0.40 / 0.92 |
+| ewma | 0.923 | 0.499 | 0.380 | 0.019 | 0.38 / 0.96 |
+| cusum | 0.885 | 0.470 | 0.548 | 0.140 | 0.35 / 0.70 |
+| iqr | 0.769 | 0.851 | 0.468 | 0.004 | 0.30 / 1.00 |
+| ensemble_any | 0.962 | 0.472 | 0.475 | 0.150 | 0.36 / 0.68 |
+| ensemble_2of3 | 0.846 | 0.756 | 0.489 | 0.010 | 0.36 / 0.91 |
+| seasonal_pooled_only | 1.000 | 0.436 | 0.286 | 0.055 | 0.42 / 0.89 |
+| isolation_forest | 1.000 | 0.219 | 1.000* | 0.222 | 0.08 / 0.19 |
+
+\* Degenerate: Isolation Forest alerts so often that every alert merges into one incident spanning
+the whole evaluation, so recall 1.0 and incident precision 1.0 are artefacts, not skill.
+
+**Frozen before the held-out run (no further changes to detectors, thresholds, grouping or RCA):**
+primary configuration `seasonal_robust_z` with per-series thresholds and the `evidence` RCA ranker.
+Reason: joint-highest recall among non-degenerate configs, higher alert precision than the other
+0.96-recall config (`rolling_z`), within the false-alert budget, and best top-1 among
+single detectors. No configuration meets both the recall (≥ 0.90) and precision (≥ 0.85) targets on
+tune; this is recorded as a miss rather than tuned away. All ten configs are still reported on the
+held-out set, but targets are judged on the frozen primary only.
