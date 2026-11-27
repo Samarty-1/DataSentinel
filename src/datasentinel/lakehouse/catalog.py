@@ -17,8 +17,10 @@ from typing import Any
 import pyarrow as pa
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.exceptions import NamespaceAlreadyExistsError, NoSuchTableError
-from pyiceberg.expressions import AlwaysTrue, BooleanExpression, In
+from pyiceberg.expressions import AlwaysTrue, BooleanExpression
 from pyiceberg.table import Table
+
+from datasentinel.lakehouse.expressions import col_in
 
 NAMESPACES = ("bronze", "silver", "gold", "ops")
 
@@ -102,9 +104,14 @@ class Lakehouse:
         table = self.table(identifier)
         table.overwrite(
             self._conform(table, data),
-            # pyiceberg types In.__new__ in a way mypy misreads; the call matches its runtime signature.
-            overwrite_filter=In(column, literals=[v.isoformat() for v in sorted(wanted)]),  # type: ignore[call-arg]
+            overwrite_filter=col_in(column, sorted(wanted)),
         )
+        return self.current_snapshot_id(identifier)
+
+    def overwrite_all(self, identifier: str, data: pa.Table) -> int | None:
+        """Atomically replace the whole table's contents (snapshot models)."""
+        table = self.table(identifier)
+        table.overwrite(self._conform(table, data))
         return self.current_snapshot_id(identifier)
 
     # reads -----------------------------------------------------------------------------------
