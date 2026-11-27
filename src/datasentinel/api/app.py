@@ -11,9 +11,11 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from datasentinel import __version__
@@ -87,7 +89,13 @@ class Approval(BaseModel):
     approver: str
 
 
-def create_app(settings: Settings, *, keys: KeyRing | None = None, per_minute: int = 120) -> FastAPI:
+def create_app(
+    settings: Settings,
+    *,
+    keys: KeyRing | None = None,
+    per_minute: int = 120,
+    dashboard_dir: Path | None = None,
+) -> FastAPI:
     ring = keys or KeyRing.from_env()
     limiter = RateLimiter(per_minute)
     platform = Platform(settings)
@@ -104,6 +112,9 @@ def create_app(settings: Settings, *, keys: KeyRing | None = None, per_minute: i
 
     _register_reads(app, platform, settings, telemetry, viewer)
     _register_recovery(app, platform, telemetry, viewer, operator, admin)
+    if dashboard_dir is not None and (dashboard_dir / "index.html").exists():
+        # Mounted last so every /api route takes precedence over static files.
+        app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
     return app
 
 

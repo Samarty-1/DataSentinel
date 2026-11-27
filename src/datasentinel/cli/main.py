@@ -178,6 +178,19 @@ def _evaluate_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+def _serve(args: argparse.Namespace, settings: Settings) -> int:
+    import uvicorn  # noqa: PLC0415
+
+    from datasentinel.api.app import create_app  # noqa: PLC0415
+
+    dist = (
+        Path(args.dashboard) if args.dashboard else Path(__file__).resolve().parents[3] / "dashboard" / "dist"
+    )
+    app = create_app(settings, dashboard_dir=dist)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def _health(settings: Settings) -> int:
     from datasentinel.observability import assess_health  # noqa: PLC0415
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
@@ -236,6 +249,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     agents.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
     agents.add_argument("--model", default="gemma-4-12b-it-qat")
     agents.add_argument("--limit", type=int)
+    serve = sub.add_parser("serve", help="run the control-plane API and dashboard")
+    serve.add_argument("--data-dir")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--dashboard", help="built dashboard directory (default: dashboard/dist)")
     health = sub.add_parser("health", help="show the latest health of every monitored node")
     health.add_argument("--data-dir")
     args = parser.parse_args(argv)
@@ -251,6 +269,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _evaluate(args)
     if args.command == "evaluate-agents":
         return _evaluate_agents(args)
+    if args.command == "serve":
+        return _serve(args, settings)
     if args.command == "health":
         return _health(settings)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first
