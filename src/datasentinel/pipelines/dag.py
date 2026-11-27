@@ -19,7 +19,8 @@ from datasentinel.pipelines.gold import (
     ShipmentSla,
     ensure_gold_tables,
 )
-from datasentinel.pipelines.silver import EntitySpec, SilverBuilder, load_entities
+from datasentinel.pipelines.silver import CONTRACTS_DIR, EntitySpec, SilverBuilder, load_entities
+from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.storage import OperationalStore
 
 DAG_ID = "enterprise_hourly"
@@ -137,5 +138,14 @@ def build_enterprise_dag(
             outputs=("gold.shipment_sla",),
         ),
     ]
+    tasks.append(
+        Task(
+            "quality_checks",
+            QualityChecks(lakehouse, QualityRules.load(CONTRACTS_DIR.parent / "rules.yaml")),
+            upstream=tuple(f"silver_{name}" for name in entities),
+            inputs=tuple(spec.silver_table for spec in entities.values()),
+            retries=1,
+        )
+    )
     pipelines.dag = DAG(DAG_ID, tasks)
     return pipelines

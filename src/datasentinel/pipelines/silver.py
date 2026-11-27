@@ -23,6 +23,7 @@ from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.expressions import col_ge, col_in
 from datasentinel.lakehouse.query import duck
 from datasentinel.orchestration import TaskContext, TaskResult
+from datasentinel.quality import profile_batch
 from datasentinel.storage import OperationalStore
 
 CONTRACTS_DIR = Path(__file__).with_name("contracts")
@@ -118,6 +119,7 @@ class SilverBuilder:
             )
         self.store.set_checkpoint(self.checkpoint_name, _advance(checkpoint, bronze), ctx.interval_end)
         late = sum(1 for d in (r["event_date"] for r in valid) if d < ctx.interval_start.date())
+        profile = profile_batch(entity, new_valid, self.spec.contract, ctx.interval_end)
         return TaskResult(
             rows_in=bronze.num_rows,
             rows_out=len(valid),
@@ -129,7 +131,8 @@ class SilverBuilder:
                 late=late,
                 partitions=len(valid_dates),
                 dupes=dupes,
-            ),
+            )
+            + tuple(profile),
             meta={"dates": [d.isoformat() for d in valid_dates], "entity": entity},
         )
 

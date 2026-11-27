@@ -5,10 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+from collections import Counter
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
 
 from datasentinel import __version__
 from datasentinel.core.config import Settings
+
+
+def _settings(args: argparse.Namespace) -> Settings:
+    return Settings(data_dir=Path(args.data_dir)) if getattr(args, "data_dir", None) else Settings()
 
 
 def _info(settings: Settings) -> int:
@@ -29,15 +37,117 @@ def _info(settings: Settings) -> int:
     return 0
 
 
+def _simulate(args: argparse.Namespace, settings: Settings) -> int:
+    from datasentinel.contracts import RunStatus  # noqa: PLC0415 - keep `info` import-light
+    from datasentinel.simulation.enterprise import EnterpriseConfig  # noqa: PLC0415
+    from datasentinel.simulation.runner import Simulation  # noqa: PLC0415
+
+    if settings.event_log_path.exists() and not args.resume_ok:
+        print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
+        return 2
+    config = EnterpriseConfig(
+        seed=args.seed,
+        start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
+        base_orders_per_hour=args.orders_per_hour,
+    )
+    sim = Simulation(settings, config)
+    started = time.perf_counter()
+    try:
+        for day in range(args.days):
+            day_start = time.perf_counter()
+            results = sim.run(24)
+            failed = sum(1 for r in results if not r.succeeded)
+            print(
+                json.dumps(
+                    {
+                        "day": day + 1,
+                        "sim_time": sim.now.isoformat(),
+                        "hours_with_failures": failed,
+                        "wall_s": round(time.perf_counter() - day_start, 1),
+                    }
+                ),
+                flush=True,
+            )
+        runs = sim.store.runs()
+        rule_failures = Counter(
+            p.metric.removeprefix("rule_failed.")
+            for p in sim.store.metrics()
+            if p.metric.startswith("rule_failed.") and p.value > 0
+        )
+        summary = {
+            "seed": args.seed,
+            "days": args.days,
+            "wall_s": round(time.perf_counter() - started, 1),
+            "task_attempts": len(runs),
+            "failed_attempts": sum(1 for r in runs if r.status is RunStatus.FAILED),
+            "rule_failures_by_rule": dict(rule_failures),
+            "rows": {
+                t: sim.lakehouse.read(t).num_rows
+                for t in (
+                    "silver.orders",
+                    "silver.payments",
+                    "silver.inventory",
+                    "silver.shipments",
+                    "silver.orders_quarantine",
+                    "gold.daily_revenue",
+                )
+            },
+            "published": sim.enterprise.published,
+        }
+        print(json.dumps(summary, indent=2))
+    finally:
+        sim.close()
+    return 0
+
+
+def _health(settings: Settings) -> int:
+    from datasentinel.observability import assess_health  # noqa: PLC0415
+    from datasentinel.storage import OperationalStore  # noqa: PLC0415
+
+    store = OperationalStore(settings.operational_db_url)
+    try:
+        points = store.metrics()
+        if not points:
+            print("no metrics recorded yet", file=sys.stderr)
+            return 1
+        at = points[-1].ts
+        for node in assess_health(store, at):
+            score = "n/a" if node.score is None else f"{node.score:.2f}"
+            print(f"{node.status.value:7} {score:>5}  {node.entity}")
+            for s in node.signals:
+                measured = "-" if s.measured is None else f"{s.measured:g}"
+                print(
+                    f"          {s.status.value:7} {s.label}: {measured} {s.unit} "
+                    f"(warn>{s.warn:g}, fail>{s.fail:g})"
+                )
+    finally:
+        store.close()
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="datasentinel", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("info", help="show the active profile and storage locations")
+    info = sub.add_parser("info", help="show the active profile and storage locations")
+    info.add_argument("--data-dir")
+    simulate = sub.add_parser("simulate", help="run the synthetic enterprise fault-free")
+    simulate.add_argument("--data-dir", required=True)
+    simulate.add_argument("--days", type=int, default=7)
+    simulate.add_argument("--seed", type=int, default=42)
+    simulate.add_argument("--start", default="2026-01-05T00:00:00")
+    simulate.add_argument("--orders-per-hour", type=float, default=120.0)
+    simulate.add_argument("--resume-ok", action="store_true", help=argparse.SUPPRESS)
+    health = sub.add_parser("health", help="show the latest health of every monitored node")
+    health.add_argument("--data-dir")
     args = parser.parse_args(argv)
 
-    settings = Settings()
+    settings = _settings(args)
     if args.command == "info":
         return _info(settings)
+    if args.command == "simulate":
+        return _simulate(args, settings)
+    if args.command == "health":
+        return _health(settings)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first
     return 2  # pragma: no cover
 

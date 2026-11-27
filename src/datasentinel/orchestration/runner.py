@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from datasentinel.contracts import RunStatus, TaskRun
+from datasentinel.contracts import MetricPoint, RunStatus, TaskRun
 from datasentinel.core.clock import Clock, ensure_utc
 from datasentinel.core.errors import PermanentError
 from datasentinel.core.ids import stable_id
@@ -115,6 +115,7 @@ class Orchestrator:
                 )
                 result.runs.append(run)
                 status[task.task_id] = run.status
+                self.store.record_metrics(_task_metrics(run, failed=True))
                 continue
             run, task_result, cursor = self._run_task(dag, task, interval_start, interval_end, cursor, result)
             status[task.task_id] = run.status
@@ -174,6 +175,7 @@ class Orchestrator:
                 )
                 cursor = run.ended_at + task.retry_delay * 2 ** (attempt - 1)
                 if permanent or attempt == retries + 1:
+                    self.store.record_metrics(_task_metrics(run, failed=True))
                     return run, None, cursor
                 continue
             duration = timedelta(
@@ -195,8 +197,7 @@ class Orchestrator:
                 None,
             )
             result.runs.append(run)
-            if outcome.metrics:
-                self.store.record_metrics(outcome.metrics)
+            self.store.record_metrics((*outcome.metrics, *_task_metrics(run, failed=False)))
             return run, outcome, run.ended_at
         raise AssertionError("unreachable")  # pragma: no cover
 
@@ -233,3 +234,24 @@ class Orchestrator:
         self.store.record_run(run)
         self._runs.labels(dag=dag.dag_id, task=task.task_id, status=status.value).inc()
         return run
+
+
+def task_entity(task_id: str) -> str:
+    return f"task:{task_id}"
+
+
+def _task_metrics(run: TaskRun, *, failed: bool) -> tuple[MetricPoint, ...]:
+    """Per-task telemetry, timestamped at the interval end like every other pipeline metric."""
+    entity = task_entity(run.task_id)
+    ts = run.interval_end
+    return (
+        MetricPoint(entity=entity, metric="duration_s", ts=ts, value=run.duration_s),
+        MetricPoint(entity=entity, metric="attempts", ts=ts, value=float(run.attempt)),
+        MetricPoint(entity=entity, metric="failed", ts=ts, value=1.0 if failed else 0.0),
+        MetricPoint(
+            entity=entity,
+            metric="finish_delay_s",
+            ts=ts,
+            value=(run.ended_at - run.interval_end).total_seconds(),
+        ),
+    )

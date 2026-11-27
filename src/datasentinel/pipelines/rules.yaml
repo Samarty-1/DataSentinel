@@ -1,0 +1,46 @@
+rules:
+  - name: payments_have_orders
+    kind: referential
+    table: silver.payments
+    column: order_id
+    time_column: payment_ts
+    parent_table: silver.orders
+    parent_column: order_id
+    max_orphan_rate: 0.01
+  - name: shipments_have_orders
+    kind: referential
+    table: silver.shipments
+    column: order_id
+    time_column: shipment_ts
+    parent_table: silver.orders
+    parent_column: order_id
+    lookback_days: 2
+    max_orphan_rate: 0.01
+  - name: orders_unique
+    kind: unique
+    table: silver.orders
+    column: order_id
+  - name: payments_unique
+    kind: unique
+    table: silver.payments
+    column: payment_id
+  - name: orders_fresh
+    kind: freshness
+    table: silver.orders
+    time_column: order_ts
+    sla_minutes: 120
+  - name: payments_fresh
+    kind: freshness
+    table: silver.payments
+    time_column: payment_ts
+    sla_minutes: 120
+  - name: inventory_fresh
+    kind: freshness
+    table: silver.inventory
+    time_column: movement_ts
+    sla_minutes: 180
+  - name: shipments_fresh
+    kind: freshness
+    table: silver.shipments
+    time_column: shipment_ts
+    sla_minutes: 240
