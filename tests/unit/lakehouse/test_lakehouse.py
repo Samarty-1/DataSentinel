@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pyarrow as pa
 import pytest
@@ -71,3 +72,56 @@ def test_empty_append_creates_no_snapshot(lakehouse: Lakehouse) -> None:
     lakehouse.ensure_table("silver.t", SCHEMA)
     assert lakehouse.append("silver.t", SCHEMA.empty_table()) is None
     assert lakehouse.snapshots("silver.t") == []
+
+
+def test_snapshot_retention_keeps_newest_and_current(tmp_path: Path) -> None:
+    lake = Lakehouse(
+        f"sqlite:///{(tmp_path / 'c.db').as_posix()}", tmp_path / "wh", keep_snapshots=3, expire_every=1000
+    )
+    try:
+        lake.ensure_table("silver.t", SCHEMA)
+        snapshot_ids = [lake.append("silver.t", rows((f"r{i}", D1, i))) for i in range(6)]
+        assert lake.expire_snapshots("silver.t") == 3
+        remaining = [s.snapshot_id for s in lake.snapshots("silver.t")]
+        assert remaining == snapshot_ids[-3:]
+        assert lake.read("silver.t").num_rows == 6  # expiry never changes the current data
+    finally:
+        lake.close()
+
+
+def test_retention_runs_automatically(tmp_path: Path) -> None:
+    lake = Lakehouse(
+        f"sqlite:///{(tmp_path / 'c.db').as_posix()}", tmp_path / "wh", keep_snapshots=2, expire_every=4
+    )
+    try:
+        lake.ensure_table("silver.t", SCHEMA)
+        for i in range(8):
+            lake.append("silver.t", rows((f"r{i}", D1, i)))
+        assert len(lake.snapshots("silver.t")) <= 2 + 3  # expired at commits 4 and 8
+    finally:
+        lake.close()
+
+
+def test_handle_cache_sees_other_writers_after_refresh(tmp_path: Path) -> None:
+    uri = f"sqlite:///{(tmp_path / 'c.db').as_posix()}"
+    first, second = Lakehouse(uri, tmp_path / "wh"), Lakehouse(uri, tmp_path / "wh")
+    try:
+        first.ensure_table("silver.t", SCHEMA)
+        first.append("silver.t", rows(("a", D1, 1)))
+        assert second.read("silver.t").num_rows == 1
+        first.append("silver.t", rows(("b", D1, 2)))
+        assert second.refresh("silver.t") is not None
+        assert second.read("silver.t").num_rows == 2
+    finally:
+        first.close()
+        second.close()
+
+
+def test_compaction_merges_files_without_changing_rows(lakehouse: Lakehouse) -> None:
+    lakehouse.ensure_table("silver.t", SCHEMA, partition_by="day")
+    for i in range(5):
+        lakehouse.append("silver.t", rows((f"r{i}", D1, i), (f"s{i}", D2, i)))
+    before = lakehouse.read("silver.t").sort_by("id")
+    assert lakehouse.compact_partition("silver.t", "day", D1) == 5
+    assert lakehouse.compact_partition("silver.t", "day", D1) == 0
+    assert lakehouse.read("silver.t").sort_by("id").equals(before)

@@ -15,13 +15,13 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 
 from datasentinel.contracts import MetricPoint
 from datasentinel.contracts.data_contract import DataContract, parse_timestamp
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.expressions import col_ge, col_in
+from datasentinel.lakehouse.query import duck
 from datasentinel.orchestration import TaskContext, TaskResult
 from datasentinel.storage import OperationalStore
 
@@ -140,7 +140,7 @@ class SilverBuilder:
         rows = self.lakehouse.read(self.spec.bronze_table, row_filter=col_ge("log_offset", floor))
         if rows.num_rows == 0 or not checkpoint:
             return rows
-        con = duckdb.connect()
+        con = duck()
         con.register("b", rows)
         con.register(
             "ck",
@@ -194,7 +194,7 @@ class SilverBuilder:
     def _merge(self, table: str, new: pa.Table, dates: Sequence[date], key: str) -> tuple[pa.Table, int]:
         """Union new rows with the existing rows of ``dates`` and keep the latest version per key."""
         existing = self.lakehouse.read(table, row_filter=col_in("event_date", dates))
-        con = duckdb.connect()
+        con = duck()
         con.register("new_rows", new)
         con.register("old_rows", existing.select(new.schema.names).cast(new.schema))
         order = (
@@ -240,7 +240,7 @@ class SilverBuilder:
 
 def _advance(checkpoint: dict[str, int], bronze: pa.Table) -> dict[str, int]:
     out = dict(checkpoint)
-    con = duckdb.connect()
+    con = duck()
     con.register("b", bronze)
     for partition, max_offset in con.sql(
         "SELECT log_partition, max(log_offset) FROM b GROUP BY log_partition"

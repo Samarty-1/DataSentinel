@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date, timedelta
+from typing import Any
 
-import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyiceberg.expressions import BooleanExpression
@@ -21,6 +21,7 @@ from pyiceberg.expressions import BooleanExpression
 from datasentinel.contracts import MetricPoint
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.expressions import col_ge, col_in
+from datasentinel.lakehouse.query import duck
 from datasentinel.orchestration import TaskContext, TaskResult
 
 FX_TO_SGD = {"SGD": 1.0, "USD": 1.35, "EUR": 1.45}
@@ -94,7 +95,7 @@ def _in(dates: Iterable[date]) -> BooleanExpression:
     return col_in("event_date", sorted(dates))
 
 
-def _fx(con: duckdb.DuckDBPyConnection) -> None:
+def _fx(con: Any) -> None:
     con.register("fx", pa.table({"currency": list(FX_TO_SGD), "rate": list(FX_TO_SGD.values())}))
 
 
@@ -125,7 +126,7 @@ class DailyRevenue:
         payments = self.lakehouse.read(
             "silver.payments", row_filter=_in(dates | {d + timedelta(days=1) for d in dates})
         )
-        con = duckdb.connect()
+        con = duck()
         con.register("o", orders)
         con.register("p", payments)
         _fx(con)
@@ -178,7 +179,7 @@ class InventoryPosition:
 
     def __call__(self, ctx: TaskContext) -> TaskResult:
         movements = self.lakehouse.read("silver.inventory")
-        con = duckdb.connect()
+        con = duck()
         con.register("m", movements)
         out = (
             con.sql(
@@ -211,7 +212,7 @@ class CustomerFeatures:
         since = (ctx.interval_end - self.window).date()
         orders = self.lakehouse.read("silver.orders", row_filter=col_ge("event_date", since))
         payments = self.lakehouse.read("silver.payments", row_filter=col_ge("event_date", since))
-        con = duckdb.connect()
+        con = duck()
         con.register("o", orders)
         con.register("p", payments)
         _fx(con)
@@ -257,7 +258,7 @@ class ShipmentSla:
         if not dates:
             return TaskResult(meta={"dates": []})
         shipments = self.lakehouse.read("silver.shipments", row_filter=_in(dates))
-        con = duckdb.connect()
+        con = duck()
         con.register("s", shipments)
         out = (
             con.sql(

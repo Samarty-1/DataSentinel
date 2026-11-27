@@ -24,6 +24,15 @@ from datasentinel.lakehouse.expressions import col_in
 
 NAMESPACES = ("bronze", "silver", "gold", "ops")
 
+# Old metadata.json files are deleted after each commit, keeping a short history; appends merge small
+# manifests so scan planning does not grow with every hourly commit.
+TABLE_PROPERTIES = {
+    "write.metadata.delete-after-commit.enabled": "true",
+    "write.metadata.previous-versions-max": "20",
+    "commit.manifest-merge.enabled": "true",
+    "commit.manifest.min-count-to-merge": "8",
+}
+
 
 @dataclass(frozen=True)
 class SnapshotInfo:
@@ -35,9 +44,22 @@ class SnapshotInfo:
 
 
 class Lakehouse:
-    def __init__(self, catalog_uri: str, warehouse: Path, name: str = "datasentinel") -> None:
+    def __init__(
+        self,
+        catalog_uri: str,
+        warehouse: Path,
+        name: str = "datasentinel",
+        *,
+        keep_snapshots: int = 100,
+        expire_every: int = 10,
+    ) -> None:
+        """``keep_snapshots`` bounds metadata growth while keeping rollback points for recovery."""
         warehouse.mkdir(parents=True, exist_ok=True)
         self.catalog = SqlCatalog(name, uri=catalog_uri, warehouse=str(warehouse))
+        self.keep_snapshots = keep_snapshots
+        self.expire_every = expire_every
+        self._tables: dict[str, Table] = {}
+        self._commits: dict[str, int] = {}
         for namespace in NAMESPACES:
             with contextlib.suppress(NamespaceAlreadyExistsError):
                 self.catalog.create_namespace(namespace)
@@ -51,19 +73,50 @@ class Lakehouse:
         return bool(self.catalog.table_exists(identifier))
 
     def table(self, identifier: str) -> Table:
-        return self.catalog.load_table(identifier)
+        """Cached handle. pyiceberg updates a handle in place when it commits through it."""
+        table = self._tables.get(identifier)
+        if table is None:
+            table = self.catalog.load_table(identifier)
+            self._tables[identifier] = table
+        return table
+
+    def refresh(self, identifier: str) -> Table:
+        """Reload from the catalog, for example after another writer committed."""
+        self._tables.pop(identifier, None)
+        return self.table(identifier)
+
+    def _committed(self, identifier: str) -> None:
+        count = self._commits.get(identifier, 0) + 1
+        self._commits[identifier] = count
+        if count % self.expire_every == 0:
+            self.expire_snapshots(identifier)
+
+    def expire_snapshots(self, identifier: str, keep_last: int | None = None) -> int:
+        """Expire all but the newest ``keep_last`` snapshots (never the current one)."""
+        keep = self.keep_snapshots if keep_last is None else keep_last
+        if keep < 1:
+            raise ValueError("keep_last must be at least 1")
+        table = self.table(identifier)
+        snapshots = sorted(table.snapshots(), key=lambda s: (s.timestamp_ms, s.sequence_number))
+        current = table.current_snapshot()
+        protected = {r.snapshot_id for r in table.metadata.refs.values()}
+        if current is not None:
+            protected.add(current.snapshot_id)
+        doomed = [s.snapshot_id for s in snapshots[:-keep] if s.snapshot_id not in protected]
+        if doomed:
+            table.maintenance.expire_snapshots().by_ids(doomed).commit()
+        return len(doomed)
 
     def ensure_table(self, identifier: str, schema: pa.Schema, partition_by: str | None = None) -> Table:
         """Create the table if missing; otherwise check it still has every expected column."""
         try:
-            table = self.catalog.load_table(identifier)
+            table = self.table(identifier)
         except NoSuchTableError:
-            table = self.catalog.create_table(identifier, schema=schema)
+            table = self.catalog.create_table(identifier, schema=schema, properties=TABLE_PROPERTIES)
             if partition_by is not None:
                 with table.update_spec() as spec:
                     spec.add_identity(partition_by)
-                table = self.catalog.load_table(identifier)
-            return table
+            return self.refresh(identifier)
         existing = {field.name for field in table.schema().fields}
         missing = [name for name in schema.names if name not in existing]
         if missing:
@@ -84,6 +137,7 @@ class Lakehouse:
         if data.num_rows == 0:
             return self.current_snapshot_id(identifier)
         table.append(self._conform(table, data))
+        self._committed(identifier)
         return self.current_snapshot_id(identifier)
 
     def replace_partitions(
@@ -106,13 +160,28 @@ class Lakehouse:
             self._conform(table, data),
             overwrite_filter=col_in(column, sorted(wanted)),
         )
+        self._committed(identifier)
         return self.current_snapshot_id(identifier)
 
     def overwrite_all(self, identifier: str, data: pa.Table) -> int | None:
         """Atomically replace the whole table's contents (snapshot models)."""
         table = self.table(identifier)
         table.overwrite(self._conform(table, data))
+        self._committed(identifier)
         return self.current_snapshot_id(identifier)
+
+    def compact_partition(self, identifier: str, column: str, value: date) -> int:
+        """Rewrite one partition's data files as a single file. Contents are unchanged.
+
+        Returns the number of files replaced (0 when the partition already has at most one file).
+        """
+        table = self.table(identifier)
+        files = [t for t in table.scan(row_filter=col_in(column, [value])).plan_files()]
+        if len(files) <= 1:
+            return 0
+        data = self.read(identifier, row_filter=col_in(column, [value]))
+        self.replace_partitions(identifier, data, column, [value])
+        return len(files)
 
     # reads -----------------------------------------------------------------------------------
 

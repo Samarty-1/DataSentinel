@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from datasentinel.contracts import MetricPoint
 from datasentinel.core.clock import Clock
@@ -42,6 +43,10 @@ class EnterprisePipelines:
 def _ingest_task(job: BronzeIngestion) -> Callable[[TaskContext], TaskResult]:
     def run(ctx: TaskContext) -> TaskResult:
         stats = job.run()
+        if ctx.interval_start.hour == 0:
+            # Yesterday's ingest partition is closed: compact its hourly files into one.
+            yesterday = (ctx.interval_start - timedelta(days=1)).date()
+            job.lakehouse.compact_partition(job.table, "ingest_date", yesterday)
         ts = ctx.interval_end
         metrics = tuple(
             MetricPoint(entity=job.table, metric=name, ts=ts, value=float(value))
