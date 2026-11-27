@@ -1,0 +1,16 @@
+name: orders
+version: 1
+owner: commerce-platform
+primary_key: order_id
+event_time_field: order_ts
+freshness_sla_minutes: 120
+fields:
+  order_id: {type: string, max_length: 64}
+  customer_id: {type: string, max_length: 64}
+  product_id: {type: string, max_length: 64}
+  quantity: {type: int, min: 1, max: 100}
+  unit_price: {type: float, min: 0.01, max: 100000}
+  currency: {type: string, accepted_values: [SGD, USD, EUR]}
+  channel: {type: string, accepted_values: [web, app, store]}
+  status: {type: string, accepted_values: [placed, cancelled]}
+  order_ts: {type: timestamp}
