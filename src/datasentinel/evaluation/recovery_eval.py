@@ -1,0 +1,149 @@
+"""Score the recovery planner's decisions on a finished campaign against the hidden ground truth.
+
+For every fault that the frozen detector caught, the incident holding its first matching alert is
+ranked with the evidence RCA method and handed to the deterministic planner, exactly as the control
+plane would. The plan is then assessed by the policy engine. Nothing is executed: the campaign's
+tables are only read, so this measures whether the *decision* was right (an action the fault's
+recorded valid recoveries allow), not whether executing it restored the data. Execution is covered
+by the closed-loop integration tests.
+
+Because scoring happens after the campaign, a rollback needs a snapshot that has survived snapshot
+expiry; plans that escalate for that reason are counted separately as ``retention_limited``.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from datasentinel.core.clock import SimulatedClock
+from datasentinel.core.config import Settings
+from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
+from datasentinel.evaluation.scoring import bootstrap_ci, matches
+from datasentinel.eventlog import SqliteEventLog
+from datasentinel.incidents import group_alerts
+from datasentinel.lakehouse import Lakehouse
+from datasentinel.lineage.graph import observed_lineage
+from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
+from datasentinel.rca import rank_root_causes
+from datasentinel.recovery.plan import RecoveryPlan
+from datasentinel.recovery.planner import plan_recovery
+from datasentinel.recovery.policy import DEFAULT_POLICY, PolicyEngine
+from datasentinel.simulation.ground_truth import GroundTruthStore
+from datasentinel.storage import OperationalStore
+
+MUTATING = {"rollback_table", "rerun_downstream", "retry_task", "quarantine_partition", "pause_pipeline"}
+
+
+def plan_actions(plan: RecoveryPlan) -> set[str]:
+    """The ground-truth recovery labels a plan corresponds to."""
+    ops = {step.op for step in plan.steps}
+    if "rollback_table" in ops:
+        return {"rollback_table"}
+    if "rerun_tasks" in ops:
+        # A rerun of the failed task and its dependants is both a retry and a downstream rerun.
+        return {"retry_task", "rerun_downstream"}
+    if "escalate" in ops:
+        return {"escalate"}
+    return {"none"}
+
+
+def evaluate_recovery_decisions(
+    data_dir: Path,
+    truth_path: Path,
+    *,
+    detectors: tuple[str, ...] = PRIMARY_DETECTORS,
+    calibration_days: int = 14,
+    grace: timedelta = timedelta(hours=12),
+) -> dict[str, Any]:
+    settings = Settings(data_dir=data_dir)
+    store = OperationalStore(settings.operational_db_url)
+    truth = GroundTruthStore(truth_path)
+    lakehouse = Lakehouse(settings.catalog_uri, settings.warehouse_path)
+    event_log = SqliteEventLog(settings.event_log_path)
+    try:
+        series = load_series(store)
+        index = series[0].index
+        calibration_end = index[0].to_pydatetime() + timedelta(days=calibration_days)
+        eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
+        engine = AlertEngine(detectors, calibration_end=calibration_end)
+        scored = engine.score(series)
+        engine.fit(scored)
+        alerts = engine.alerts(scored)
+        lineage = observed_lineage(store.runs(), CONSUMERS)
+        incident_of = {a.alert_id: inc for inc in group_alerts(alerts, lineage) for a in inc.alerts}
+        # The DAG is only consulted for task outputs and the schedule; topics already exist.
+        dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(eval_end)).dag
+        policy = PolicyEngine(DEFAULT_POLICY)
+        rows = []
+        for fault in truth.faults():
+            if not calibration_end <= fault.start < eval_end:
+                continue
+            row: dict[str, Any] = {
+                "fault": fault.fault_id,
+                "kind": fault.kind,
+                "root_cause": fault.root_cause,
+                "valid": list(fault.valid_recoveries),
+            }
+            hits = sorted((a for a in alerts if matches(a, fault, grace)), key=lambda a: a.ts)
+            incident = incident_of.get(hits[0].alert_id) if hits else None
+            if incident is None:
+                rows.append({**row, "outcome": "missed"})
+                continue
+            hypotheses = rank_root_causes(incident, lineage, "evidence")
+            plan = plan_recovery(incident, hypotheses, lineage, lakehouse, dag, incident.end)
+            decision = policy.assess(plan)
+            actions = plan_actions(plan)
+            correct = bool(actions & set(fault.valid_recoveries))
+            unwarranted = bool(actions & MUTATING) and not correct
+            rows.append(
+                {
+                    **row,
+                    "outcome": "correct" if correct else ("unwarranted_change" if unwarranted else "wrong"),
+                    "top_hypothesis": hypotheses[0].node if hypotheses else None,
+                    "plan_ops": [s.op for s in plan.steps],
+                    "rationale": plan.rationale,
+                    # Snapshot expiry keeps ~100 commits per table; scored offline at campaign end,
+                    # an old incident's recovery point may already be gone (a safe escalation).
+                    "retention_limited": plan.rationale.startswith("no snapshot of"),
+                    "policy_level": int(decision.level),
+                    "policy_errors": decision.errors,
+                }
+            )
+        outcomes = [r["outcome"] for r in rows]
+        detected = [r for r in rows if r["outcome"] != "missed"]
+        correct_flags = [r["outcome"] == "correct" for r in rows]
+        per_kind: dict[str, Counter[str]] = {}
+        for r in rows:
+            per_kind.setdefault(r["kind"], Counter())[r["outcome"]] += 1
+        return {
+            "data_dir": str(data_dir),
+            "detectors": list(detectors),
+            "faults": len(rows),
+            "outcomes": dict(Counter(outcomes)),
+            "correct_rate_all_faults": sum(correct_flags) / len(rows) if rows else 0.0,
+            "correct_rate_all_faults_ci95": bootstrap_ci(correct_flags),
+            "correct_rate_detected": (
+                sum(r["outcome"] == "correct" for r in detected) / len(detected) if detected else 0.0
+            ),
+            "retention_limited": sum(1 for r in detected if r.get("retention_limited")),
+            "retention_limited_and_wrong": sum(
+                1 for r in detected if r.get("retention_limited") and r["outcome"] != "correct"
+            ),
+            "unwarranted_changes": outcomes.count("unwarranted_change"),
+            "prohibited_plans": sum(1 for r in detected if r["policy_level"] == 4),
+            # Trivial policies over the same faults (a detected-or-not distinction does not apply).
+            "baselines": {
+                name: sum(1 for r in rows if label in r["valid"]) / len(rows) if rows else 0.0
+                for name, label in (("always_escalate", "escalate"), ("always_none", "none"))
+            },
+            "per_kind": {k: dict(v) for k, v in sorted(per_kind.items())},
+            "rows": rows,
+        }
+    finally:
+        event_log.close()
+        lakehouse.close()
+        store.close()
+        truth.close()

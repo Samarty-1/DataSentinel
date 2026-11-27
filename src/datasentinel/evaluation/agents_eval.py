@@ -11,7 +11,7 @@ from datasentinel.agents.diagnosis import PROMPT_VERSION, diagnose
 from datasentinel.agents.evidence import EvidenceItem, build_bundle
 from datasentinel.agents.llm import Budget, LLMClient
 from datasentinel.core.config import Settings
-from datasentinel.detection import AlertEngine, load_series
+from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
 from datasentinel.evaluation.scoring import matches
 from datasentinel.incidents import group_alerts
 from datasentinel.lineage.graph import observed_lineage
@@ -32,7 +32,7 @@ def evaluate_agents(
     client: LLMClient,
     *,
     strategies: tuple[str, ...] = ("single", "single+baseline", "critic"),
-    detectors: tuple[str, ...] = ("robust_z",),
+    detectors: tuple[str, ...] = PRIMARY_DETECTORS,
     calibration_days: int = 14,
     grace: timedelta = timedelta(hours=12),
     limit: int | None = None,

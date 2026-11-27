@@ -27,6 +27,8 @@ from datasentinel.storage import OperationalStore
 # Metrics that describe the platform's own bookkeeping rather than data or pipeline health.
 IGNORED_METRICS = ("rule_failed.", "partitions_touched")
 PER_SERIES_MARGIN = 1.25
+# Frozen on the tune campaign before held-out scoring (docs/research/TRIALS.md, trial 6).
+PRIMARY_DETECTORS: tuple[str, ...] = ("seasonal_robust_z",)
 
 
 @dataclass(frozen=True)

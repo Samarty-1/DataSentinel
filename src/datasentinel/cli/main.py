@@ -178,6 +178,18 @@ def _evaluate_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evaluate_recovery(args: argparse.Namespace) -> int:
+    from datasentinel.evaluation.recovery_eval import evaluate_recovery_decisions  # noqa: PLC0415
+
+    result = evaluate_recovery_decisions(
+        Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days
+    )
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2, default=str))
+    return 0
+
+
 def _serve(args: argparse.Namespace, settings: Settings) -> int:
     import uvicorn  # noqa: PLC0415
 
@@ -237,18 +249,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     campaign.add_argument("--combined-rate", type=float, default=0.0)
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
-    evaluate = sub.add_parser("evaluate", help="score detectors and RCA on a finished campaign")
-    evaluate.add_argument("--data-dir", required=True)
-    evaluate.add_argument("--truth", required=True)
-    evaluate.add_argument("--out", required=True)
-    evaluate.add_argument("--calibration-days", type=int, default=14)
-    agents = sub.add_parser("evaluate-agents", help="compare LLM diagnosis with graph RCA on a campaign")
-    agents.add_argument("--data-dir", required=True)
-    agents.add_argument("--truth", required=True)
-    agents.add_argument("--out", required=True)
-    agents.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
-    agents.add_argument("--model", default="gemma-4-12b-it-qat")
-    agents.add_argument("--limit", type=int)
+    for name, help_text in (
+        ("evaluate", "score detectors and RCA on a finished campaign"),
+        ("evaluate-recovery", "score recovery planner decisions on a campaign"),
+        ("evaluate-agents", "compare LLM diagnosis with graph RCA on a campaign"),
+    ):
+        scoring = sub.add_parser(name, help=help_text)
+        scoring.add_argument("--data-dir", required=True)
+        scoring.add_argument("--truth", required=True)
+        scoring.add_argument("--out", required=True)
+        if name == "evaluate-agents":
+            scoring.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
+            scoring.add_argument("--model", default="gemma-4-12b-it-qat")
+            scoring.add_argument("--limit", type=int)
+        else:
+            scoring.add_argument("--calibration-days", type=int, default=14)
     serve = sub.add_parser("serve", help="run the control-plane API and dashboard")
     serve.add_argument("--data-dir")
     serve.add_argument("--host", default="127.0.0.1")
@@ -259,20 +274,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     settings = _settings(args)
-    if args.command == "info":
-        return _info(settings)
-    if args.command == "simulate":
-        return _simulate(args, settings)
-    if args.command == "campaign":
-        return _campaign(args, settings)
-    if args.command == "evaluate":
-        return _evaluate(args)
-    if args.command == "evaluate-agents":
-        return _evaluate_agents(args)
-    if args.command == "serve":
-        return _serve(args, settings)
-    if args.command == "health":
-        return _health(settings)
+    with_settings = {"info": _info, "health": _health}
+    if args.command in with_settings:
+        return with_settings[args.command](settings)
+    with_args_and_settings = {"simulate": _simulate, "campaign": _campaign, "serve": _serve}
+    if args.command in with_args_and_settings:
+        return with_args_and_settings[args.command](args, settings)
+    scoring_commands = {
+        "evaluate": _evaluate,
+        "evaluate-recovery": _evaluate_recovery,
+        "evaluate-agents": _evaluate_agents,
+    }
+    if args.command in scoring_commands:
+        return scoring_commands[args.command](args)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first
     return 2  # pragma: no cover
 

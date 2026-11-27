@@ -23,7 +23,7 @@ from datasentinel.api.security import Caller, KeyRing, RateLimiter, Role, requir
 from datasentinel.core.clock import SystemClock
 from datasentinel.core.config import Settings
 from datasentinel.core.metrics import Telemetry
-from datasentinel.detection import AlertEngine, load_series
+from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
@@ -181,7 +181,7 @@ def _register_reads(
         if not loaded:
             return []
         calibration_end = loaded[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
-        engine = AlertEngine(("robust_z",), calibration_end=calibration_end)
+        engine = AlertEngine(PRIMARY_DETECTORS, calibration_end=calibration_end)
         scored = engine.score(loaded)
         engine.fit(scored)
         graph = observed_lineage(platform.store.runs(), CONSUMERS)
