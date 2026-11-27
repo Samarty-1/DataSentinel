@@ -1,0 +1,30 @@
+{
+  "measured_at": "2026-11-27T20:57:15.326972+00:00",
+  "machine": {
+    "cpu": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+    "cores": 12,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.15"
+  },
+  "records": 200000,
+  "record_bytes": 278.9,
+  "produce": {
+    "records_per_s": 104593,
+    "batch": 1000,
+    "p50_ms": 7.069,
+    "p95_ms": 18.244,
+    "p99_ms": 18.738
+  },
+  "consume_commit": {
+    "records_per_s": 21660,
+    "p50_ms": 0.181,
+    "p95_ms": 0.249,
+    "p99_ms": 0.288
+  },
+  "bronze_ingestion": {
+    "records_per_s": 21442,
+    "written": 200000,
+    "batches": 20,
+    "seconds": 9.33
+  }
+}

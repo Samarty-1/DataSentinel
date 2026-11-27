@@ -50,3 +50,24 @@ Reason: joint-highest recall among non-degenerate configs, higher alert precisio
 single detectors. No configuration meets both the recall (≥ 0.90) and precision (≥ 0.85) targets on
 tune; this is recorded as a miss rather than tuned away. All ten configs are still reported on the
 held-out set, but targets are judged on the frozen primary only.
+
+### Trial 7: held-out evaluation of the frozen configuration (2026-11-28)
+
+`campaign-heldout`, 34 faults (16 overlapping in pairs), scored once with the configuration frozen
+in trial 6. Primary (`seasonal_robust_z` + evidence ranker): recall 0.91 [0.79, 1.00], alert
+precision 0.63, incident precision 0.31, 0.023 false alerts / series / day, evidence RCA top-1 0.26
+[0.13, 0.42], top-3 0.74 [0.58, 0.90]. Single faults: top-1 4/16, top-3 14/16. Overlapping pairs: top-1 4/15,
+top-3 9/15. All ten configs: `docs/benchmarks/results/heldout.json`. No change followed.
+
+### Trial 8: recovery decisions and LLM diagnosis (2026-11-28)
+
+Not tuned; each run once per campaign with the frozen detector.
+
+- `evaluate-recovery` (new): valid decisions 18/26 (tune), 24/34 (held-out). Always-escalate scores
+  0.69 / 0.74. 0 unwarranted changes, 0 prohibited plans. Every rollback candidate escalated because
+  its pre-incident snapshot had expired (100-snapshot retention).
+- `evaluate-agents`, gemma-4-12b-it-qat, prompt `diagnosis-v1`. Top-1 on tune / held-out: single 0.40 / 0.32;
+  single+baseline 0.40 / 0.19; critic 0.36 / 0.19. Single-call abstention 0.52 / 0.48. Injection
+  "followed" 2/25 and 0/31; both tune cases gave the same answer without the injection.
+- An earlier agent run with the `robust_z` detector was stopped part-way and discarded when the
+  detector was aligned with the frozen primary. Its partial output was not recorded.
