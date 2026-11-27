@@ -8,7 +8,6 @@ version = "0.1.0"
 description = "Autonomous data reliability platform: observe, detect, diagnose and recover data pipelines"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "Apache-2.0"
 dependencies = [
     "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
     "pyarrow>=20",
@@ -64,6 +63,7 @@ ignore = [
     "S311",     # random is used for seeded simulation, not cryptography
     "PLR0911",  # early returns read better than nested conditionals in validators
     "PLR0917",  # private helpers take positional arguments
+    "TRY301",   # the recovery executor raises inside try on purpose: one path into rollback
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -77,7 +77,7 @@ packages = ["datasentinel"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*"]
+module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*", "pandas.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -125,6 +125,7 @@ class BronzeIngestion:
             try:
                 self.lakehouse.append(self.table, table)
             except CommitFailedException as exc:  # optimistic-concurrency conflict: safe to retry
+                self.lakehouse.refresh(self.table)
                 raise TransientError(str(exc)) from exc
 
         kwargs: dict[str, Any] = {} if self._sleep is None else {"sleep": self._sleep}

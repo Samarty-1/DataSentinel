@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from datasentinel.contracts import MetricPoint
 from datasentinel.core.clock import Clock
@@ -18,7 +19,8 @@ from datasentinel.pipelines.gold import (
     ShipmentSla,
     ensure_gold_tables,
 )
-from datasentinel.pipelines.silver import EntitySpec, SilverBuilder, load_entities
+from datasentinel.pipelines.silver import CONTRACTS_DIR, EntitySpec, SilverBuilder, load_entities
+from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.storage import OperationalStore
 
 DAG_ID = "enterprise_hourly"
@@ -42,6 +44,10 @@ class EnterprisePipelines:
 def _ingest_task(job: BronzeIngestion) -> Callable[[TaskContext], TaskResult]:
     def run(ctx: TaskContext) -> TaskResult:
         stats = job.run()
+        if ctx.interval_start.hour == 0:
+            # Yesterday's ingest partition is closed: compact its hourly files into one.
+            yesterday = (ctx.interval_start - timedelta(days=1)).date()
+            job.lakehouse.compact_partition(job.table, "ingest_date", yesterday)
         ts = ctx.interval_end
         metrics = tuple(
             MetricPoint(entity=job.table, metric=name, ts=ts, value=float(value))
@@ -132,5 +138,14 @@ def build_enterprise_dag(
             outputs=("gold.shipment_sla",),
         ),
     ]
+    tasks.append(
+        Task(
+            "quality_checks",
+            QualityChecks(lakehouse, QualityRules.load(CONTRACTS_DIR.parent / "rules.yaml")),
+            upstream=tuple(f"silver_{name}" for name in entities),
+            inputs=tuple(spec.silver_table for spec in entities.values()),
+            retries=1,
+        )
+    )
     pipelines.dag = DAG(DAG_ID, tasks)
     return pipelines

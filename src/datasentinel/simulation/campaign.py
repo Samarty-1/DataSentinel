@@ -1,0 +1,64 @@
+"""Run a fault campaign end to end: simulation + chaos engine + ground truth."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+
+from datasentinel.core.config import Settings
+from datasentinel.simulation.chaos import ChaosEngine
+from datasentinel.simulation.enterprise import EnterpriseConfig
+from datasentinel.simulation.ground_truth import GroundTruthStore
+from datasentinel.simulation.runner import Simulation
+from datasentinel.simulation.scenarios import CampaignPlan, plan_campaign
+
+
+@dataclass(frozen=True)
+class CampaignSpec:
+    name: str
+    seed: int
+    incidents: int = 26
+    combined_rate: float = 0.0
+    warmup_days: int = 14
+    tail_hours: int = 24
+
+
+def run_campaign(
+    spec: CampaignSpec,
+    settings: Settings,
+    truth_path: Path,
+    config: EnterpriseConfig,
+    on_day: Callable[[int, Simulation], None] | None = None,
+) -> CampaignPlan:
+    if truth_path.resolve().is_relative_to(settings.data_dir.resolve()):
+        raise ValueError("the ground-truth store must live outside the operational data directory")
+    sim = Simulation(settings, config)
+    truth = GroundTruthStore(truth_path)
+    try:
+        plan = plan_campaign(
+            spec.name,
+            spec.seed,
+            config.start,
+            warmup=timedelta(days=spec.warmup_days),
+            incidents=spec.incidents,
+            combined_rate=spec.combined_rate,
+            lakehouse=sim.lakehouse,
+        )
+        held_out = [f.fault_id for f in plan.faults] if spec.combined_rate > 0 else []
+        engine = ChaosEngine(plan.faults, spec.name, held_out=held_out)
+        engine.record(truth, sim.declared_lineage())
+        sim.enterprise.transforms.append(engine.transform)
+        sim.orchestrator.hooks.append(engine)
+        end = plan.end + timedelta(hours=spec.tail_hours)
+        day = 0
+        while sim.hour < end:
+            sim.run(min(24, int((end - sim.hour) / timedelta(hours=1))))
+            day += 1
+            if on_day is not None:
+                on_day(day, sim)
+        return plan
+    finally:
+        sim.close()
+        truth.close()

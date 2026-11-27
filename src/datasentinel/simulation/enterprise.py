@@ -38,8 +38,24 @@ CARRIER_DAYS = {"ninjavan": 2, "dhl": 3, "singpost": 4}
 WAREHOUSES = ("WH-SG1", "WH-SG2", "WH-MY1")
 CURRENCIES = ("SGD", "USD", "EUR")
 
-# A transform may rewrite a payload or drop it (return None). Used by the chaos engine.
-PayloadTransform = Callable[[str, datetime, dict[str, Any]], dict[str, Any] | None]
+
+@dataclass(frozen=True)
+class Delay:
+    """Transform outcome: publish this event ``by`` later than scheduled (at most once per event)."""
+
+    by: timedelta
+
+
+@dataclass(frozen=True)
+class Duplicate:
+    """Transform outcome: publish ``copies`` identical copies (same event id) of this event."""
+
+    copies: int
+
+
+# A transform may rewrite a payload, drop it (None), delay it or duplicate it. Used by the chaos engine.
+TransformResult = dict[str, Any] | Delay | Duplicate | None
+PayloadTransform = Callable[[str, datetime, dict[str, Any]], TransformResult]
 
 
 @dataclass(frozen=True)
@@ -94,6 +110,7 @@ class Enterprise:
         self.product_price = np.round(np.exp(master.normal(3.2, 0.8, size=config.products)), 2)
         self._schedule: list[_Scheduled] = []
         self._seq = 0
+        self._delayed: set[int] = set()
         self.transforms: list[PayloadTransform] = []
         self.published: dict[str, int] = dict.fromkeys(TOPICS, 0)
 
@@ -304,20 +321,30 @@ class Enterprise:
         batches: dict[str, list[OutgoingRecord]] = {t: [] for t in TOPICS}
         while self._schedule and self._schedule[0].publish_at < until:
             item = heapq.heappop(self._schedule)
-            payload: dict[str, Any] | None = dict(item.payload)
+            outcome: TransformResult = dict(item.payload)
             for transform in self.transforms:
-                if payload is None:
+                if not isinstance(outcome, dict):
                     break
-                payload = transform(item.topic, item.publish_at, payload)
-            if payload is None:
+                outcome = transform(item.topic, item.publish_at, outcome)
+            if outcome is None:
                 continue
-            batches[item.topic].append(
-                OutgoingRecord(
-                    key=item.key,
-                    value=envelope(item.event_id, f"{item.topic}-service", item.event_time, payload),
-                    timestamp=item.publish_at,
-                )
+            copies = 1
+            if isinstance(outcome, Delay):
+                if item.seq not in self._delayed:
+                    self._delayed.add(item.seq)
+                    item.publish_at += outcome.by
+                    heapq.heappush(self._schedule, item)
+                    continue
+                outcome = dict(item.payload)
+            if isinstance(outcome, Duplicate):
+                copies = max(1, outcome.copies)
+                outcome = dict(item.payload)
+            record = OutgoingRecord(
+                key=item.key,
+                value=envelope(item.event_id, f"{item.topic}-service", item.event_time, outcome),
+                timestamp=item.publish_at,
             )
+            batches[item.topic].extend([record] * copies)
         for topic, records in batches.items():
             if records:
                 event_log.produce(topic, records)

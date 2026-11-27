@@ -15,17 +15,21 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 
 from datasentinel.contracts import MetricPoint
 from datasentinel.contracts.data_contract import DataContract, parse_timestamp
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.expressions import col_ge, col_in
+from datasentinel.lakehouse.query import duck
 from datasentinel.orchestration import TaskContext, TaskResult
+from datasentinel.quality import profile_batch
 from datasentinel.storage import OperationalStore
 
 CONTRACTS_DIR = Path(__file__).with_name("contracts")
+CHECKPOINT_PROPERTY = "datasentinel.bronze-checkpoint"
+# Iceberg snapshot timestamps are wall-clock; this records the (possibly simulated) interval written.
+INTERVAL_PROPERTY = "datasentinel.interval-end"
 
 QUARANTINE_SCHEMA = pa.schema(
     [
@@ -105,19 +109,29 @@ class SilverBuilder:
         rejected_dates = sorted({r["event_date"] for r in rejected})
         new_valid = pa.Table.from_pylist(valid, schema=self.spec.silver_schema())
         dupes = 0
+        advanced = _advance(checkpoint, bronze)
+        # The checkpoint travels with the snapshot, so rolling back to a snapshot can restore the exact
+        # bronze position it reflects and replay everything after it.
+        stamp = {
+            CHECKPOINT_PROPERTY: json.dumps(advanced, sort_keys=True),
+            INTERVAL_PROPERTY: ctx.interval_end.isoformat(),
+        }
         if valid_dates:
             merged, dupes = self._merge(
                 self.spec.silver_table, new_valid, valid_dates, self.spec.contract.primary_key
             )
-            self.lakehouse.replace_partitions(self.spec.silver_table, merged, "event_date", valid_dates)
+            self.lakehouse.replace_partitions(
+                self.spec.silver_table, merged, "event_date", valid_dates, properties=stamp
+            )
         if rejected_dates:
             new_rejected = pa.Table.from_pylist(rejected, schema=QUARANTINE_SCHEMA)
             merged_q, _ = self._merge(self.spec.quarantine_table, new_rejected, rejected_dates, "_event_id")
             self.lakehouse.replace_partitions(
                 self.spec.quarantine_table, merged_q, "event_date", rejected_dates
             )
-        self.store.set_checkpoint(self.checkpoint_name, _advance(checkpoint, bronze), ctx.interval_end)
+        self.store.set_checkpoint(self.checkpoint_name, advanced, ctx.interval_end)
         late = sum(1 for d in (r["event_date"] for r in valid) if d < ctx.interval_start.date())
+        profile = profile_batch(entity, new_valid, self.spec.contract, ctx.interval_end)
         return TaskResult(
             rows_in=bronze.num_rows,
             rows_out=len(valid),
@@ -129,7 +143,8 @@ class SilverBuilder:
                 late=late,
                 partitions=len(valid_dates),
                 dupes=dupes,
-            ),
+            )
+            + tuple(profile),
             meta={"dates": [d.isoformat() for d in valid_dates], "entity": entity},
         )
 
@@ -140,7 +155,7 @@ class SilverBuilder:
         rows = self.lakehouse.read(self.spec.bronze_table, row_filter=col_ge("log_offset", floor))
         if rows.num_rows == 0 or not checkpoint:
             return rows
-        con = duckdb.connect()
+        con = duck()
         con.register("b", rows)
         con.register(
             "ck",
@@ -194,7 +209,7 @@ class SilverBuilder:
     def _merge(self, table: str, new: pa.Table, dates: Sequence[date], key: str) -> tuple[pa.Table, int]:
         """Union new rows with the existing rows of ``dates`` and keep the latest version per key."""
         existing = self.lakehouse.read(table, row_filter=col_in("event_date", dates))
-        con = duckdb.connect()
+        con = duck()
         con.register("new_rows", new)
         con.register("old_rows", existing.select(new.schema.names).cast(new.schema))
         order = (
@@ -240,7 +255,7 @@ class SilverBuilder:
 
 def _advance(checkpoint: dict[str, int], bronze: pa.Table) -> dict[str, int]:
     out = dict(checkpoint)
-    con = duckdb.connect()
+    con = duck()
     con.register("b", bronze)
     for partition, max_offset in con.sql(
         "SELECT log_partition, max(log_offset) FROM b GROUP BY log_partition"

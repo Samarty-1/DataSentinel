@@ -5,10 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+from collections import Counter
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
 
 from datasentinel import __version__
 from datasentinel.core.config import Settings
+
+
+def _settings(args: argparse.Namespace) -> Settings:
+    return Settings(data_dir=Path(args.data_dir)) if getattr(args, "data_dir", None) else Settings()
 
 
 def _info(settings: Settings) -> int:
@@ -29,15 +37,256 @@ def _info(settings: Settings) -> int:
     return 0
 
 
+def _simulate(args: argparse.Namespace, settings: Settings) -> int:
+    from datasentinel.contracts import RunStatus  # noqa: PLC0415 - keep `info` import-light
+    from datasentinel.simulation.enterprise import EnterpriseConfig  # noqa: PLC0415
+    from datasentinel.simulation.runner import Simulation  # noqa: PLC0415
+
+    if settings.event_log_path.exists() and not args.resume_ok:
+        print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
+        return 2
+    config = EnterpriseConfig(
+        seed=args.seed,
+        start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
+        base_orders_per_hour=args.orders_per_hour,
+    )
+    sim = Simulation(settings, config)
+    started = time.perf_counter()
+    try:
+        for day in range(args.days):
+            day_start = time.perf_counter()
+            results = sim.run(24)
+            failed = sum(1 for r in results if not r.succeeded)
+            print(
+                json.dumps(
+                    {
+                        "day": day + 1,
+                        "sim_time": sim.now.isoformat(),
+                        "hours_with_failures": failed,
+                        "wall_s": round(time.perf_counter() - day_start, 1),
+                    }
+                ),
+                flush=True,
+            )
+        runs = sim.store.runs()
+        rule_failures = Counter(
+            p.metric.removeprefix("rule_failed.")
+            for p in sim.store.metrics()
+            if p.metric.startswith("rule_failed.") and p.value > 0
+        )
+        summary = {
+            "seed": args.seed,
+            "days": args.days,
+            "wall_s": round(time.perf_counter() - started, 1),
+            "task_attempts": len(runs),
+            "failed_attempts": sum(1 for r in runs if r.status is RunStatus.FAILED),
+            "rule_failures_by_rule": dict(rule_failures),
+            "rows": {
+                t: sim.lakehouse.read(t).num_rows
+                for t in (
+                    "silver.orders",
+                    "silver.payments",
+                    "silver.inventory",
+                    "silver.shipments",
+                    "silver.orders_quarantine",
+                    "gold.daily_revenue",
+                )
+            },
+            "published": sim.enterprise.published,
+        }
+        print(json.dumps(summary, indent=2))
+    finally:
+        sim.close()
+    return 0
+
+
+def _campaign(args: argparse.Namespace, settings: Settings) -> int:
+    from datasentinel.simulation.campaign import CampaignSpec, run_campaign  # noqa: PLC0415
+    from datasentinel.simulation.enterprise import EnterpriseConfig  # noqa: PLC0415
+
+    if settings.event_log_path.exists():
+        print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
+        return 2
+    spec = CampaignSpec(
+        name=args.name, seed=args.seed, incidents=args.incidents, combined_rate=args.combined_rate
+    )
+    config = EnterpriseConfig(
+        seed=args.seed,
+        start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
+        base_orders_per_hour=args.orders_per_hour,
+    )
+    started = time.perf_counter()
+
+    def progress(day: int, sim: object) -> None:
+        print(
+            json.dumps(
+                {
+                    "day": day,
+                    "sim_time": getattr(sim, "now").isoformat(),  # noqa: B009
+                    "wall_s": round(time.perf_counter() - started, 1),
+                }
+            ),
+            flush=True,
+        )
+
+    plan = run_campaign(spec, settings, Path(args.truth), config, on_day=progress)
+    print(
+        json.dumps(
+            {
+                "campaign": plan.name,
+                "faults": len(plan.faults),
+                "combined": len(plan.combined_ids),
+                "wall_s": round(time.perf_counter() - started, 1),
+            }
+        )
+    )
+    return 0
+
+
+def _evaluate(args: argparse.Namespace) -> int:
+    from datasentinel.evaluation.run import evaluate_campaign  # noqa: PLC0415
+
+    result = evaluate_campaign(Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    columns = ("recall", "alertP", "incP", "FA/s/d", "lat_h", "ev@1", "ev@3")
+    print(f"{'config':22} " + " ".join(f"{c:>7}" for c in columns))
+    for r in result["results"]:
+        ev = r["rca"]["evidence"]
+        values = (
+            r["recall"],
+            r["alert_precision"],
+            r["incident_precision"],
+            r["false_alerts_per_series_day"],
+            r["median_latency_hours"],
+            ev["top1"],
+            ev["top3"],
+        )
+        print(f"{r['config']:22} " + " ".join(f"{v:7.3f}" for v in values))
+    return 0
+
+
+def _evaluate_agents(args: argparse.Namespace) -> int:
+    from datasentinel.agents.llm import OpenAICompatibleClient  # noqa: PLC0415
+    from datasentinel.evaluation.agents_eval import evaluate_agents  # noqa: PLC0415
+
+    client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
+    result = evaluate_agents(Path(args.data_dir), Path(args.truth), client, limit=args.limit)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    print(json.dumps(result["summary"], indent=2))
+    return 0
+
+
+def _evaluate_recovery(args: argparse.Namespace) -> int:
+    from datasentinel.evaluation.recovery_eval import evaluate_recovery_decisions  # noqa: PLC0415
+
+    result = evaluate_recovery_decisions(
+        Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days
+    )
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    print(json.dumps({k: v for k, v in result.items() if k != "rows"}, indent=2, default=str))
+    return 0
+
+
+def _serve(args: argparse.Namespace, settings: Settings) -> int:
+    import uvicorn  # noqa: PLC0415
+
+    from datasentinel.api.app import create_app  # noqa: PLC0415
+
+    dist = (
+        Path(args.dashboard) if args.dashboard else Path(__file__).resolve().parents[3] / "dashboard" / "dist"
+    )
+    app = create_app(settings, dashboard_dir=dist)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+def _health(settings: Settings) -> int:
+    from datasentinel.observability import assess_health  # noqa: PLC0415
+    from datasentinel.storage import OperationalStore  # noqa: PLC0415
+
+    store = OperationalStore(settings.operational_db_url)
+    try:
+        points = store.metrics()
+        if not points:
+            print("no metrics recorded yet", file=sys.stderr)
+            return 1
+        at = points[-1].ts
+        for node in assess_health(store, at):
+            score = "n/a" if node.score is None else f"{node.score:.2f}"
+            print(f"{node.status.value:7} {score:>5}  {node.entity}")
+            for s in node.signals:
+                measured = "-" if s.measured is None else f"{s.measured:g}"
+                print(
+                    f"          {s.status.value:7} {s.label}: {measured} {s.unit} "
+                    f"(warn>{s.warn:g}, fail>{s.fail:g})"
+                )
+    finally:
+        store.close()
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="datasentinel", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("info", help="show the active profile and storage locations")
+    info = sub.add_parser("info", help="show the active profile and storage locations")
+    info.add_argument("--data-dir")
+    simulate = sub.add_parser("simulate", help="run the synthetic enterprise fault-free")
+    simulate.add_argument("--data-dir", required=True)
+    simulate.add_argument("--days", type=int, default=7)
+    simulate.add_argument("--seed", type=int, default=42)
+    simulate.add_argument("--start", default="2026-01-05T00:00:00")
+    simulate.add_argument("--orders-per-hour", type=float, default=120.0)
+    simulate.add_argument("--resume-ok", action="store_true", help=argparse.SUPPRESS)
+    campaign = sub.add_parser("campaign", help="run the enterprise with a planned fault campaign")
+    campaign.add_argument("--name", required=True)
+    campaign.add_argument("--data-dir", required=True)
+    campaign.add_argument("--truth", required=True, help="ground-truth SQLite path, outside --data-dir")
+    campaign.add_argument("--seed", type=int, required=True)
+    campaign.add_argument("--incidents", type=int, default=26)
+    campaign.add_argument("--combined-rate", type=float, default=0.0)
+    campaign.add_argument("--start", default="2026-01-05T00:00:00")
+    campaign.add_argument("--orders-per-hour", type=float, default=120.0)
+    for name, help_text in (
+        ("evaluate", "score detectors and RCA on a finished campaign"),
+        ("evaluate-recovery", "score recovery planner decisions on a campaign"),
+        ("evaluate-agents", "compare LLM diagnosis with graph RCA on a campaign"),
+    ):
+        scoring = sub.add_parser(name, help=help_text)
+        scoring.add_argument("--data-dir", required=True)
+        scoring.add_argument("--truth", required=True)
+        scoring.add_argument("--out", required=True)
+        if name == "evaluate-agents":
+            scoring.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
+            scoring.add_argument("--model", default="gemma-4-12b-it-qat")
+            scoring.add_argument("--limit", type=int)
+        else:
+            scoring.add_argument("--calibration-days", type=int, default=14)
+    serve = sub.add_parser("serve", help="run the control-plane API and dashboard")
+    serve.add_argument("--data-dir")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--dashboard", help="built dashboard directory (default: dashboard/dist)")
+    health = sub.add_parser("health", help="show the latest health of every monitored node")
+    health.add_argument("--data-dir")
     args = parser.parse_args(argv)
 
-    settings = Settings()
-    if args.command == "info":
-        return _info(settings)
+    settings = _settings(args)
+    with_settings = {"info": _info, "health": _health}
+    if args.command in with_settings:
+        return with_settings[args.command](settings)
+    with_args_and_settings = {"simulate": _simulate, "campaign": _campaign, "serve": _serve}
+    if args.command in with_args_and_settings:
+        return with_args_and_settings[args.command](args, settings)
+    scoring_commands = {
+        "evaluate": _evaluate,
+        "evaluate-recovery": _evaluate_recovery,
+        "evaluate-agents": _evaluate_agents,
+    }
+    if args.command in scoring_commands:
+        return scoring_commands[args.command](args)
     parser.error(f"unknown command {args.command}")  # pragma: no cover - argparse exits first
     return 2  # pragma: no cover
 

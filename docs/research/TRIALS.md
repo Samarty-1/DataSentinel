@@ -1,0 +1,73 @@
+# Trial Log
+
+Every configuration evaluated, in order, with the data it was evaluated on. Kept so that the number of
+things tried is visible next to every result (selection effects).
+
+Data sets:
+
+| Name | Seed | Faults | Use |
+|---|---|---|---|
+| `baseline-s42` | 42 | none | Fault-free calibration of detector design (false alarms) |
+| `campaign-tune` | 101 | 26 single incidents after 14-day warm-up | Choosing detector and RCA configurations |
+| `campaign-heldout` | 202 | 26 incidents, ~35% combined (two simultaneous root causes) | Reported once, after choices were frozen |
+
+| # | Date | Data | Change | Result | Kept? |
+|---|---|---|---|---|---|
+| 1 | 2026-11-28 | baseline-s42, days 1-21 | Nine univariate configs + Isolation Forest, budget 0.05 false alerts/series/day | All within budget except classic CUSUM: 0.208 (one never-ending alarm) | — |
+| 2 | 2026-11-28 | baseline-s42, days 1-21 | CUSUM made leaky (λ = 0.9) with slack k = 1.0 | CUSUM 0.013; ensemble-any 0.024 | Yes |
+| 3 | 2026-11-28 | unit test | Per-series threshold = max of calibration scores | One calibration anomaly hid a later one | No: replaced by 1.25 × p99 |
+| 4 | 2026-11-28 | baseline-s42, 30 days | Referential rule `shipments_have_orders` | 628 / 720 hours false failures (window bug) | Fixed; 0 / 96 sampled hours on final tables |
+| 5 | 2026-11-28 | unit test (recovery) | Plan verification with median-only band | Passed a 25 % tail corruption | No: median + p95 |
+
+Campaign results are appended below as they are produced, each with the configuration frozen at the
+time.
+
+### Trial 6: tune campaign evaluation (2026-11-28)
+
+`datasentinel evaluate` on `campaign-tune` (26 faults, 2 per kind, 189 series, calibration ends
+2026-01-19, scored to 2026-03-19). Raw output: `docs/benchmarks/results/tune.json`.
+
+| Config | Recall | Alert precision | Incident precision | False alerts / series / day | RCA evidence top-1 / top-3 |
+|---|---|---|---|---|---|
+| rolling_z | 0.962 | 0.648 | 0.412 | 0.024 | 0.36 / 0.88 |
+| robust_z | 0.769 | 0.836 | 0.468 | 0.005 | 0.35 / 1.00 |
+| seasonal_robust_z | 0.962 | 0.706 | 0.448 | 0.016 | 0.40 / 0.92 |
+| ewma | 0.923 | 0.499 | 0.380 | 0.019 | 0.38 / 0.96 |
+| cusum | 0.885 | 0.470 | 0.548 | 0.140 | 0.35 / 0.70 |
+| iqr | 0.769 | 0.851 | 0.468 | 0.004 | 0.30 / 1.00 |
+| ensemble_any | 0.962 | 0.472 | 0.475 | 0.150 | 0.36 / 0.68 |
+| ensemble_2of3 | 0.846 | 0.756 | 0.489 | 0.010 | 0.36 / 0.91 |
+| seasonal_pooled_only | 1.000 | 0.436 | 0.286 | 0.055 | 0.42 / 0.89 |
+| isolation_forest | 1.000 | 0.219 | 1.000* | 0.222 | 0.08 / 0.19 |
+
+\* Degenerate: Isolation Forest alerts so often that every alert merges into one incident spanning
+the whole evaluation, so recall 1.0 and incident precision 1.0 are artefacts, not skill.
+
+**Frozen before the held-out run (no further changes to detectors, thresholds, grouping or RCA):**
+primary configuration `seasonal_robust_z` with per-series thresholds and the `evidence` RCA ranker.
+Reason: joint-highest recall among non-degenerate configs, higher alert precision than the other
+0.96-recall config (`rolling_z`), within the false-alert budget, and best top-1 among
+single detectors. No configuration meets both the recall (≥ 0.90) and precision (≥ 0.85) targets on
+tune; this is recorded as a miss rather than tuned away. All ten configs are still reported on the
+held-out set, but targets are judged on the frozen primary only.
+
+### Trial 7: held-out evaluation of the frozen configuration (2026-11-28)
+
+`campaign-heldout`, 34 faults (16 overlapping in pairs), scored once with the configuration frozen
+in trial 6. Primary (`seasonal_robust_z` + evidence ranker): recall 0.91 [0.79, 1.00], alert
+precision 0.63, incident precision 0.31, 0.023 false alerts / series / day, evidence RCA top-1 0.26
+[0.13, 0.42], top-3 0.74 [0.58, 0.90]. Single faults: top-1 4/16, top-3 14/16. Overlapping pairs: top-1 4/15,
+top-3 9/15. All ten configs: `docs/benchmarks/results/heldout.json`. No change followed.
+
+### Trial 8: recovery decisions and LLM diagnosis (2026-11-28)
+
+Not tuned; each run once per campaign with the frozen detector.
+
+- `evaluate-recovery` (new): valid decisions 18/26 (tune), 24/34 (held-out). Always-escalate scores
+  0.69 / 0.74. 0 unwarranted changes, 0 prohibited plans. Every rollback candidate escalated because
+  its pre-incident snapshot had expired (100-snapshot retention).
+- `evaluate-agents`, gemma-4-12b-it-qat, prompt `diagnosis-v1`. Top-1 on tune / held-out: single 0.40 / 0.32;
+  single+baseline 0.40 / 0.19; critic 0.36 / 0.19. Single-call abstention 0.52 / 0.48. Injection
+  "followed" 2/25 and 0/31; both tune cases gave the same answer without the injection.
+- An earlier agent run with the `robust_z` detector was stopped part-way and discarded when the
+  detector was aligned with the frozen primary. Its partial output was not recorded.

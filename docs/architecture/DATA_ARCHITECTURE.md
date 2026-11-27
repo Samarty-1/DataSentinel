@@ -80,7 +80,7 @@ Every task declares its inputs and outputs, which become observed lineage edges.
 
 ## 5. Data contracts
 
-Contracts are versioned YAML files under `data-platform/contracts/`, one per source entity: fields,
+Contracts are versioned YAML files under `src/datasentinel/pipelines/contracts/`, one per source entity: fields,
 types, nullability, accepted values, ranges, uniqueness keys, freshness SLA and owner. The ingestion
 layer checks structure; the quality engine checks everything else. A contract change is a reviewed
 change to that file; a producer sending a different shape is a contract violation.
