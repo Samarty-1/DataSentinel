@@ -1,0 +1,13 @@
+name: inventory
+version: 1
+owner: supply-chain
+primary_key: movement_id
+event_time_field: movement_ts
+freshness_sla_minutes: 180
+fields:
+  movement_id: {type: string, max_length: 64}
+  product_id: {type: string, max_length: 64}
+  warehouse_id: {type: string, accepted_values: [WH-SG1, WH-SG2, WH-MY1]}
+  delta: {type: int, min: -10000, max: 10000}
+  reason: {type: string, accepted_values: [receipt, sale, adjustment]}
+  movement_ts: {type: timestamp}

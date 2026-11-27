@@ -1,0 +1,14 @@
+name: payments
+version: 1
+owner: payments-platform
+primary_key: payment_id
+event_time_field: payment_ts
+freshness_sla_minutes: 120
+fields:
+  payment_id: {type: string, max_length: 64}
+  order_id: {type: string, max_length: 64}
+  amount: {type: float, min: 0.01, max: 10000000}
+  currency: {type: string, accepted_values: [SGD, USD, EUR]}
+  method: {type: string, accepted_values: [card, paynow, wallet]}
+  status: {type: string, accepted_values: [captured, failed, refunded]}
+  payment_ts: {type: timestamp}

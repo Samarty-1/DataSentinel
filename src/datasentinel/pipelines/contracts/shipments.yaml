@@ -1,0 +1,14 @@
+name: shipments
+version: 1
+owner: logistics
+primary_key: shipment_id
+event_time_field: shipment_ts
+freshness_sla_minutes: 240
+fields:
+  shipment_id: {type: string, max_length: 64}
+  order_id: {type: string, max_length: 64}
+  carrier: {type: string, accepted_values: [ninjavan, dhl, singpost]}
+  status: {type: string, accepted_values: [created, in_transit, delivered]}
+  promised_ts: {type: timestamp}
+  delivered_ts: {type: timestamp, nullable: true}
+  shipment_ts: {type: timestamp}

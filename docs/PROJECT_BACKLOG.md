@@ -19,15 +19,15 @@ Status: `todo`, `doing`, `done`, `blocked`. IDs are stable; dependencies refer t
 
 | ID | Item | Depends on | Status |
 |---|---|---|---|
-| D-1 | `SqliteEventLog`: produce, poll, commit, lag | F-* | todo |
-| D-2 | Replay (earliest, offset, timestamp), retention, DLQ | D-1 | todo |
-| D-3 | Property tests: no loss, per-partition order, at-least-once under crashes | D-2 | todo |
-| D-4 | Lakehouse: catalog factory, namespaces, append, partition overwrite, snapshots | F-* | todo |
-| D-5 | Data contracts (YAML) and structural validator | F-6 | todo |
-| D-6 | Ingestion loop: batch → bronze → commit; retries with backoff; DLQ | D-2, D-4, D-5 | todo |
-| D-7 | Orchestrator: DAG, topological run, retries, run records, SLA | F-* | todo |
-| D-8 | Enterprise pipelines bronze → silver → gold | D-6, D-7 | todo |
-| D-9 | End-to-end test: source → gold, reproducible by seed | D-8 | todo |
+| D-1 | `SqliteEventLog`: produce, poll, commit, lag | F-* | done |
+| D-2 | Replay (earliest, offset, timestamp), retention, DLQ | D-1 | done |
+| D-3 | Property tests: no loss, per-partition order, at-least-once under crashes | D-2 | done |
+| D-4 | Lakehouse: catalog factory, namespaces, append, partition overwrite, snapshots | F-* | done |
+| D-5 | Data contracts (YAML) and structural validator | F-6 | done |
+| D-6 | Ingestion loop: batch → bronze → commit; retries with backoff; DLQ | D-2, D-4, D-5 | done |
+| D-7 | Orchestrator: DAG, topological run, retries, run records, SLA | F-* | done |
+| D-8 | Enterprise pipelines bronze → silver → gold | D-6, D-7 | done |
+| D-9 | End-to-end test: source → gold, reproducible by seed | D-8 | done |
 
 ## Phase 3 — Synthetic enterprise and observability
 
