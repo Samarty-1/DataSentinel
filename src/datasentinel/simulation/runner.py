@@ -13,8 +13,10 @@ from datasentinel.core.config import Settings
 from datasentinel.core.ids import stable_id
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.lakehouse import Lakehouse
+from datasentinel.lineage import LineageGraph, build_lineage
+from datasentinel.lineage.graph import TaskEdges
 from datasentinel.orchestration import DagRunResult, Orchestrator, RunHook, Task, TaskContext, TaskResult
-from datasentinel.pipelines.dag import EnterprisePipelines, build_enterprise_dag
+from datasentinel.pipelines.dag import CONSUMERS, EnterprisePipelines, build_enterprise_dag
 from datasentinel.simulation.enterprise import HOUR, Enterprise, EnterpriseConfig
 from datasentinel.storage import OperationalStore
 
@@ -89,6 +91,11 @@ class Simulation:
             if on_hour is not None:
                 on_hour(result)
         return results
+
+    def declared_lineage(self) -> LineageGraph:
+        """Lineage from the DAG definition (before any run has recorded observed lineage)."""
+        edges = [TaskEdges(t.task_id, tuple(t.inputs), tuple(t.outputs)) for t in self.pipelines.dag.tasks]
+        return build_lineage(edges, CONSUMERS)
 
     @property
     def now(self) -> datetime:
