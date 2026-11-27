@@ -39,3 +39,16 @@ jobs:
           python-version: "3.13"
       - run: uv pip install --system -e . pip-audit
       - run: pip-audit --skip-editable
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm run build
