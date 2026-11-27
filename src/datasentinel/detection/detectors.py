@@ -71,8 +71,13 @@ def ewma_z(values: np.ndarray, floor: float, alpha: float = 0.1, warmup: int = 2
     return out
 
 
-def cusum(values: np.ndarray, floor: float, k: float = 0.5, days: int = 7) -> np.ndarray:
-    """Two-sided CUSUM on the seasonal robust residual: accumulates small persistent shifts."""
+def cusum(values: np.ndarray, floor: float, k: float = 1.0, days: int = 7, leak: float = 0.9) -> np.ndarray:
+    """Two-sided leaky CUSUM on the seasonal robust residual: accumulates small persistent shifts.
+
+    The leak bounds memory to a few hours. A classic CUSUM never forgets, so on a growing business the
+    small lag of same-hour medians behind the trend accumulates without limit: on the fault-free
+    baseline that produced 4x the false-alert budget, almost all in one never-ending alarm.
+    """
     x = values
     n = len(x)
     out = np.full(n, np.nan)
@@ -86,8 +91,8 @@ def cusum(values: np.ndarray, floor: float, k: float = 0.5, days: int = 7) -> np
         median = np.median(same_hour)
         mad = max(np.median(np.abs(same_hour - median)) / 0.6745, floor)
         z = (x[i] - median) / mad
-        high = max(0.0, high + z - k)
-        low = max(0.0, low - z - k)
+        high = max(0.0, leak * high + z - k)
+        low = max(0.0, leak * low - z - k)
         out[i] = max(high, low)
     return out
 

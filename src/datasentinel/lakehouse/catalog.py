@@ -141,7 +141,12 @@ class Lakehouse:
         return self.current_snapshot_id(identifier)
 
     def replace_partitions(
-        self, identifier: str, data: pa.Table, column: str, values: Sequence[date]
+        self,
+        identifier: str,
+        data: pa.Table,
+        column: str,
+        values: Sequence[date],
+        properties: dict[str, str] | None = None,
     ) -> int | None:
         """Atomically replace every row whose ``column`` is in ``values`` with ``data``.
 
@@ -159,6 +164,7 @@ class Lakehouse:
         table.overwrite(
             self._conform(table, data),
             overwrite_filter=col_in(column, sorted(wanted)),
+            snapshot_properties=properties or {},
         )
         self._committed(identifier)
         return self.current_snapshot_id(identifier)

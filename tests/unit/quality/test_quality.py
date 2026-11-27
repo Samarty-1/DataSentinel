@@ -204,3 +204,60 @@ def test_health_marks_missing_measurements_unknown(store: OperationalStore) -> N
     assert lag.status is SignalStatus.UNKNOWN
     assert lag.measured is None
     assert bronze.score == 1.0  # unknown signals do not count either way
+
+
+def test_referential_rule_handles_children_partitioned_by_a_later_date(
+    lakehouse: Lakehouse, clock: SimulatedClock
+) -> None:
+    """Regression: shipments are partitioned by promised date, days after their order.
+
+    The rule used to read parents only one day back from the child partitions, so on the fault-free
+    30-day baseline it failed in 628 of 720 hours.
+    """
+    order_day = date(2026, 1, 1)
+    silver(
+        lakehouse,
+        "silver.orders",
+        [
+            {"id": "o1", "order_id": "o1", "order_ts": T0 - timedelta(days=4), "event_date": order_day},
+        ],
+        "order_ts",
+    )
+    silver(
+        lakehouse,
+        "silver.shipments",
+        [
+            # created recently, promised four days after the order
+            {
+                "id": "s1",
+                "order_id": "o1",
+                "shipment_ts": T0 - timedelta(hours=3),
+                "event_date": date(2026, 1, 5),
+            },
+        ],
+        "shipment_ts",
+    )
+    base = {
+        "name": "ship_ref",
+        "kind": "referential",
+        "table": "silver.shipments",
+        "column": "order_id",
+        "time_column": "shipment_ts",
+        "parent_table": "silver.orders",
+        "parent_column": "order_id",
+        "max_orphan_rate": 0.01,
+        "lookback_days": 2,
+    }
+    narrow = QualityChecks(
+        lakehouse, QualityRules.model_validate({"rules": [base | {"parent_lookback_days": 1}]})
+    )
+    narrow(ctx_at(clock))
+    assert narrow.last_results[0].measured == 1.0  # the old behaviour: a false orphan
+    fixed = QualityChecks(
+        lakehouse,
+        QualityRules.model_validate(
+            {"rules": [base | {"parent_lookback_days": 7, "partition_slack_days": 3}]}
+        ),
+    )
+    fixed(ctx_at(clock))
+    assert fixed.last_results[0].measured == 0.0

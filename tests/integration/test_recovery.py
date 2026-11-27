@@ -1,0 +1,227 @@
+"""Recovery: closed loop on a corrupted table, unsafe-plan rejection, rollback on failed verification."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from datasentinel.contracts import Alert, Severity
+from datasentinel.core.config import Settings
+from datasentinel.incidents import DetectedIncident
+from datasentinel.quality import QualityChecks, QualityRules
+from datasentinel.rca import Hypothesis
+from datasentinel.recovery.executor import EMERGENCY_STOP
+from datasentinel.recovery.operations import RecoveryContext
+from datasentinel.recovery.plan import Check, Level, PlanStatus, PlanStep, RecoveryPlan
+from datasentinel.recovery.planner import last_good_snapshot, plan_recovery
+from datasentinel.recovery.service import RecoveryService
+from datasentinel.simulation.chaos import BadTransformation, ChaosEngine
+from datasentinel.simulation.enterprise import EnterpriseConfig
+from datasentinel.simulation.runner import Simulation
+from tests.conftest import T0
+
+FAULT = (T0 + timedelta(hours=5), T0 + timedelta(hours=8))
+RULES = Path(__file__).resolve().parents[2] / "src" / "datasentinel" / "pipelines" / "rules.yaml"
+
+
+def simulation(tmp: Path, *, faulty: bool, seed: int = 21) -> Simulation:
+    config = EnterpriseConfig(seed=seed, start=T0, customers=200, products=30, base_orders_per_hour=60)
+    sim = Simulation(Settings(data_dir=tmp), config)
+    if faulty:
+        fault = BadTransformation("bt", *FAULT, task_id="silver_orders", factor=10.0, lakehouse=sim.lakehouse)
+        engine = ChaosEngine([fault], "recovery-test")
+        sim.orchestrator.hooks.append(engine)
+    return sim
+
+
+def service(sim: Simulation) -> RecoveryService:
+    ctx = RecoveryContext(
+        sim.lakehouse, sim.event_log, sim.store, sim.orchestrator, sim.pipelines.dag, sim.clock
+    )
+    return RecoveryService(ctx, quality=QualityChecks(sim.lakehouse, QualityRules.load(RULES)))
+
+
+def revenue(sim: Simulation) -> dict[tuple[str, str], float]:
+    table = sim.lakehouse.read("gold.daily_revenue").to_pylist()
+    return {(str(r["event_date"]), r["channel"]): round(r["gross_revenue_sgd"], 4) for r in table}
+
+
+@pytest.fixture
+def pair(tmp_path: Path) -> Iterator[tuple[Simulation, Simulation]]:
+    clean, broken = simulation(tmp_path / "clean", faulty=False), simulation(tmp_path / "broken", faulty=True)
+    clean.run(12)
+    broken.run(12)
+    yield clean, broken
+    clean.close()
+    broken.close()
+
+
+def incident() -> DetectedIncident:
+    ts = FAULT[0] + timedelta(hours=1)
+    alert = Alert(
+        alert_id="a1",
+        entity="gold.daily_revenue",
+        metric="rows_written",
+        ts=ts,
+        value=1,
+        expected=1,
+        score=9,
+        detector="t",
+        severity=Severity.CRITICAL,
+        message="",
+    )
+    return DetectedIncident("inc-1", (alert,))
+
+
+def test_closed_loop_restores_gold_to_the_fault_free_result(pair: tuple[Simulation, Simulation]) -> None:
+    clean, broken = pair
+    assert revenue(broken) != revenue(clean)
+    hypothesis = Hypothesis(
+        "task:silver_orders", 1.0, 0.8, ("inputs normal, outputs or descendants abnormal",)
+    )
+    plan = plan_recovery(
+        incident(),
+        [hypothesis],
+        broken.declared_lineage(),
+        broken.lakehouse,
+        broken.pipelines.dag,
+        broken.now,
+    )
+    assert [s.op for s in plan.steps] == ["rollback_table", "rerun_tasks"]
+    assert plan.checks, "the planner must say how success is verified"
+    svc = service(broken)
+    submission = svc.submit(plan)
+    assert submission.level is Level.SANDBOX_AND_POLICY
+    assert submission.sandbox is not None
+    assert submission.sandbox.simulated_steps == [0]
+    assert submission.status is PlanStatus.APPROVED, submission.reasons
+    result = svc.execute(plan.plan_id)
+    assert result.status is PlanStatus.COMPLETED, result.error
+    assert revenue(broken) == revenue(clean)
+    actions = [e["action"] for e in broken.store.audit_entries(plan.plan_id)]
+    assert actions[0] == "proposed"
+    assert "completed" in actions
+
+
+def test_failed_verification_rolls_everything_back(pair: tuple[Simulation, Simulation]) -> None:
+    _, broken = pair
+    table = "silver.orders"
+    before = broken.lakehouse.current_snapshot_id(table)
+    checkpoint = broken.store.get_checkpoint(f"silver:{table}")
+    snapshot = last_good_snapshot(broken.lakehouse, table, FAULT[0])
+    assert snapshot is not None
+    plan = RecoveryPlan(
+        plan_id="p-fail",
+        incident_id="inc-1",
+        proposed_by="test",
+        rationale="impossible check",
+        steps=(PlanStep(op="rollback_table", params={"table": table, "snapshot_id": snapshot}),),
+        # Sandbox defers nothing here, so make the check pass in the sandbox but fail for real by
+        # checking a table the sandbox does not hold.
+        checks=(Check(kind="row_count_between", table="gold.daily_revenue", low=10**9),),
+    )
+    svc = service(broken)
+    assert svc.submit(plan).status is PlanStatus.APPROVED
+    result = svc.execute("p-fail")
+    assert result.status is PlanStatus.ROLLED_BACK
+    assert result.rollback_errors == []
+    assert broken.lakehouse.current_snapshot_id(table) == before
+    assert broken.store.get_checkpoint(f"silver:{table}") == checkpoint
+
+
+@pytest.mark.parametrize(
+    ("steps", "reason"),
+    [
+        ([PlanStep(op="drop_table", params={"table": "silver.orders"})], "not in the allowlist"),
+        (
+            [PlanStep(op="rollback_table", params={"table": "bronze.orders_raw", "snapshot_id": 1})],
+            "immutable raw record",
+        ),
+        ([PlanStep(op="_restore_snapshot", params={"tables": []})], "internal operations"),
+        (
+            [
+                PlanStep(
+                    op="rerun_tasks",
+                    params={
+                        "task_ids": ["x"],
+                        "interval_start": "2026-01-01T00:00:00+00:00",
+                        "sql": "DROP TABLE silver.orders",
+                    },
+                )
+            ],
+            "Extra inputs",
+        ),
+    ],
+)
+def test_unsafe_plans_are_rejected(tmp_path: Path, steps: list[PlanStep], reason: str) -> None:
+    sim = simulation(tmp_path, faulty=False)
+    try:
+        sim.run(2)
+        svc = service(sim)
+        plan = RecoveryPlan(
+            plan_id="bad", incident_id="i", proposed_by="agent", rationale="", steps=tuple(steps)
+        )
+        submission = svc.submit(plan)
+        assert submission.status is PlanStatus.REJECTED
+        assert any(reason in r for r in submission.reasons), submission.reasons
+        with pytest.raises(PermissionError):
+            svc.execute("bad")
+    finally:
+        sim.close()
+
+
+def test_gold_changes_wait_for_a_human_and_understated_risk_is_noted(tmp_path: Path) -> None:
+    sim = simulation(tmp_path, faulty=False)
+    try:
+        sim.run(3)
+        snapshot = sim.lakehouse.snapshots("gold.daily_revenue")[0].snapshot_id
+        plan = RecoveryPlan(
+            plan_id="gold",
+            incident_id="i",
+            proposed_by="agent",
+            rationale="",
+            claimed_level=1,
+            steps=(
+                PlanStep(
+                    op="rollback_table", params={"table": "gold.daily_revenue", "snapshot_id": snapshot}
+                ),
+            ),
+        )
+        svc = service(sim)
+        submission = svc.submit(plan)
+        assert submission.status is PlanStatus.AWAITING_APPROVAL
+        assert any("claimed level 1" in r for r in submission.reasons)
+        with pytest.raises(PermissionError):
+            svc.execute("gold")
+        svc.approve("gold", "on-call engineer")
+        assert svc.execute("gold").status is PlanStatus.COMPLETED
+    finally:
+        sim.close()
+
+
+def test_emergency_stop_halts_and_lease_blocks_concurrent_plans(tmp_path: Path) -> None:
+    sim = simulation(tmp_path, faulty=False)
+    try:
+        sim.run(3)
+        svc = service(sim)
+        snapshot = sim.lakehouse.snapshots("silver.orders")[0].snapshot_id
+        step = PlanStep(op="rollback_table", params={"table": "silver.orders", "snapshot_id": snapshot})
+        for plan_id in ("first", "second"):
+            svc.submit(
+                RecoveryPlan(plan_id=plan_id, incident_id="i", proposed_by="t", rationale="", steps=(step,))
+            )
+        sim.store.acquire_lease("silver.orders", "someone-else", sim.now)
+        blocked = svc.execute("first")
+        assert blocked.error is not None
+        assert "locked" in blocked.error
+        sim.store.release_leases("someone-else")
+        svc.emergency_stop("operator")
+        assert sim.store.get_checkpoint(EMERGENCY_STOP) is True
+        stopped = svc.execute("second")
+        assert stopped.status is PlanStatus.ROLLED_BACK
+        assert "emergency stop" in (stopped.error or "")
+    finally:
+        sim.close()

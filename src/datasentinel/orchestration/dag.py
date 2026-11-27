@@ -32,6 +32,8 @@ class TaskContext:
     attempt: int
     clock: Clock
     upstream: Mapping[str, TaskResult]
+    # Run parameters, for backfills and recovery reruns (for example ``{"dates": ["2026-01-20"]}``).
+    params: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

@@ -38,6 +38,11 @@ class ReferentialRule(_Rule):
     grace_minutes: int = Field(default=90, ge=0)
     max_orphan_rate: float = Field(ge=0, le=1)
     time_column: str
+    # How far before a child its parent can be (a shipment can follow its order by days).
+    parent_lookback_days: int = Field(default=3, ge=1)
+    # When the child table is partitioned by something other than its time column (shipments by
+    # promised date), read this many extra days of partitions so no child in the window is missed.
+    partition_slack_days: int = Field(default=0, ge=0)
 
 
 class UniquenessRule(_Rule):
@@ -107,13 +112,21 @@ class QualityChecks:
         return self._freshness(rule, ctx)
 
     def _referential(self, rule: ReferentialRule, ctx: TaskContext) -> RuleResult:
-        since = (ctx.interval_end - timedelta(days=rule.lookback_days)).date()
+        # Children are selected by their own time column; partitions are read with slack because a
+        # table may be partitioned by another date (shipments by promised date).
+        window_start = ctx.interval_end - timedelta(days=rule.lookback_days)
         child = self.lakehouse.read(
-            rule.table, row_filter=col_ge("event_date", since), columns=[rule.column, rule.time_column]
+            rule.table,
+            row_filter=col_ge(
+                "event_date", (window_start - timedelta(days=rule.partition_slack_days)).date()
+            ),
+            columns=[rule.column, rule.time_column],
         )
         parent = self.lakehouse.read(
             rule.parent_table,
-            row_filter=col_ge("event_date", since - timedelta(days=1)),
+            row_filter=col_ge(
+                "event_date", (window_start - timedelta(days=rule.parent_lookback_days)).date()
+            ),
             columns=[rule.parent_column],
         )
         con = duck()
@@ -125,9 +138,9 @@ class QualityChecks:
             SELECT count(*), count(*) FILTER (WHERE p.k IS NULL)
             FROM c LEFT JOIN (SELECT DISTINCT "{rule.parent_column}" AS k FROM p) p
               ON c."{rule.column}" = p.k
-            WHERE c."{rule.time_column}" < $cutoff
+            WHERE c."{rule.time_column}" < $cutoff AND c."{rule.time_column}" >= $window_start
             """,  # noqa: S608 - identifiers come from reviewed configuration
-            params={"cutoff": cutoff},
+            params={"cutoff": cutoff, "window_start": window_start},
         ).fetchall()[0]
         rate = orphans / total if total else 0.0
         return RuleResult(rule.name, rule.table, rate, rule.max_orphan_rate, rate <= rule.max_orphan_rate)

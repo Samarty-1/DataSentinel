@@ -27,6 +27,9 @@ from datasentinel.quality import profile_batch
 from datasentinel.storage import OperationalStore
 
 CONTRACTS_DIR = Path(__file__).with_name("contracts")
+CHECKPOINT_PROPERTY = "datasentinel.bronze-checkpoint"
+# Iceberg snapshot timestamps are wall-clock; this records the (possibly simulated) interval written.
+INTERVAL_PROPERTY = "datasentinel.interval-end"
 
 QUARANTINE_SCHEMA = pa.schema(
     [
@@ -106,18 +109,27 @@ class SilverBuilder:
         rejected_dates = sorted({r["event_date"] for r in rejected})
         new_valid = pa.Table.from_pylist(valid, schema=self.spec.silver_schema())
         dupes = 0
+        advanced = _advance(checkpoint, bronze)
+        # The checkpoint travels with the snapshot, so rolling back to a snapshot can restore the exact
+        # bronze position it reflects and replay everything after it.
+        stamp = {
+            CHECKPOINT_PROPERTY: json.dumps(advanced, sort_keys=True),
+            INTERVAL_PROPERTY: ctx.interval_end.isoformat(),
+        }
         if valid_dates:
             merged, dupes = self._merge(
                 self.spec.silver_table, new_valid, valid_dates, self.spec.contract.primary_key
             )
-            self.lakehouse.replace_partitions(self.spec.silver_table, merged, "event_date", valid_dates)
+            self.lakehouse.replace_partitions(
+                self.spec.silver_table, merged, "event_date", valid_dates, properties=stamp
+            )
         if rejected_dates:
             new_rejected = pa.Table.from_pylist(rejected, schema=QUARANTINE_SCHEMA)
             merged_q, _ = self._merge(self.spec.quarantine_table, new_rejected, rejected_dates, "_event_id")
             self.lakehouse.replace_partitions(
                 self.spec.quarantine_table, merged_q, "event_date", rejected_dates
             )
-        self.store.set_checkpoint(self.checkpoint_name, _advance(checkpoint, bronze), ctx.interval_end)
+        self.store.set_checkpoint(self.checkpoint_name, advanced, ctx.interval_end)
         late = sum(1 for d in (r["event_date"] for r in valid) if d < ctx.interval_start.date())
         profile = profile_batch(entity, new_valid, self.spec.contract, ctx.interval_end)
         return TaskResult(

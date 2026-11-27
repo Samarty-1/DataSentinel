@@ -64,6 +64,7 @@ ignore = [
     "S311",     # random is used for seeded simulation, not cryptography
     "PLR0911",  # early returns read better than nested conditionals in validators
     "PLR0917",  # private helpers take positional arguments
+    "TRY301",   # the recovery executor raises inside try on purpose: one path into rollback
 ]
 
 [tool.ruff.lint.per-file-ignores]

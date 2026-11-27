@@ -83,7 +83,8 @@ def ensure_gold_tables(lakehouse: Lakehouse) -> None:
 
 
 def _dates(ctx: TaskContext, *task_ids: str) -> set[date]:
-    out: set[date] = set()
+    """Dates to recompute: what upstream silver tasks touched, plus any requested by run params."""
+    out: set[date] = {date.fromisoformat(d) for d in ctx.params.get("dates", [])}
     for task_id in task_ids:
         result = ctx.upstream.get(task_id)
         if result is not None:

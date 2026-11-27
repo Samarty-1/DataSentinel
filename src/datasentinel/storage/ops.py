@@ -60,6 +60,49 @@ metric_points = sa.Table(
 )
 
 
+recovery_plans = sa.Table(
+    "recovery_plans",
+    metadata,
+    sa.Column("plan_id", sa.String(64), primary_key=True),
+    sa.Column("incident_id", sa.String(64), nullable=False),
+    sa.Column("status", sa.String(32), nullable=False),
+    sa.Column("level", sa.Integer),
+    sa.Column("plan", sa.Text, nullable=False),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+recovery_steps = sa.Table(
+    "recovery_steps",
+    metadata,
+    sa.Column("idempotency_key", sa.String(128), primary_key=True),
+    sa.Column("plan_id", sa.String(64), nullable=False),
+    sa.Column("step_index", sa.Integer, nullable=False),
+    sa.Column("status", sa.String(32), nullable=False),
+    sa.Column("inverse", sa.Text),
+    sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+leases = sa.Table(
+    "leases",
+    metadata,
+    sa.Column("target", sa.String(256), primary_key=True),
+    sa.Column("plan_id", sa.String(64), nullable=False),
+    sa.Column("acquired_at", sa.DateTime(timezone=True), nullable=False),
+)
+
+audit_log = sa.Table(
+    "audit_log",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column("ts", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("actor", sa.String(128), nullable=False),
+    sa.Column("action", sa.String(64), nullable=False),
+    sa.Column("plan_id", sa.String(64)),
+    sa.Column("details", sa.Text, nullable=False),
+)
+
+
 def _aware(value: datetime) -> datetime:
     # SQLite returns naive datetimes; everything stored is UTC.
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
@@ -206,3 +249,98 @@ class OperationalStore:
         query = sa.select(metric_points.c.entity, metric_points.c.metric).distinct()
         with self.engine.connect() as conn:
             return [(e, m) for e, m in conn.execute(query).all()]
+
+    # recovery --------------------------------------------------------------------------------
+
+    def save_plan(
+        self, plan_id: str, incident_id: str, status: str, level: int | None, plan: str, at: datetime
+    ) -> None:
+        with self.engine.begin() as conn:
+            updated = conn.execute(
+                recovery_plans.update()
+                .where(recovery_plans.c.plan_id == plan_id)
+                .values(status=status, level=level, plan=plan, updated_at=ensure_utc(at))
+            ).rowcount
+            if not updated:
+                conn.execute(
+                    recovery_plans.insert().values(
+                        plan_id=plan_id,
+                        incident_id=incident_id,
+                        status=status,
+                        level=level,
+                        plan=plan,
+                        created_at=ensure_utc(at),
+                        updated_at=ensure_utc(at),
+                    )
+                )
+
+    def plan_row(self, plan_id: str) -> dict[str, Any] | None:
+        query = sa.select(recovery_plans).where(recovery_plans.c.plan_id == plan_id)
+        with self.engine.connect() as conn:
+            row = conn.execute(query).mappings().first()
+        return dict(row) if row is not None else None
+
+    def step_status(self, key: str) -> tuple[str, str | None] | None:
+        query = sa.select(recovery_steps.c.status, recovery_steps.c.inverse).where(
+            recovery_steps.c.idempotency_key == key
+        )
+        with self.engine.connect() as conn:
+            row = conn.execute(query).first()
+        return None if row is None else (str(row[0]), row[1])
+
+    def set_step(
+        self, key: str, plan_id: str, index: int, status: str, inverse: str | None, at: datetime
+    ) -> None:
+        with self.engine.begin() as conn:
+            updated = conn.execute(
+                recovery_steps.update()
+                .where(recovery_steps.c.idempotency_key == key)
+                .values(status=status, inverse=inverse, updated_at=ensure_utc(at))
+            ).rowcount
+            if not updated:
+                conn.execute(
+                    recovery_steps.insert().values(
+                        idempotency_key=key,
+                        plan_id=plan_id,
+                        step_index=index,
+                        status=status,
+                        inverse=inverse,
+                        updated_at=ensure_utc(at),
+                    )
+                )
+
+    def acquire_lease(self, target: str, plan_id: str, at: datetime) -> bool:
+        """One active plan per target; a plan may re-acquire its own lease."""
+        with self.engine.begin() as conn:
+            holder = conn.execute(sa.select(leases.c.plan_id).where(leases.c.target == target)).scalar()
+            if holder is not None:
+                return bool(holder == plan_id)
+            conn.execute(leases.insert().values(target=target, plan_id=plan_id, acquired_at=ensure_utc(at)))
+            return True
+
+    def release_leases(self, plan_id: str) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(leases.delete().where(leases.c.plan_id == plan_id))
+
+    def audit(
+        self, actor: str, action: str, plan_id: str | None, details: dict[str, Any], at: datetime
+    ) -> None:
+        """Append-only: there is no update or delete for audit entries."""
+        with self.engine.begin() as conn:
+            conn.execute(
+                audit_log.insert().values(
+                    ts=ensure_utc(at),
+                    actor=actor,
+                    action=action,
+                    plan_id=plan_id,
+                    details=json.dumps(details, sort_keys=True, default=str),
+                )
+            )
+
+    def audit_entries(self, plan_id: str | None = None) -> list[dict[str, Any]]:
+        query = sa.select(audit_log).order_by(audit_log.c.id)
+        if plan_id is not None:
+            query = query.where(audit_log.c.plan_id == plan_id)
+        with self.engine.connect() as conn:
+            rows = conn.execute(query).mappings().all()
+        return [dict(r) | {"details": json.loads(r["details"])} for r in rows]

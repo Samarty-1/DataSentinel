@@ -7,10 +7,10 @@ can first run), so durations, retry backoff and SLA breaches are reproducible un
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 
 from datasentinel.contracts import MetricPoint, RunStatus, TaskRun
 from datasentinel.core.clock import Clock, ensure_utc
@@ -85,8 +85,18 @@ class Orchestrator:
     def is_paused(self, dag_id: str) -> bool:
         return dag_id in self._paused
 
-    def run(self, dag: DAG, interval_start: datetime, only: set[str] | None = None) -> DagRunResult:
-        """Run one interval of ``dag``. ``only`` restricts the run to a subset of tasks (backfills)."""
+    def run(
+        self,
+        dag: DAG,
+        interval_start: datetime,
+        only: set[str] | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> DagRunResult:
+        """Run one interval of ``dag``.
+
+        ``only`` restricts the run to a subset of tasks and ``params`` reaches every task context; both
+        exist for backfills and recovery reruns.
+        """
         interval_start = ensure_utc(interval_start)
         interval_end = interval_start + dag.schedule
         result = DagRunResult(dag.dag_id, interval_start)
@@ -117,7 +127,9 @@ class Orchestrator:
                 status[task.task_id] = run.status
                 self.store.record_metrics(_task_metrics(run, failed=True))
                 continue
-            run, task_result, cursor = self._run_task(dag, task, interval_start, interval_end, cursor, result)
+            run, task_result, cursor = self._run_task(
+                dag, task, interval_start, interval_end, cursor, result, dict(params or {})
+            )
             status[task.task_id] = run.status
             if task_result is not None:
                 result.results[task.task_id] = task_result
@@ -131,6 +143,7 @@ class Orchestrator:
         interval_end: datetime,
         cursor: datetime,
         result: DagRunResult,
+        params: dict[str, Any],
     ) -> tuple[TaskRun, TaskResult | None, datetime]:
         retries = self.default_retries if task.retries is None else task.retries
         upstream = {u: result.results[u] for u in task.upstream if u in result.results}
@@ -144,6 +157,7 @@ class Orchestrator:
                 attempt=attempt,
                 clock=self.clock,
                 upstream=upstream,
+                params=params,
             )
             wall_start = time.perf_counter()
             try:

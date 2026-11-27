@@ -231,7 +231,9 @@ class PipelineFault(Fault):
         return f"task:{self.task_id}"
 
     def applies(self, task: Task, ctx: TaskContext) -> bool:
-        return task.task_id == self.task_id and self.active(ctx.interval_end)
+        # Active by *execution* time: a rerun of an old interval after the fault has ended runs the
+        # fixed code. In scheduled runs the clock equals the interval end, so both readings agree.
+        return task.task_id == self.task_id and self.active(ctx.clock.now())
 
     def before_attempt(self, task: Task, ctx: TaskContext) -> None:
         return None
@@ -282,7 +284,7 @@ class ResourcePressure(PipelineFault):
         return INFRA_NODE
 
     def applies(self, task: Task, ctx: TaskContext) -> bool:
-        return self.active(ctx.interval_end)
+        return self.active(ctx.clock.now())
 
     def before_attempt(self, task: Task, ctx: TaskContext) -> None:
         if self.applies(task, ctx) and _coin(self.fault_id, task.task_id, ctx.interval_start, ctx.attempt) < (
