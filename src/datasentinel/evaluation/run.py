@@ -50,6 +50,34 @@ DEFAULT_CONFIGS = (
 )
 
 
+def overlapping(faults: Sequence[Any]) -> set[str]:
+    """Ids of faults whose window overlaps another fault's (two simultaneous root causes)."""
+    out = set()
+    for a in faults:
+        for b in faults:
+            if a.fault_id != b.fault_id and a.start < b.end and b.start < a.end:
+                out.add(a.fault_id)
+    return out
+
+
+def _overlap_split(report: DetectionReport) -> dict[str, Any]:
+    """Recall and RCA accuracy for faults that ran alone vs alongside another fault."""
+    shared = overlapping([o.fault for o in report.outcomes])
+    split: dict[str, Any] = {}
+    for group, members in (
+        ("single", [o for o in report.outcomes if o.fault.fault_id not in shared]),
+        ("overlapping", [o for o in report.outcomes if o.fault.fault_id in shared]),
+    ):
+        detected = [o for o in members if o.detected]
+        entry: dict[str, Any] = {"faults": len(members), "detected": len(detected)}
+        for method in ("evidence", "pagerank", "coverage", "earliest"):
+            for k in (1, 3):
+                hits = sum(1 for o in detected if (r := o.rca_rank.get(method)) is not None and r <= k)
+                entry[f"{method}_top{k}"] = hits / len(detected) if detected else float("nan")
+        split[group] = entry
+    return split
+
+
 def _report_dict(config: DetectorConfig, report: DetectionReport, seconds: float) -> dict[str, Any]:
     detected = [1.0 if o.detected else 0.0 for o in report.outcomes]
     out: dict[str, Any] = {
@@ -85,6 +113,7 @@ def _report_dict(config: DetectorConfig, report: DetectionReport, seconds: float
             "top1_ci95": bootstrap_ci(top1),
             "top3_ci95": bootstrap_ci(top3),
         }
+    out["rca_by_overlap"] = _overlap_split(report)
     kinds: dict[str, dict[str, Any]] = {}
     for o in report.outcomes:
         entry = kinds.setdefault(
