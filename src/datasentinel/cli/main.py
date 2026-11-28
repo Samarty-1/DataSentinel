@@ -10,8 +10,10 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from datasentinel import __version__
+from datasentinel.cli import models
 from datasentinel.core.config import Settings
 
 
@@ -154,6 +156,7 @@ def _evaluate(args: argparse.Namespace) -> int:
     result = evaluate_campaign(Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    _track_evaluation(Path(args.tracking), args, result)
     columns = ("recall", "alertP", "incP", "FA/s/d", "lat_h", "ev@1", "ev@3")
     print(f"{'config':22} " + " ".join(f"{c:>7}" for c in columns))
     for r in result["results"]:
@@ -171,12 +174,36 @@ def _evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _track_evaluation(path: Path, args: argparse.Namespace, result: dict[str, object]) -> None:
+    """Record every scored configuration as an experiment run (the complete trial count)."""
+    from datasentinel.mlops import MLOpsStore, Tracker  # noqa: PLC0415
+
+    store = MLOpsStore(path)
+    try:
+        tracker = Tracker(store)
+        data = {k: result[k] for k in ("data_dir", "series", "calibration_end", "eval_end", "faults_in_eval")}
+        data["truth"] = args.truth
+        for entry in result["results"]:  # type: ignore[attr-defined]
+            params = {k: entry[k] for k in ("detectors", "min_votes", "per_series_thresholds")}
+            params["incidents_per_day_budget"] = entry.get("incidents_per_day_budget")
+            with tracker.run("detection-evaluation", entry["config"], params, data) as run:
+                run.log_metrics(**{k: v for k, v in entry.items() if k not in params and k != "config"})
+    finally:
+        store.close()
+
+
 def _evaluate_agents(args: argparse.Namespace) -> int:
     from datasentinel.agents.llm import OpenAICompatibleClient  # noqa: PLC0415
     from datasentinel.evaluation.agents_eval import evaluate_agents  # noqa: PLC0415
 
     client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
-    result = evaluate_agents(Path(args.data_dir), Path(args.truth), client, limit=args.limit)
+    result = evaluate_agents(
+        Path(args.data_dir),
+        Path(args.truth),
+        client,
+        limit=args.limit,
+        calibration_days=args.calibration_days,
+    )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
@@ -233,6 +260,27 @@ def _health(settings: Settings) -> int:
     return 0
 
 
+def _add_scoring_parsers(sub: Any) -> None:
+    for name, help_text in (
+        ("evaluate", "score detectors and RCA on a finished campaign"),
+        ("evaluate-recovery", "score recovery planner decisions on a campaign"),
+        ("evaluate-agents", "compare LLM diagnosis with graph RCA on a campaign"),
+    ):
+        scoring = sub.add_parser(name, help=help_text)
+        scoring.add_argument("--data-dir", required=True)
+        scoring.add_argument("--truth", required=True)
+        scoring.add_argument("--out", required=True)
+        if name == "evaluate-agents":
+            scoring.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
+            scoring.add_argument("--model", default="gemma-4-12b-it-qat")
+            scoring.add_argument("--limit", type=int)
+        scoring.add_argument("--calibration-days", type=int, default=14)
+        if name == "evaluate":
+            scoring.add_argument(
+                "--tracking", default="var/mlops/experiments.db", help="experiment-tracking database"
+            )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="datasentinel", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -260,21 +308,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
-    for name, help_text in (
-        ("evaluate", "score detectors and RCA on a finished campaign"),
-        ("evaluate-recovery", "score recovery planner decisions on a campaign"),
-        ("evaluate-agents", "compare LLM diagnosis with graph RCA on a campaign"),
-    ):
-        scoring = sub.add_parser(name, help=help_text)
-        scoring.add_argument("--data-dir", required=True)
-        scoring.add_argument("--truth", required=True)
-        scoring.add_argument("--out", required=True)
-        if name == "evaluate-agents":
-            scoring.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
-            scoring.add_argument("--model", default="gemma-4-12b-it-qat")
-            scoring.add_argument("--limit", type=int)
-        else:
-            scoring.add_argument("--calibration-days", type=int, default=14)
+    _add_scoring_parsers(sub)
     serve = sub.add_parser("serve", help="run the control-plane API and dashboard")
     serve.add_argument("--data-dir")
     serve.add_argument("--host", default="127.0.0.1")
@@ -282,7 +316,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     serve.add_argument("--dashboard", help="built dashboard directory (default: dashboard/dist)")
     health = sub.add_parser("health", help="show the latest health of every monitored node")
     health.add_argument("--data-dir")
+    models.add_parser(sub)
     args = parser.parse_args(argv)
+    if args.command == "model":
+        return models.run(args)
 
     settings = _settings(args)
     with_settings = {"info": _info, "health": _health}

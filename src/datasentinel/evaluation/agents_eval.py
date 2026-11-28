@@ -11,7 +11,7 @@ from datasentinel.agents.diagnosis import PROMPT_VERSION, diagnose
 from datasentinel.agents.evidence import EvidenceItem, build_bundle
 from datasentinel.agents.llm import Budget, LLMClient
 from datasentinel.core.config import Settings
-from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
+from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
 from datasentinel.evaluation.scoring import matches
 from datasentinel.incidents import group_alerts
 from datasentinel.lineage.graph import observed_lineage
@@ -33,6 +33,7 @@ def evaluate_agents(
     *,
     strategies: tuple[str, ...] = ("single", "single+baseline", "critic"),
     detectors: tuple[str, ...] = PRIMARY_DETECTORS,
+    incidents_per_day: float | None = PRIMARY_INCIDENTS_PER_DAY,
     calibration_days: int = 14,
     grace: timedelta = timedelta(hours=12),
     limit: int | None = None,
@@ -43,7 +44,7 @@ def evaluate_agents(
     try:
         series = load_series(store)
         calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
-        engine = AlertEngine(detectors, calibration_end=calibration_end)
+        engine = AlertEngine(detectors, calibration_end=calibration_end, incidents_per_day=incidents_per_day)
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)

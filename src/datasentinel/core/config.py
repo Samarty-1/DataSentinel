@@ -48,6 +48,10 @@ class Settings(BaseSettings):
         return f"sqlite:///{(self.data_dir / 'catalog' / 'catalog.db').as_posix()}"
 
     @property
+    def mlops_db_path(self) -> Path:
+        return self.data_dir / "mlops" / "mlops.db"
+
+    @property
     def operational_db_url(self) -> str:
         return f"sqlite:///{(self.data_dir / 'ops' / 'ops.db').as_posix()}"
 

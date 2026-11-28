@@ -6,6 +6,8 @@ Requests go through httpx's ASGI transport (no network, no extra test-client dep
 from __future__ import annotations
 
 import asyncio
+import json
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -16,6 +18,7 @@ from fastapi import FastAPI
 
 from datasentinel.api.app import create_app
 from datasentinel.api.security import KeyRing
+from datasentinel.cli.main import main
 from datasentinel.core.config import Settings
 from datasentinel.simulation.enterprise import EnterpriseConfig
 from datasentinel.simulation.runner import Simulation
@@ -127,3 +130,35 @@ def test_rate_limit(data_dir: Path) -> None:
 def test_bad_key_configuration_fails_fast() -> None:
     with pytest.raises(ValueError, match="role:key"):
         KeyRing.from_env("superuser:x")
+
+
+def test_model_registry_via_cli_and_api(
+    data_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = tmp_path / "platform"
+    shutil.copytree(data_dir, copy)
+    base = ["--data-dir", str(copy)]
+    assert main(["model", "fit", *base, "--calibration-days", "0", "--detectors", "robust_z"]) == 0
+    fitted = json.loads(capsys.readouterr().out)
+    assert (fitted["version"], fitted["stage"]) == (1, "candidate")
+    app = make(copy, ",".join(f"{role}:{key}" for role, key in KEYS.items()))
+    client = Client(app)
+    try:
+        listing = client.get("/api/models", "viewer").json()
+        assert [v["stage"] for v in listing["versions"]] == ["candidate"]
+        assert listing["versions"][0]["detectors"] == ["robust_z"]
+        body = {"reason": "baseline model", "evidence": fitted["run_id"]}
+        assert client.post("/api/models/1/promote", "operator", json=body).status_code == 403
+        promoted = client.post("/api/models/1/promote", "admin", json=body)
+        assert promoted.json() == {"version": 1, "stage": "champion"}
+        assert client.post("/api/models/1/promote", "admin", json=body).status_code == 409
+        history = client.get("/api/models", "viewer").json()["history"]
+        assert history[-1]["stage"] == "champion"
+        assert history[-1]["actor"] != "system"
+        engine, model = app.state.platform.detector([], 14)
+        assert model["source"] == "registry"
+        assert engine.detectors == ["robust_z"]
+    finally:
+        app.state.platform.close()
+    assert main(["model", "list", *base]) == 0
+    assert json.loads(capsys.readouterr().out)["versions"][0]["stage"] == "champion"

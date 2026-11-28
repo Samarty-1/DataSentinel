@@ -1,8 +1,9 @@
 """Control-plane API over one platform data directory.
 
 Read endpoints need the viewer role, recovery submission/approval/execution the operator role, and
-the emergency stop the admin role. Detection runs on demand over the stored metrics with the same
-engine the evaluation uses.
+the emergency stop and model promotion the admin role. Incidents come from the registry's champion
+detector model when one has been promoted; otherwise a model with the frozen primary configuration is
+fitted on demand, exactly as the evaluation does.
 """
 
 from __future__ import annotations
@@ -23,11 +24,12 @@ from datasentinel.api.security import Caller, KeyRing, RateLimiter, Role, requir
 from datasentinel.core.clock import SystemClock
 from datasentinel.core.config import Settings
 from datasentinel.core.metrics import Telemetry
-from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
+from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
+from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, drift_report
 from datasentinel.observability import assess_health
 from datasentinel.orchestration import Orchestrator
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
@@ -50,6 +52,31 @@ class Platform:
         self._recovery: RecoveryService | None = None
         self._lakehouse: Lakehouse | None = None
         self._event_log: SqliteEventLog | None = None
+        self._mlops: MLOpsStore | None = None
+
+    @property
+    def registry(self) -> ModelRegistry:
+        with self._lock:
+            if self._mlops is None:
+                self._mlops = MLOpsStore(self.settings.mlops_db_path)
+            return ModelRegistry(self._mlops)
+
+    def detector(self, series: list[Any], calibration_days: int) -> tuple[AlertEngine, dict[str, Any]]:
+        """The champion model if there is one, else the frozen primary configuration fitted now."""
+        champion = self.registry.champion(DETECTOR_MODEL)
+        if champion is not None:
+            engine = AlertEngine.from_state(champion.state)
+            return engine, {
+                "source": "registry",
+                "version": champion.version,
+                "fingerprint": champion.fingerprint,
+            }
+        calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
+        engine = AlertEngine(
+            PRIMARY_DETECTORS, calibration_end=calibration_end, incidents_per_day=PRIMARY_INCIDENTS_PER_DAY
+        )
+        engine.fit(engine.score(series))
+        return engine, {"source": "fitted on request", "version": None, "fingerprint": None}
 
     @property
     def lakehouse(self) -> Lakehouse:
@@ -82,11 +109,18 @@ class Platform:
             self._event_log.close()
         if self._lakehouse is not None:
             self._lakehouse.close()
+        if self._mlops is not None:
+            self._mlops.close()
         self.store.close()
 
 
 class Approval(BaseModel):
     approver: str
+
+
+class Promotion(BaseModel):
+    reason: str
+    evidence: str
 
 
 def create_app(
@@ -112,6 +146,7 @@ def create_app(
 
     _register_reads(app, platform, settings, telemetry, viewer)
     _register_recovery(app, platform, telemetry, viewer, operator, admin)
+    _register_models(app, platform, viewer, admin)
     if dashboard_dir is not None and (dashboard_dir / "index.html").exists():
         # Mounted last so every /api route takes precedence over static files.
         app.mount("/", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
@@ -180,10 +215,8 @@ def _register_reads(
         loaded = load_series(platform.store)
         if not loaded:
             return []
-        calibration_end = loaded[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
-        engine = AlertEngine(PRIMARY_DETECTORS, calibration_end=calibration_end)
+        engine, model = platform.detector(loaded, calibration_days)
         scored = engine.score(loaded)
-        engine.fit(scored)
         graph = observed_lineage(platform.store.runs(), CONSUMERS)
         out = []
         for incident in group_alerts(engine.alerts(scored), graph):
@@ -195,9 +228,57 @@ def _register_reads(
                     "entities": sorted(incident.entities),
                     "alerts": [a.model_dump(mode="json") for a in incident.alerts[:50]],
                     "hypotheses": [h.__dict__ for h in rank_root_causes(incident, graph, "evidence")[:3]],
+                    "model": model,
                 }
             )
         return out
+
+
+def _register_models(app: FastAPI, platform: Platform, viewer: Any, admin: Any) -> None:
+    @app.get("/api/models", dependencies=[viewer])
+    def models() -> dict[str, Any]:
+        registry = platform.registry
+        return {
+            "versions": [
+                {
+                    "version": v.version,
+                    "stage": v.stage.value,
+                    "created_at": v.created_at,
+                    "fingerprint": v.fingerprint,
+                    "run_id": v.run_id,
+                    "detectors": v.state["detectors"],
+                    "incidents_per_day": v.state["incidents_per_day"],
+                    "multiplier": v.state["multiplier"],
+                }
+                for v in registry.versions(DETECTOR_MODEL)
+            ],
+            "history": registry.history(DETECTOR_MODEL),
+        }
+
+    @app.get("/api/models/drift", dependencies=[viewer])
+    def drift(recent_days: int = Query(default=7, ge=1, le=60)) -> dict[str, Any]:
+        champion = platform.registry.champion(DETECTOR_MODEL)
+        if champion is None:
+            raise HTTPException(404, "no champion model has been promoted")
+        loaded = load_series(platform.store)
+        if not loaded:
+            raise HTTPException(404, "no metrics recorded yet")
+        report = drift_report(AlertEngine.from_state(champion.state), loaded, recent_days=recent_days)
+        return {"model_version": champion.version, **report}
+
+    @app.post("/api/models/{version}/promote")
+    def promote(version: int, body: Promotion, caller: Caller = admin) -> dict[str, Any]:
+        try:
+            promoted = platform.registry.promote(
+                DETECTOR_MODEL,
+                version,
+                actor=caller.identity,
+                reason=body.reason,
+                evidence={"reference": body.evidence},
+            )
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {"version": promoted.version, "stage": promoted.stage.value}
 
 
 def _register_recovery(

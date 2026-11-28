@@ -20,7 +20,7 @@ from typing import Any
 
 from datasentinel.core.clock import SimulatedClock
 from datasentinel.core.config import Settings
-from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series
+from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
@@ -55,6 +55,7 @@ def evaluate_recovery_decisions(
     truth_path: Path,
     *,
     detectors: tuple[str, ...] = PRIMARY_DETECTORS,
+    incidents_per_day: float | None = PRIMARY_INCIDENTS_PER_DAY,
     calibration_days: int = 14,
     grace: timedelta = timedelta(hours=12),
 ) -> dict[str, Any]:
@@ -68,7 +69,7 @@ def evaluate_recovery_decisions(
         index = series[0].index
         calibration_end = index[0].to_pydatetime() + timedelta(days=calibration_days)
         eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
-        engine = AlertEngine(detectors, calibration_end=calibration_end)
+        engine = AlertEngine(detectors, calibration_end=calibration_end, incidents_per_day=incidents_per_day)
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)

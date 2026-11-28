@@ -73,9 +73,16 @@ datasentinel evaluate-recovery --data-dir var/campaign-tune --truth var/truth/tu
 # 5. Compare LLM diagnosis (LM Studio or any OpenAI-compatible server) with the graph methods
 datasentinel evaluate-agents --data-dir var/campaign-tune --truth var/truth/tune.db --out results/agents.json
 
-# 6. API and dashboard
+# 6. Fit a detector model, check it for drift, compare a challenger, promote with evidence
+datasentinel model fit --data-dir var/campaign-tune --calibration-days 14
+datasentinel model fit --data-dir var/campaign-tune --calibration-days 14 --incidents-per-day 0.25
+datasentinel model compare --data-dir var/campaign-tune --truth var/truth/tune.db --champion 1 --challenger 2 --out results/compare.json
+datasentinel model promote --data-dir var/campaign-tune --version 2 --actor you --reason "..." --evidence <run id>
+datasentinel model drift --data-dir var/campaign-tune
+
+# 7. API and dashboard (incidents come from the champion model once one is promoted)
 (cd dashboard && npm ci && npm run build)
-DS_API_KEYS="viewer:choose-a-key,operator:another-key" datasentinel serve --data-dir var/campaign-tune
+DS_API_KEYS="viewer:choose-a-key,operator:another-key,admin:a-third-key" datasentinel serve --data-dir var/campaign-tune
 ```
 
 Tests: `pytest` (unit, property, integration, architecture). Lint and types: `ruff check . && mypy`.

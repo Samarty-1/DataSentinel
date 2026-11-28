@@ -38,6 +38,8 @@ IGNORED_METRICS = ("rule_failed.", "partitions_touched")
 PER_SERIES_MARGIN = 1.25
 # Frozen on the tune campaign before held-out scoring (docs/research/TRIALS.md, trial 6).
 PRIMARY_DETECTORS: tuple[str, ...] = ("seasonal_robust_z",)
+# Platform-wide false-incident budget of the primary configuration (None: per-series budget only).
+PRIMARY_INCIDENTS_PER_DAY: float | None = None
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
 
@@ -212,7 +214,10 @@ class AlertEngine:
                 pooled.append(scores)
                 if self.per_series and len(scores) >= 48:
                     per_series[item.series.key] = PER_SERIES_MARGIN * float(np.quantile(scores, 0.99))
-            all_scores = np.concatenate(pooled) if pooled else np.array([np.inf])
+            if not pooled:  # nothing scored in the window yet: never alert rather than guess
+                out[detector] = Calibration(detector, float("inf"), per_series, 0)
+                continue
+            all_scores = np.concatenate(pooled)
             threshold = float(np.quantile(all_scores, 1 - self.target))
             out[detector] = Calibration(detector, threshold, per_series, len(all_scores))
         return out
