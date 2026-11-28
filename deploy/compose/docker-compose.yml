@@ -74,3 +74,12 @@ services:
       CONFIG_STORAGE_REPLICATION_FACTOR: 1
       OFFSET_STORAGE_REPLICATION_FACTOR: 1
       STATUS_STORAGE_REPLICATION_FACTOR: 1
+      # Connector configs reference secrets as ${env:NAME}; the worker resolves them from its own
+      # environment, so passwords are never stored in the config topic.
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      DS_PG_PASSWORD: ${DS_PG_PASSWORD:-datasentinel-dev}
+    healthcheck:  # the REST API starts well after the container does
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors"]
+      interval: 5s
+      retries: 30
