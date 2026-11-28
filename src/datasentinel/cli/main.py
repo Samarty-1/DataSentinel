@@ -222,6 +222,26 @@ def _evaluate_recovery(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evaluate_research(args: argparse.Namespace) -> int:
+    from datasentinel.evaluation.research_eval import CampaignRef, evaluate_research  # noqa: PLC0415
+
+    train = [CampaignRef(Path(d), Path(t), int(n)) for d, t, n in args.train]
+    test = CampaignRef(Path(args.test[0]), Path(args.test[1]), int(args.test[2]))
+    result = evaluate_research(train, test)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    summary = {
+        "learned_rca": {k: result["learned_rca"][k] for k in ("top1", "top3", "test_incidents")},
+        "failure_prediction": result["failure_prediction"]["test"],
+        "causal_discovery": {
+            c: {m: {k: v[k] for k in ("precision", "recall", "found")} for m, v in r["methods"].items()}
+            for c, r in result["causal_discovery"].items()
+        },
+    }
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def _serve(args: argparse.Namespace, settings: Settings) -> int:
     import uvicorn  # noqa: PLC0415
 
@@ -309,6 +329,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
     _add_scoring_parsers(sub)
+    research = sub.add_parser(
+        "evaluate-research", help="phase 12: learned RCA, failure prediction, causal lineage"
+    )
+    research.add_argument(
+        "--train", nargs=3, action="append", required=True, metavar=("DATA_DIR", "TRUTH", "CALIBRATION_DAYS")
+    )
+    research.add_argument("--test", nargs=3, required=True, metavar=("DATA_DIR", "TRUTH", "CALIBRATION_DAYS"))
+    research.add_argument("--out", required=True)
     serve = sub.add_parser("serve", help="run the control-plane API and dashboard")
     serve.add_argument("--data-dir")
     serve.add_argument("--host", default="127.0.0.1")
@@ -332,6 +360,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "evaluate": _evaluate,
         "evaluate-recovery": _evaluate_recovery,
         "evaluate-agents": _evaluate_agents,
+        "evaluate-research": _evaluate_research,
     }
     if args.command in scoring_commands:
         return scoring_commands[args.command](args)

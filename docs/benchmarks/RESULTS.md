@@ -152,11 +152,13 @@ ground truth lists as valid for that fault. It executes nothing.
 - **The rule planner is no better than always escalating.** Of its valid decisions, 16/18 (tune) and
   22/24 (held-out) were escalations. It proposed one rerun and no rollbacks across both campaigns.
 - **Snapshot retention defeats rollback when planning happens late.** Tables keep their newest 100
-  snapshots (about four days of hourly commits). This evaluation plans after the campaign, weeks after
-  most incidents, so every rollback the planner wanted found no pre-incident snapshot and escalated.
-  That is a fair limitation of the platform as configured (a recovery point window of four days),
-  and an unfair one of the evaluation (a live control plane would plan within the hour). The fix is
-  to plan online during the campaign, and to tag a protected snapshot at each detected incident.
+  snapshots. Because each partition overwrite commits a delete and an append snapshot, that is about
+  two days of hourly commits (an earlier version of this page said four, which was wrong). This
+  evaluation plans after the campaign, weeks after most incidents, so every rollback the planner
+  wanted found no pre-incident snapshot and escalated. That is a fair limitation of the platform as
+  configured (a recovery point window of about two days), and an unfair one of the evaluation (a live
+  control plane would plan within the hour). Fixed after these campaigns by a daily retention tier
+  (trial 9).
 - **Labelling disagreement:** for a crash of an ingest task the ground truth says "retry or rerun";
   the planner reasons that ingest resumes from its checkpoint and that the shared compute node is the
   cause, so it escalates. Both are defensible; the labels were not changed after seeing this.

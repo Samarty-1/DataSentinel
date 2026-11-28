@@ -18,6 +18,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from datasentinel.detection.neural import mlp_forecast
+
 HOURS_PER_DAY = 24
 
 
@@ -151,8 +153,14 @@ def scale_floor(calibration: np.ndarray) -> float:
 @dataclass(frozen=True)
 class Detector:
     name: str
-    fn: Callable[[np.ndarray, float], np.ndarray]
+    # (values, floor) -> scores; a trained detector also takes the number of leading calibration
+    # points it may learn from: (values, floor, n_train) -> scores.
+    fn: Callable[..., np.ndarray]
     family: str
+    trained: bool = False
+
+    def __call__(self, values: np.ndarray, floor: float, n_train: int) -> np.ndarray:
+        return self.fn(values, floor, n_train) if self.trained else self.fn(values, floor)
 
 
 DETECTORS: dict[str, Detector] = {
@@ -164,9 +172,10 @@ DETECTORS: dict[str, Detector] = {
         Detector("ewma", ewma_z, "statistical"),
         Detector("cusum", cusum, "statistical"),
         Detector("iqr", iqr_score, "statistical"),
+        Detector("mlp_forecast", mlp_forecast, "neural", trained=True),
     )
 }
 
 
-def score_series(values: np.ndarray, detector: str, floor: float) -> np.ndarray:
-    return DETECTORS[detector].fn(np.asarray(values, dtype=float), floor)
+def score_series(values: np.ndarray, detector: str, floor: float, n_train: int = 0) -> np.ndarray:
+    return DETECTORS[detector](np.asarray(values, dtype=float), floor, n_train)

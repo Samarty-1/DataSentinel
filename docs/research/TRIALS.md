@@ -106,3 +106,36 @@ Protocol:
   is chosen. The evidence RCA ranker is kept unchanged; all four rankers are reported.
 - The choice is frozen in code (`PRIMARY_DETECTORS`, `PRIMARY_INCIDENTS_PER_DAY`) and committed
   before `heldout2` is scored. `heldout2` is scored once.
+
+### Trial 10: phase 12 research methods, protocol (2026-11-28)
+
+Written while `tune2` and `heldout2` were still running.
+
+Methods, each with fixed settings and not tuned:
+
+- `mlp_forecast`: an MLP with 16 hidden units per series, with out-of-fold calibration scores.
+- Learned RCA ranker: two-hop message-passing features plus balanced logistic regression, C = 1.
+- Failure predictor: logistic regression on task telemetry.
+- Causal lineage discovery: Granger (3 lags, Bonferroni α = 0.01), |r| > 0.5, and |partial r| > 0.2.
+
+Development checks run on the old campaigns, so these count as trials:
+
+- `mlp_forecast` on old `tune`: recall 0.85, alert precision 0.30, against seasonal_robust_z's
+  0.96 / 0.71.
+- Research evaluation, trained on old `tune` and tested on old `heldout` (31 incidents):
+  - learned ranker top-1 0.71 against evidence 0.26 (paired difference +0.45, 95% CI [+0.26, +0.65]);
+    top-3 0.84 against 0.74.
+  - failure predictor AUC 0.88 against persistence 0.84, but a worse Brier score (0.0025 against
+    0.0020).
+  - causal discovery: partial correlation was best (precision 0.43 and 0.71, recall 1.0 and 0.5);
+    Granger was poor (precision 0.13 and 0.05).
+
+The old held-out set was seen while these methods were being built, so the checks above are not
+evidence.
+
+Protocol for the evidence:
+
+- Train on old `tune`, old `heldout` and `tune2`. Test once on `heldout2`, which contains
+  `stuck_partition`, a kind absent from every training campaign.
+- The detector producing incidents is the primary frozen in trial 9.
+- `mlp_forecast` is reported in the `heldout2` detector table. It is not eligible as the primary.

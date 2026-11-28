@@ -45,6 +45,8 @@ DEFAULT_CONFIGS = (
     DetectorConfig("seasonal_budget_0.5", ("seasonal_robust_z",), incidents_per_day=0.5),
     DetectorConfig("seasonal_budget_0.25", ("seasonal_robust_z",), incidents_per_day=0.25),
     DetectorConfig("seasonal_budget_0.1", ("seasonal_robust_z",), incidents_per_day=0.1),
+    # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
+    DetectorConfig("mlp_forecast", ("mlp_forecast",)),
 )
 
 

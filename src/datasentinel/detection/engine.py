@@ -138,7 +138,8 @@ class AlertEngine:
             if floor is None:
                 floor = scale_floor(x[s.index < pd.Timestamp(self.calibration_end)])
                 self.floors[s.key] = floor
-            out.append(ScoredSeries(s, {d: DETECTORS[d].fn(x, floor) for d in self.detectors}))
+            n_train = int(np.sum(s.index < pd.Timestamp(self.calibration_end)))
+            out.append(ScoredSeries(s, {d: DETECTORS[d](x, floor, n_train) for d in self.detectors}))
         return out
 
     def fit(self, scored: Sequence[ScoredSeries]) -> None:

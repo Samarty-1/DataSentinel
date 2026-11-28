@@ -33,9 +33,10 @@ def test_every_detector_is_causal(cut: int, seed: int) -> None:
     base = seasonal(seed)
     altered = base.copy()
     altered[cut:] = np.random.default_rng(seed + 1).normal(1e4, 1e3, len(base) - cut)
+    n_train = min(cut, 300)  # a trained detector learns only from points before the cut
     for name, detector in DETECTORS.items():
-        a = detector.fn(base, 1.0)
-        b = detector.fn(altered, 1.0)
+        a = detector(base, 1.0, n_train)
+        b = detector(altered, 1.0, n_train)
         np.testing.assert_array_equal(a[:cut], b[:cut], err_msg=name)
 
 
@@ -45,6 +46,15 @@ def test_seasonal_detector_ignores_daily_cycle_but_flags_a_drop() -> None:
     scores = DETECTORS["seasonal_robust_z"].fn(values, 0.5)
     assert np.nanargmax(scores) == 400
     assert np.nanmedian(scores[200:399]) < 2
+
+
+def test_mlp_forecaster_flags_a_drop_after_calibration() -> None:
+    values = seasonal(4)
+    values[450] *= 0.3
+    scores = DETECTORS["mlp_forecast"](values, 0.5, 24 * 14)
+    assert np.isnan(scores[: 24 * 7]).all()  # warm-up: needs a week of same-hour lags
+    assert np.nanargmax(scores[24 * 14 :]) + 24 * 14 == 450
+    assert np.nanmedian(scores[24 * 14 : 449]) < 3
 
 
 def test_transform_is_chosen_by_metric_name_not_data() -> None:
