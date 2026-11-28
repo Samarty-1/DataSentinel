@@ -21,7 +21,7 @@ def rec(key: str, n: int, minutes: int = 0) -> OutgoingRecord:
     return OutgoingRecord(key=key, value=f"{key}:{n}".encode(), timestamp=T0 + timedelta(minutes=minutes))
 
 
-KAFKA = os.environ.get("DS_KAFKA_BOOTSTRAP")
+KAFKA = os.environ.get("DS_TEST_KAFKA")
 
 
 @pytest.fixture(
@@ -29,7 +29,7 @@ KAFKA = os.environ.get("DS_KAFKA_BOOTSTRAP")
         "sqlite",
         pytest.param(
             "kafka",
-            marks=pytest.mark.skipif(not KAFKA, reason="set DS_KAFKA_BOOTSTRAP to test against Kafka"),
+            marks=pytest.mark.skipif(not KAFKA, reason="set DS_TEST_KAFKA to test against Kafka"),
         ),
     ]
 )
