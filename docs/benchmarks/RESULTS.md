@@ -193,7 +193,7 @@ Verified on the Docker Compose stack on this machine: Kafka 4.1 (KRaft), Postgre
 | Debezium CDC: snapshot, inserts, updates, deletes, same-transaction changes, full replay | Silver equals the source table |
 | Container image: one simulated day on the stack | 37 s |
 | Container image: API with a read-only root filesystem | Version 200, unauthenticated 401, keyed read 200, dashboard 200 |
-| Kubernetes manifests | Render (15 objects); not yet applied to a cluster |
+| Kubernetes (Docker Desktop, one node) | Fresh apply: every pod ready, 0 restarts; one-day simulation Job gives the same counts as the Compose run; API 200 / 401 / keyed 200 |
 
 The first Kafka adapter waited its 10-second consume timeout on every poll that had data. That made
 the standard profile about 13 times slower than development: over 15 minutes for a simulated day.

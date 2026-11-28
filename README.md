@@ -119,8 +119,14 @@ pytest tests/unit/eventlog tests/integration/test_standard_profile.py tests/inte
 # Container image, and Kubernetes manifests (fill in deploy/k8s/secrets.env first)
 docker build -t datasentinel:0.1.0 .
 cp deploy/k8s/secrets.env.example deploy/k8s/secrets.env
+# Docker Desktop's kind-mode cluster cannot see local images: load the image into its node once
+docker save datasentinel:0.1.0 | docker exec -i desktop-control-plane ctr -n k8s.io images import -
 kubectl apply -k deploy/k8s
+kubectl -n datasentinel wait --for=condition=complete job/datasentinel-simulate --timeout=900s
 ```
+
+On Docker Desktop's Kubernetes, a fresh `apply` starts every pod with no restarts. The one-day
+simulation Job then produces the same event counts as the Compose run.
 
 The Compose credentials are local development defaults; override them with `DS_PG_PASSWORD` and
 `DS_S3_SECRET`.
@@ -172,8 +178,8 @@ See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the full list. The most
 results come from a synthetic enterprise whose faults were designed by the same author as the
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
 against the open world. The held-out sets of both rounds have now been seen, so further changes need a
-new campaign pair. The standard profile is single-node, and the Kubernetes manifests have been rendered
-but not yet applied to a cluster.
+new campaign pair. The standard profile is single-node, locally and in Kubernetes; the Kubernetes
+deployment has been tested on a one-node Docker Desktop cluster only.
 
 ## Licence
 

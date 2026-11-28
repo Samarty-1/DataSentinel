@@ -22,6 +22,33 @@ spec:
       labels: {app: datasentinel-api}
     spec:
       securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      initContainers:
+        - name: wait-for-dependencies
+          image: datasentinel:0.1.0
+          imagePullPolicy: IfNotPresent
+          # A Service only accepts connections once a ready pod backs it, so this waits for readiness.
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              deadline = time.monotonic() + 600
+              for host, port in (("postgres", 5432), ("kafka", 9092), ("s3", 8333)):
+                  while True:
+                      try:
+                          socket.create_connection((host, port), timeout=3).close()
+                          print(f"{host}:{port} is up", flush=True)
+                          break
+                      except OSError:
+                          if time.monotonic() > deadline:
+                              sys.exit(f"{host}:{port} did not come up")
+                          time.sleep(2)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
       containers:
         - name: api
           image: datasentinel:0.1.0
@@ -73,6 +100,32 @@ spec:
     spec:
       restartPolicy: OnFailure
       securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      initContainers:
+        - name: wait-for-dependencies
+          image: datasentinel:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-c"]
+          args:
+            - |
+              import socket, sys, time
+              deadline = time.monotonic() + 600
+              for host, port in (("postgres", 5432), ("kafka", 9092), ("s3", 8333)):
+                  while True:
+                      try:
+                          socket.create_connection((host, port), timeout=3).close()
+                          print(f"{host}:{port} is up", flush=True)
+                          break
+                      except OSError:
+                          if time.monotonic() > deadline:
+                              sys.exit(f"{host}:{port} did not come up")
+                          time.sleep(2)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
       containers:
         - name: simulate
           image: datasentinel:0.1.0

@@ -37,6 +37,8 @@ spec:
               value: org.apache.kafka.common.config.provider.EnvVarConfigProvider
             - name: DS_PG_PASSWORD
               valueFrom: {secretKeyRef: {name: datasentinel-secrets, key: DS_PG_PASSWORD}}
+            # The image defaults to -Xmx2G, above the memory limit below: the pod was OOM-killed.
+            - {name: HEAP_OPTS, value: "-Xms256m -Xmx1g"}
           ports: [{containerPort: 8083}]
           readinessProbe:  # the REST API starts well after the container
             httpGet: {path: /connectors, port: 8083}
@@ -44,4 +46,4 @@ spec:
             failureThreshold: 30
           resources:
             requests: {cpu: 200m, memory: 768Mi}
-            limits: {memory: 1536Mi}
+            limits: {memory: 2Gi}  # 1 GiB heap plus metaspace for the bundled connector plugins

@@ -1,6 +1,8 @@
 # Standard profile on Kubernetes (phase 11): the Compose stack as manifests, plus the platform itself.
 #   cp deploy/k8s/secrets.env.example deploy/k8s/secrets.env   # then set real values
 #   docker build -t datasentinel:0.1.0 .
+#   docker save datasentinel:0.1.0 | docker exec -i desktop-control-plane ctr -n k8s.io images import -
+#                                     # (Docker Desktop kind mode only: it cannot see local images)
 #   kubectl apply -k deploy/k8s
 # secrets.env is git-ignored: no credential is stored in the repository.
 apiVersion: kustomize.config.k8s.io/v1beta1

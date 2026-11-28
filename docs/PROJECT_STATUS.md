@@ -7,9 +7,8 @@ Last updated 2026-11-29.
 
 ## Current phase
 
-Phases 0–13 are built. Phase 11 is verified on Docker Compose on this machine. Its Kubernetes
-manifests render but have not been applied to a cluster: that needs Kubernetes switched on in Docker
-Desktop.
+Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
+both on this machine.
 
 Two campaign pairs have been run and scored:
 
@@ -28,8 +27,9 @@ Hardware: Ryzen 5 5600 (6C/12T), 32 GB RAM, RTX 4070 12 GB, Windows 11 Pro.
 Software:
 
 - Python 3.13.15, Node 24.20, git 2.55.
-- Docker Desktop with engine 29.9.3 on WSL2, installed and rebooted 2026-11-29. Its bundled
-  `kubectl` is used for rendering manifests.
+- Docker Desktop with engine 29.9.3 on WSL2, installed and rebooted 2026-11-29. Kubernetes was
+  enabled by the owner the same day: kind provisioning, v1.36.1, context `docker-desktop`. The
+  bundled `kubectl` is used.
 - LM Studio, server on port 1235, `gemma-4-12b-it-qat`. Load it with
   `lms load gemma-4-12b-it-qat -c 16384 --parallel 1`; the default 65536 × 4 load holds about
   12.8 GB while generating.
@@ -77,7 +77,28 @@ Dashboard: React 19.3, Vite 8.4, TypeScript 5.9.
   - It served the API with a read-only root filesystem: `/api/version` returned 200, an
     unauthenticated read returned 401, a keyed read returned data from Postgres, and the
     dashboard returned 200.
-- **Kubernetes:** `kubectl kustomize deploy/k8s` renders 15 objects. Not yet applied to a cluster.
+- **Kubernetes** (Docker Desktop, kind provisioning, v1.36.1, one node):
+  - `kubectl apply -k deploy/k8s` on a fresh namespace starts every pod with 0 restarts. Both Jobs
+    complete.
+  - The simulation Job ran one day on in-cluster Kafka, PostgreSQL and SeaweedFS. Its event counts
+    (811 orders, 787 payments, 897 inventory, 1,398 shipments) are identical to the container run
+    on Compose with the same seed.
+  - The data is where it should be: Kafka holds the 811 orders, the catalogue lists 16 Iceberg
+    tables, and the bucket holds 12.9 MB.
+  - Through a port-forward the API returned version 200 (standard profile), 401 with no key or a
+    wrong key, and with a viewer key 200 runs (all successful), health 200 and dashboard 200.
+  - Connect is up with the Debezium PostgreSQL plugin.
+  - First-apply problems, fixed:
+    - Connect was OOM-killed: the image defaults to `-Xmx2G`, above the 1.5 GiB limit. Fixed with
+      `HEAP_OPTS` and a 2 GiB limit.
+    - The API crash-looped until PostgreSQL was ready. An init container now waits for each
+      service to accept connections.
+    - Kafka's heap is now set explicitly.
+    - The bucket Job now waits for the storage server instead of failing.
+  - kind mode cannot see locally built images. Load the image once with
+    `docker save datasentinel:0.1.0 | docker exec -i desktop-control-plane ctr -n k8s.io images import -`.
+  - The CDC connector was not exercised inside the cluster. CDC is verified on Compose, locally
+    and in CI.
 
 ## Tests and checks
 
@@ -113,7 +134,8 @@ frozen on `tune2` (trial 12) before `heldout2` was scored.
 
 | Item | Status |
 |---|---|
-| Kubernetes manifests on a cluster | Rendered only. Needs Settings → Kubernetes → Enable in Docker Desktop (owner) |
+| CDC inside the Kubernetes deployment | Connect runs with the plugin; no connector registered in-cluster yet |
+| Multi-node standard profile | Not built: one broker, one PostgreSQL and one storage server, locally and in Kubernetes |
 | Online recovery planning during campaigns; campaign-scale execution benchmark | Not built: decisions are scored offline, and execution runs only in integration tests |
 | Multi-agent investigation, RAG over runbooks | Not built |
 | 1M / 10M records-per-day throughput; standard-profile throughput benchmark | Not run; only one measurement exists, 37 s per simulated day in the container |
@@ -147,13 +169,12 @@ frozen on `tune2` (trial 12) before `heldout2` was scored.
 
 ## Next priorities
 
-1. Apply `deploy/k8s` to Docker Desktop's Kubernetes once the owner enables it.
-2. Rule planner: require stronger evidence before a rollback (defect 7). Score it on a new
+1. Rule planner: require stronger evidence before a rollback (defect 7). Score it on a new
    tune/held-out pair; the current held-out sets have now been seen.
-3. A platform-wide budget that keeps recall at or above 0.90, e.g. per-tier budgets, on new
+2. A platform-wide budget that keeps recall at or above 0.90, e.g. per-tier budgets, on new
    campaigns.
-4. Online recovery planning and execution during campaigns.
-5. Multi-agent investigation and RAG over runbooks.
+3. Online recovery planning and execution during campaigns.
+4. Multi-agent investigation and RAG over runbooks.
 
 ## Commits
 

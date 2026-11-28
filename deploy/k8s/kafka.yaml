@@ -37,6 +37,8 @@ spec:
             - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1"}
             - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "false"}
             - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data}
+            # Explicit, so heap plus off-heap stays inside the memory limit (the default is 1 GiB fixed).
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms512m -Xmx768m"}
           ports: [{containerPort: 9092}]
           readinessProbe:
             tcpSocket: {port: 9092}
