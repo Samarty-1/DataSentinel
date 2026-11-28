@@ -153,3 +153,37 @@ It runs once on `tune2` and once on `heldout2`, with the frozen primary detector
 with the rule planner and with always-escalate on the same faults. If the `tune2` run shows a defect
 in the prompt or the menu, the fix is recorded here and `heldout2` is run only after it. The prompt
 is not changed after `heldout2`.
+
+### Trial 12: tune2 evaluation and the frozen primary (2026-11-28)
+
+`evaluate` on `tune2`: 26 faults, 286 series (up from 189: bronze input profiles, committed
+profiles, profile-task telemetry and gold value gauges), calibration 21 days. Raw output:
+`docs/benchmarks/results/tune2.json`.
+
+| Config | Recall [95% CI] | Alert precision | Incident precision | False incidents / day | Evidence top-1 / top-3 |
+|---|---|---|---|---|---|
+| rolling_z | 0.92 [0.81, 1.00] | 0.586 | 0.313 | 1.11 | 0.63 / 0.88 |
+| robust_z | 0.81 | 0.731 | 0.561 | 0.29 | 0.76 / 1.00 |
+| seasonal_robust_z | 0.96 [0.88, 1.00] | 0.440 | 0.295 | 1.09 | 0.72 / 0.88 |
+| ewma | 0.92 | 0.498 | 0.326 | 1.04 | 0.67 / 0.79 |
+| cusum | 0.88 | 0.446 | 0.576 | 0.23 | 0.78 / 0.91 |
+| iqr | 0.62 | 0.747 | 0.515 | 0.26 | 0.56 / 0.94 |
+| ensemble_any | 0.96 | 0.430 | 0.411 | 0.54 | 0.60 / 0.80 |
+| ensemble_2of3 | 0.85 | 0.564 | 0.510 | 0.41 | 0.73 / 0.91 |
+| seasonal_pooled_only | 1.00 | 0.304 | 0.282 | 1.37 | 0.65 / 0.81 |
+| isolation_forest | 1.00* | 0.180 | 0.316 | 0.21 | 0.08 / 0.08 |
+| seasonal_budget_0.5 (×1.35) | 0.85 | 0.530 | 0.442 | 0.47 | 0.73 / 0.95 |
+| seasonal_budget_0.25 (×1.57) | 0.77 | 0.666 | 0.538 | 0.29 | 0.75 / 0.95 |
+| seasonal_budget_0.1 (×2.46) | 0.73 | 0.719 | 0.704 | 0.13 | 0.79 / 0.95 |
+| mlp_forecast (research) | 0.88 | 0.301 | 0.329 | 0.87 | 0.43 / 0.83 |
+
+\* Degenerate, as in trial 6.
+
+**Frozen by the trial 9 rule:** `rolling_z`, per-series thresholds, no incident budget, evidence
+ranker. It has the highest alert precision among the configs with recall ≥ 0.90. The incident
+budget does what it was built for: false incidents per day fall from 1.09 to 0.13. But it cuts
+recall below the gate, so the rule excludes it. No configuration meets both targets on `tune2`.
+More series per campaign raised false alerts for every per-series-calibrated detector: alert
+precision for seasonal_robust_z fell from 0.706 on the first `tune` campaign to 0.440 here. The
+evidence ranker's top-1 rose from about 0.40 to 0.6-0.8. The bronze input profile is the plausible
+cause: it lets the ranker separate a source fault from a bad transformation.

@@ -36,9 +36,11 @@ from datasentinel.storage import OperationalStore
 # Metrics that describe the platform's own bookkeeping rather than data or pipeline health.
 IGNORED_METRICS = ("rule_failed.", "partitions_touched")
 PER_SERIES_MARGIN = 1.25
-# Frozen on the tune campaign before held-out scoring (docs/research/TRIALS.md, trial 6).
-PRIMARY_DETECTORS: tuple[str, ...] = ("seasonal_robust_z",)
+# Frozen on tune2 by the rule fixed in trial 9, before heldout2 was scored (TRIALS.md, trial 12).
+# Trial 6 (first campaign pair) had frozen seasonal_robust_z.
+PRIMARY_DETECTORS: tuple[str, ...] = ("rolling_z",)
 # Platform-wide false-incident budget of the primary configuration (None: per-series budget only).
+# No budgeted config reached the 0.90 recall gate on tune2, so the primary has none.
 PRIMARY_INCIDENTS_PER_DAY: float | None = None
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
