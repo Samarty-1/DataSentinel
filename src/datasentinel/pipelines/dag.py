@@ -1,4 +1,4 @@
-"""The enterprise's hourly DAG: ingest four topics, build four silver tables and four gold models."""
+"""The enterprise's hourly DAG: ingest four topics, build and profile four silver tables, four gold models."""
 
 from __future__ import annotations
 
@@ -19,7 +19,13 @@ from datasentinel.pipelines.gold import (
     ShipmentSla,
     ensure_gold_tables,
 )
-from datasentinel.pipelines.silver import CONTRACTS_DIR, EntitySpec, SilverBuilder, load_entities
+from datasentinel.pipelines.silver import (
+    CONTRACTS_DIR,
+    CommittedProfile,
+    EntitySpec,
+    SilverBuilder,
+    load_entities,
+)
 from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.storage import OperationalStore
 
@@ -105,6 +111,15 @@ def build_enterprise_dag(
                 inputs=(spec.bronze_table,),
                 outputs=(spec.silver_table, spec.quarantine_table),
                 retries=2,
+            )
+        )
+        tasks.append(
+            Task(
+                f"profile_{name}",
+                CommittedProfile(spec, lakehouse),
+                upstream=(f"silver_{name}",),
+                inputs=(spec.silver_table,),
+                retries=1,
             )
         )
     ensure_gold_tables(lakehouse)

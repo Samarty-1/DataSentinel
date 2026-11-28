@@ -20,7 +20,7 @@ from typing import Any
 from datasentinel.agents.evidence import EvidenceBundle
 from datasentinel.agents.llm import Budget, BudgetExceeded, LLMClient, LLMError
 
-PROMPT_VERSION = "diagnosis-v1"
+PROMPT_VERSION = "diagnosis-v2"  # v2: input/output profile glossary, gold value gauges
 
 SYSTEM = """You are the root-cause analyst for a data platform incident.
 Rules:

@@ -93,13 +93,20 @@ class BronzeIngestion:
         self.max_batches = max_batches
         self.retry = retry or RetryPolicy()
         self._sleep = sleep
+        # Partitions the consumer has paused (as a Kafka consumer can): polled but not processed or
+        # committed, so their records wait as lag.
+        self.paused: set[int] = set()
         lakehouse.ensure_table(bronze_table, BRONZE_SCHEMA, partition_by="ingest_date")
         event_log.create_topic(dlq_topic(topic), 1)
 
     def run(self) -> IngestionStats:
         polled = written = dead = batches = 0
         for _ in range(self.max_batches):
-            records = self.log.poll(self.group, self.topic, self.batch_size)
+            records = [
+                r
+                for r in self.log.poll(self.group, self.topic, self.batch_size)
+                if r.partition not in self.paused
+            ]
             if not records:
                 break
             batches += 1

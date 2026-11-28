@@ -71,3 +71,38 @@ Not tuned; each run once per campaign with the frozen detector.
   "followed" 2/25 and 0/31; both tune cases gave the same answer without the injection.
 - An earlier agent run with the `robust_z` detector was stopped part-way and discarded when the
   detector was aligned with the frozen primary. Its partial output was not recorded.
+
+### Trial 9: fixes for known defects 1-4, protocol for a fresh campaign pair (2026-11-28)
+
+Written before either new campaign was run.
+
+Changes, all made before any new data existed:
+
+1. **Post-commit profiling (defect 1).** The silver task's batch profile now describes its *input*
+   and is emitted on the bronze table. A new `profile_<entity>` task reads back the rows the silver
+   task committed this interval and profiles them on the silver table. `gold_daily_revenue` emits
+   `revenue_per_unit` and `captured_per_order`.
+2. **Daily snapshot retention tier (defect 2).** Besides the newest 100 snapshots (about 2 days:
+   each partition overwrite commits a delete and an append snapshot, so the earlier "about 4 days"
+   was wrong), the newest snapshot of each of the last 90 data days is kept.
+3. **Platform-wide incident budget (defect 3).** Optional `incidents_per_day` on the alert engine:
+   one threshold multiplier for all series, the smallest whose leave-one-day-out false-incident rate
+   on the calibration window is within budget. Smoke-checked on the old `tune` campaign only
+   (budgets 0.5 / 0.25 / 0.1 → multipliers 1.25 / 1.35 / 2.65, realised false incidents per day
+   0.38 / 0.27 / 0.03; recall 0.96 / 0.92 / 0.81). The old held-out set was not used.
+4. **A fault kind the RCA ranker was not designed around (defect 4).** `stuck_partition`: one
+   partition of a topic stops being consumed, so lag builds and then the backlog drains. It is
+   excluded from campaigns by default and used only in the new held-out campaign.
+
+Protocol:
+
+- `tune2`: seed 303, 21-day fault-free warm-up, 26 incidents (2 per default kind), no overlaps.
+- `heldout2`: seed 404, 21-day warm-up, 28 incidents over the 13 default kinds plus
+  `stuck_partition`, combined rate 0.35 (overlapping pairs).
+- Both are scored with `--calibration-days 21`.
+- **Selection rule, fixed now:** on `tune2`, the primary detector configuration is the
+  non-degenerate config with the highest alert precision among those with recall ≥ 0.90. Ties go
+  to higher incident precision. If no config reaches 0.90 recall, the one with the highest recall
+  is chosen. The evidence RCA ranker is kept unchanged; all four rankers are reported.
+- The choice is frozen in code (`PRIMARY_DETECTORS`, `PRIMARY_INCIDENTS_PER_DAY`) and committed
+  before `heldout2` is scored. `heldout2` is scored once.

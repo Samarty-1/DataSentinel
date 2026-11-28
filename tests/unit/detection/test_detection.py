@@ -74,6 +74,29 @@ def test_engine_calibrates_then_alerts_only_after_calibration() -> None:
     assert alerts[0].expected is not None
 
 
+def test_incident_budget_raises_thresholds_across_all_series() -> None:
+    rng = np.random.default_rng(3)
+    many = [make_series(seasonal(seed=i) * rng.uniform(0.8, 1.2), metric=f"m{i}") for i in range(40)]
+    cutoff = INDEX[24 * 18].to_pydatetime()
+    loose = AlertEngine(("seasonal_robust_z",), calibration_end=cutoff)
+    strict = AlertEngine(("seasonal_robust_z",), calibration_end=cutoff, incidents_per_day=0.1)
+    scored = loose.score(many)
+    loose.fit(scored)
+    strict.fit(scored)
+    assert loose.multiplier == 1.0
+    assert strict.multiplier >= 1.0
+    curve = list(strict.budget_curve.values())
+    assert curve == sorted(curve, reverse=True)  # a higher multiplier never adds incidents
+    assert strict.budget_curve[strict.multiplier] <= 0.1 or strict.multiplier == max(strict.budget_curve)
+    assert len(strict.alerts(scored)) <= len(loose.alerts(scored))
+    early = AlertEngine(
+        ("seasonal_robust_z",), calibration_end=INDEX[24 * 8].to_pydatetime(), incidents_per_day=0.1
+    )
+    early_scores = early.score(many)
+    with pytest.raises(ValueError, match="3 scored calibration days"):
+        early.fit(early_scores)
+
+
 def test_engine_requires_fit_and_valid_votes() -> None:
     with pytest.raises(ValueError, match="min_votes"):
         AlertEngine(("robust_z",), calibration_end=T0, min_votes=2)

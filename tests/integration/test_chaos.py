@@ -17,6 +17,7 @@ from datasentinel.simulation.chaos import (
     Fault,
     InvalidValues,
     SchemaDrift,
+    StuckPartition,
     TaskCrash,
     VolumeDrop,
 )
@@ -113,7 +114,7 @@ def test_permanent_crash_blocks_downstream_and_catches_up(harness) -> None:  # t
     assert reads[hour(3)] > 2 * reads[hour(0)]
 
 
-def test_bad_transformation_corrupts_output_but_not_input_profile(harness) -> None:  # type: ignore[no-untyped-def]
+def test_bad_transformation_shows_in_committed_profile_not_input_profile(harness) -> None:  # type: ignore[no-untyped-def]
     clean = harness([], seed=8)
     clean.sim.run(HOURS)
     bad = harness([BadTransformation("bt", *WINDOW, task_id="silver_orders", lakehouse=None)], seed=8)
@@ -121,12 +122,35 @@ def test_bad_transformation_corrupts_output_but_not_input_profile(harness) -> No
         "bt", *WINDOW, task_id="silver_orders", lakehouse=bad.sim.lakehouse
     )
     bad.sim.run(HOURS)
-    # The task profiles its input before the corruption: identical in both runs.
-    assert bad.metric("silver.orders", "profile.mean.unit_price") == clean.metric(
-        "silver.orders", "profile.mean.unit_price"
+    # The input profile (rows read from bronze) is identical in both runs; the committed rows are not.
+    assert bad.metric("bronze.orders_raw", "profile.mean.unit_price") == clean.metric(
+        "bronze.orders_raw", "profile.mean.unit_price"
     )
+    stored_bad = bad.metric("silver.orders", "profile.mean.unit_price")
+    stored_clean = clean.metric("silver.orders", "profile.mean.unit_price")
+    assert stored_bad[:1] == pytest.approx(stored_clean[:1])
+    assert max(b / c for b, c in zip(stored_bad, stored_clean, strict=True)) > 5
+    per_unit = lambda s: s.metric("gold.daily_revenue", "revenue_per_unit")  # noqa: E731
+    assert max(b / c for b, c in zip(per_unit(bad), per_unit(clean), strict=True)) > 2
     revenue = lambda s: pc.sum(s.sim.lakehouse.read("gold.daily_revenue").column("gross_revenue_sgd")).as_py()  # noqa: E731
     assert revenue(bad) > 2 * revenue(clean)
+
+
+def test_stuck_partition_builds_lag_then_catches_up(harness) -> None:  # type: ignore[no-untyped-def]
+    h = harness([], seed=8)
+    h.engine.faults.append(
+        StuckPartition(
+            "sp", *WINDOW, task_id="ingest_orders", partition=1, ingestion=h.sim.pipelines.ingestion["orders"]
+        )
+    )
+    h.sim.run(HOURS)
+    lag = h.metric("bronze.orders_raw", "consumer_lag")
+    assert lag[0] == 0
+    assert lag[2] > lag[1] > 0  # partition 1 waits while the others flow
+    assert lag[-1] == 0  # resumed after the window: the backlog was consumed
+    polled = h.metric("bronze.orders_raw", "records_polled")
+    assert polled[3] > max(polled[1:3])  # catch-up batch
+    assert h.sim.pipelines.ingestion["orders"].paused == set()
 
 
 def test_ground_truth_records_root_cause_and_blast_radius(harness) -> None:  # type: ignore[no-untyped-def]

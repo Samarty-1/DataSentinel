@@ -125,6 +125,8 @@ _LOG_PREFIXES = (
     "profile.p95.",
     "unpriced_orders",
     "negative_positions",
+    "revenue_per_unit",
+    "captured_per_order",
 )
 
 

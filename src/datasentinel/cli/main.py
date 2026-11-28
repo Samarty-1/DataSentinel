@@ -108,7 +108,12 @@ def _campaign(args: argparse.Namespace, settings: Settings) -> int:
         print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
         return 2
     spec = CampaignSpec(
-        name=args.name, seed=args.seed, incidents=args.incidents, combined_rate=args.combined_rate
+        name=args.name,
+        seed=args.seed,
+        incidents=args.incidents,
+        combined_rate=args.combined_rate,
+        warmup_days=args.warmup_days,
+        kinds=tuple(args.kinds.split(",")) if args.kinds else None,
     )
     config = EnterpriseConfig(
         seed=args.seed,
@@ -247,6 +252,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     campaign.add_argument("--seed", type=int, required=True)
     campaign.add_argument("--incidents", type=int, default=26)
     campaign.add_argument("--combined-rate", type=float, default=0.0)
+    campaign.add_argument(
+        "--kinds", help="comma-separated fault kinds (default: all except held-out-only kinds)"
+    )
+    campaign.add_argument(
+        "--warmup-days", type=int, default=14, help="fault-free days before the first fault"
+    )
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
     for name, help_text in (

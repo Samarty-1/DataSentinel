@@ -27,6 +27,8 @@ class DetectorConfig:
     min_votes: int = 1
     per_series: bool = True
     false_alerts_per_series_day: float = 0.05
+    # Platform-wide false-incident budget per day; None keeps only the per-series budget.
+    incidents_per_day: float | None = None
 
 
 DEFAULT_CONFIGS = (
@@ -40,6 +42,9 @@ DEFAULT_CONFIGS = (
     DetectorConfig("ensemble_2of3", ("seasonal_robust_z", "robust_z", "cusum"), min_votes=2),
     DetectorConfig("seasonal_pooled_only", ("seasonal_robust_z",), per_series=False),
     DetectorConfig("isolation_forest", ("isolation_forest",)),
+    DetectorConfig("seasonal_budget_0.5", ("seasonal_robust_z",), incidents_per_day=0.5),
+    DetectorConfig("seasonal_budget_0.25", ("seasonal_robust_z",), incidents_per_day=0.25),
+    DetectorConfig("seasonal_budget_0.1", ("seasonal_robust_z",), incidents_per_day=0.1),
 )
 
 
@@ -123,6 +128,7 @@ def evaluate_campaign(
                 false_alerts_per_series_day=config.false_alerts_per_series_day,
                 per_series=config.per_series,
                 min_votes=config.min_votes,
+                incidents_per_day=config.incidents_per_day,
             )
             if config.detectors == ("isolation_forest",):
                 alerts = isolation_forest_alerts(
@@ -147,7 +153,10 @@ def evaluate_campaign(
                 eval_end=eval_end,
                 grace=grace,
             )
-            results.append(_report_dict(config, report, time.perf_counter() - started))
+            entry = _report_dict(config, report, time.perf_counter() - started)
+            entry["incidents_per_day_budget"] = config.incidents_per_day
+            entry["threshold_multiplier"] = engine.multiplier
+            results.append(entry)
         return {
             "data_dir": str(data_dir),
             "series": len(series),

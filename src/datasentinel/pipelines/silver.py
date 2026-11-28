@@ -11,15 +11,17 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from datasentinel.contracts import MetricPoint
 from datasentinel.contracts.data_contract import DataContract, parse_timestamp
 from datasentinel.lakehouse import Lakehouse
+from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
 from datasentinel.lakehouse.expressions import col_ge, col_in
 from datasentinel.lakehouse.query import duck
 from datasentinel.orchestration import TaskContext, TaskResult
@@ -28,8 +30,6 @@ from datasentinel.storage import OperationalStore
 
 CONTRACTS_DIR = Path(__file__).with_name("contracts")
 CHECKPOINT_PROPERTY = "datasentinel.bronze-checkpoint"
-# Iceberg snapshot timestamps are wall-clock; this records the (possibly simulated) interval written.
-INTERVAL_PROPERTY = "datasentinel.interval-end"
 
 QUARANTINE_SCHEMA = pa.schema(
     [
@@ -131,7 +131,13 @@ class SilverBuilder:
             )
         self.store.set_checkpoint(self.checkpoint_name, advanced, ctx.interval_end)
         late = sum(1 for d in (r["event_date"] for r in valid) if d < ctx.interval_start.date())
-        profile = profile_batch(entity, new_valid, self.spec.contract, ctx.interval_end)
+        # The rows read from bronze, as validated: the task's *input*. What it committed is profiled
+        # separately, after commit, by CommittedProfile on the silver table.
+        profile = profile_batch(self.spec.bronze_table, new_valid, self.spec.contract, ctx.interval_end)
+        ingest = new_valid.column("_ingest_time")
+        ingest_range = (
+            [pc.min(ingest).as_py().isoformat(), pc.max(ingest).as_py().isoformat()] if len(valid) else []
+        )
         return TaskResult(
             rows_in=bronze.num_rows,
             rows_out=len(valid),
@@ -145,7 +151,11 @@ class SilverBuilder:
                 dupes=dupes,
             )
             + tuple(profile),
-            meta={"dates": [d.isoformat() for d in valid_dates], "entity": entity},
+            meta={
+                "dates": [d.isoformat() for d in valid_dates],
+                "entity": entity,
+                "ingest_range": ingest_range,
+            },
         )
 
     # steps -----------------------------------------------------------------------------------
@@ -251,6 +261,36 @@ class SilverBuilder:
             "duplicates_merged": dupes,
         }
         return tuple(MetricPoint(entity=entity, metric=m, ts=ts, value=float(v)) for m, v in values.items())
+
+
+class CommittedProfile:
+    """Profiles the rows a silver task committed this interval, read back from the table.
+
+    Profiling the in-memory batch describes the task's input; a defect in the transformation or the
+    write only shows in what was stored, so data quality is measured on the committed rows.
+    """
+
+    def __init__(self, spec: EntitySpec, lakehouse: Lakehouse) -> None:
+        self.spec = spec
+        self.lakehouse = lakehouse
+        self.upstream_task = f"silver_{spec.name}"
+
+    def __call__(self, ctx: TaskContext) -> TaskResult:
+        upstream = ctx.upstream.get(self.upstream_task)
+        if upstream is None or "ingest_range" not in upstream.meta:
+            return TaskResult()
+        dates = [date.fromisoformat(d) for d in upstream.meta.get("dates", [])]
+        ingest_range = upstream.meta["ingest_range"]
+        schema = self.spec.silver_schema()
+        rows = schema.empty_table()
+        if dates and ingest_range:
+            stored = self.lakehouse.read(self.spec.silver_table, row_filter=col_in("event_date", dates))
+            kind = stored.schema.field("_ingest_time").type
+            lo, hi = (pa.scalar(datetime.fromisoformat(t), kind) for t in ingest_range)
+            ingest = stored.column("_ingest_time")
+            rows = stored.filter(pc.and_(pc.greater_equal(ingest, lo), pc.less_equal(ingest, hi)))
+        profile = profile_batch(self.spec.silver_table, rows, self.spec.contract, ctx.interval_end)
+        return TaskResult(rows_in=rows.num_rows, metrics=tuple(profile))
 
 
 def _advance(checkpoint: dict[str, int], bronze: pa.Table) -> dict[str, int]:

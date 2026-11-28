@@ -13,10 +13,10 @@ import pyarrow.compute as pc
 from datasentinel.core.ids import stable_id
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lakehouse import Lakehouse
+from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
 from datasentinel.lakehouse.expressions import col_in
 from datasentinel.lineage import LineageGraph, NodeKind, node_kind
 from datasentinel.orchestration import DAG
-from datasentinel.pipelines.silver import INTERVAL_PROPERTY
 from datasentinel.rca import Hypothesis
 from datasentinel.recovery.plan import Check, PlanStep, RecoveryPlan
 

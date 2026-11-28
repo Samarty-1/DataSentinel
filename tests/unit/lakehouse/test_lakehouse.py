@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pyarrow as pa
 import pytest
 
 from datasentinel.lakehouse import Lakehouse
+from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
 
 SCHEMA = pa.schema(
     [
@@ -85,6 +86,36 @@ def test_snapshot_retention_keeps_newest_and_current(tmp_path: Path) -> None:
         remaining = [s.snapshot_id for s in lake.snapshots("silver.t")]
         assert remaining == snapshot_ids[-3:]
         assert lake.read("silver.t").num_rows == 6  # expiry never changes the current data
+    finally:
+        lake.close()
+
+
+def test_retention_keeps_newest_snapshot_of_each_data_day(tmp_path: Path) -> None:
+    lake = Lakehouse(
+        f"sqlite:///{(tmp_path / 'c.db').as_posix()}", tmp_path / "wh", keep_snapshots=2, expire_every=1000
+    )
+    try:
+        lake.ensure_table("silver.t", SCHEMA)
+        ids: dict[tuple[int, int], int | None] = {}
+        for day in range(3):
+            for hour in range(4):
+                stamp = datetime(2026, 1, 1 + day, hour, tzinfo=UTC).isoformat()
+                ids[(day, hour)] = lake.replace_partitions(
+                    "silver.t",
+                    rows((f"r{day}{hour}", D1, hour)),
+                    "day",
+                    [D1],
+                    properties={INTERVAL_PROPERTY: stamp},
+                )
+        lake.expire_snapshots("silver.t")
+        remaining = {s.snapshot_id for s in lake.snapshots("silver.t")}
+        # An overwrite commits a delete and an append snapshot, so the newest two are the last commit.
+        # The last commit of every earlier day survives as a rollback point; nothing else does.
+        assert {ids[(0, 3)], ids[(1, 3)], ids[(2, 3)]} <= remaining
+        assert len(remaining) == 4
+        assert ids[(1, 2)] not in remaining
+        lake.expire_snapshots("silver.t", keep_daily_days=2)
+        assert ids[(0, 3)] not in {s.snapshot_id for s in lake.snapshots("silver.t")}
     finally:
         lake.close()
 

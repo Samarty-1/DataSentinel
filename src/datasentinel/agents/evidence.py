@@ -27,14 +27,16 @@ GLOSSARY = {
     "bronze_rows_read": "bronze rows the silver task processed this hour",
     "late_rows": "rows whose event date is before the hour being processed",
     "duplicates_merged": "repeated versions of a key collapsed by the silver merge",
-    "profile.": "statistics of the rows a silver task processed: "
-    "null rates, means, quantiles, category shares",
+    "profile.": "statistics of rows: on a bronze table, the rows a silver task read (its input); "
+    "on a silver table, the rows it committed (its output). Null rates, means, quantiles, shares",
     "rule.": "cross-table checks: freshness lag in minutes, orphan rates, duplicate counts",
     "duration_s": "task run time (simulated seconds)",
     "finish_delay_s": "how long after the hour the task finished",
     "failed": "1 if the task's final attempt failed",
     "attempts": "attempts used by the task (retries + 1)",
     "rows_written": "rows a gold model wrote this hour",
+    "revenue_per_unit": "gold revenue divided by units in the recomputed days",
+    "captured_per_order": "captured payment value per order in the recomputed days",
 }
 
 CANDIDATE_MEANING = {

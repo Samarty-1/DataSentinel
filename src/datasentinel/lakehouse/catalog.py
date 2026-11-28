@@ -23,6 +23,9 @@ from pyiceberg.table import Table
 from datasentinel.lakehouse.expressions import col_in
 
 NAMESPACES = ("bronze", "silver", "gold", "ops")
+# Snapshot summary property naming the (possibly simulated) interval a commit wrote. Iceberg snapshot
+# timestamps are wall-clock, so retention by data day reads this property when a writer sets it.
+INTERVAL_PROPERTY = "datasentinel.interval-end"
 
 # Old metadata.json files are deleted after each commit, keeping a short history; appends merge small
 # manifests so scan planning does not grow with every hourly commit.
@@ -51,12 +54,20 @@ class Lakehouse:
         name: str = "datasentinel",
         *,
         keep_snapshots: int = 100,
+        keep_daily_days: int = 90,
         expire_every: int = 10,
     ) -> None:
-        """``keep_snapshots`` bounds metadata growth while keeping rollback points for recovery."""
+        """Retention bounds metadata growth while keeping rollback points for recovery.
+
+        The newest ``keep_snapshots`` snapshots are kept, plus the newest snapshot of each of the last
+        ``keep_daily_days`` data days, so an incident found days later still has a pre-incident
+        snapshot to roll back to (one per day is enough: rollback replays from the snapshot's
+        recorded bronze checkpoint).
+        """
         warehouse.mkdir(parents=True, exist_ok=True)
         self.catalog = SqlCatalog(name, uri=catalog_uri, warehouse=str(warehouse))
         self.keep_snapshots = keep_snapshots
+        self.keep_daily_days = keep_daily_days
         self.expire_every = expire_every
         self._tables: dict[str, Table] = {}
         self._commits: dict[str, int] = {}
@@ -91,9 +102,12 @@ class Lakehouse:
         if count % self.expire_every == 0:
             self.expire_snapshots(identifier)
 
-    def expire_snapshots(self, identifier: str, keep_last: int | None = None) -> int:
-        """Expire all but the newest ``keep_last`` snapshots (never the current one)."""
+    def expire_snapshots(
+        self, identifier: str, keep_last: int | None = None, keep_daily_days: int | None = None
+    ) -> int:
+        """Expire snapshots outside the retention tiers; never the current one or a referenced one."""
         keep = self.keep_snapshots if keep_last is None else keep_last
+        daily = self.keep_daily_days if keep_daily_days is None else keep_daily_days
         if keep < 1:
             raise ValueError("keep_last must be at least 1")
         table = self.table(identifier)
@@ -102,6 +116,7 @@ class Lakehouse:
         protected = {r.snapshot_id for r in table.metadata.refs.values()}
         if current is not None:
             protected.add(current.snapshot_id)
+        protected |= _newest_per_day(snapshots, daily)
         doomed = [s.snapshot_id for s in snapshots[:-keep] if s.snapshot_id not in protected]
         if doomed:
             table.maintenance.expire_snapshots().by_ids(doomed).commit()
@@ -235,3 +250,27 @@ class Lakehouse:
             raise ValueError(f"{identifier} has no snapshot {snapshot_id}")
         table.manage_snapshots().set_current_snapshot(snapshot_id=snapshot_id).commit()
         return previous
+
+
+def _data_time(snapshot: Any) -> datetime:
+    summary = snapshot.summary
+    stamp = summary.additional_properties.get(INTERVAL_PROPERTY) if summary is not None else None
+    if stamp:
+        return datetime.fromisoformat(stamp)
+    return datetime.fromtimestamp(snapshot.timestamp_ms / 1000, UTC)
+
+
+def _newest_per_day(snapshots: Sequence[Any], days: int) -> set[int]:
+    """Ids of the newest snapshot of each of the last ``days`` data days (by interval, else commit)."""
+    if days < 1 or not snapshots:
+        return set()
+    dated = [(_data_time(s), s.snapshot_id) for s in snapshots]
+    newest_day = max(t for t, _ in dated).date()
+    best: dict[date, tuple[datetime, int]] = {}
+    for when, snapshot_id in dated:
+        day = when.date()
+        if (newest_day - day).days >= days:
+            continue
+        if day not in best or when >= best[day][0]:
+            best[day] = (when, snapshot_id)
+    return {snapshot_id for _, snapshot_id in best.values()}
