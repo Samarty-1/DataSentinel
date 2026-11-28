@@ -84,6 +84,12 @@ plugins = ["pydantic.mypy"]
 module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*", "pandas.*"]
 ignore_missing_imports = true
 
+[tool.pyright]
+# Editors running Pyright resolve imports from the project's virtual environment, not whichever
+# Python happens to be on PATH (which has none of these packages installed).
+venvPath = "."
+venv = ".venv"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
