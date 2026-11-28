@@ -38,3 +38,6 @@ dashboard/dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# Kubernetes local secrets (deploy/k8s/secrets.env.example shows the keys)
+deploy/k8s/secrets.env
