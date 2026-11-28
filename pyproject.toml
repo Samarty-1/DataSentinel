@@ -29,6 +29,8 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+# Standard profile (phase 11): real Kafka, PostgreSQL and S3-compatible object storage.
+standard = ["confluent-kafka>=2.6", "psycopg[binary]>=3.2", "s3fs>=2024.10"]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=6",
