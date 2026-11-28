@@ -64,4 +64,5 @@ spec:
           args:
             - >-
               wget -qO- http://s3:8333/healthz &&
-              echo 's3.bucket.create -name warehouse' | weed shell -master=s3:9333
+              { echo 's3.bucket.list' | weed shell -master=s3:9333 | grep -qw warehouse ||
+              echo 's3.bucket.create -name warehouse' | weed shell -master=s3:9333; }
