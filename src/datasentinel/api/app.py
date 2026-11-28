@@ -40,6 +40,7 @@ from datasentinel.recovery.operations import OPERATIONS, RecoveryContext
 from datasentinel.recovery.plan import RecoveryPlan
 from datasentinel.recovery.service import RecoveryService
 from datasentinel.storage import OperationalStore
+from datasentinel.stores import open_event_log, open_lakehouse
 
 
 class Platform:
@@ -81,13 +82,13 @@ class Platform:
     @property
     def lakehouse(self) -> Lakehouse:
         if self._lakehouse is None:
-            self._lakehouse = Lakehouse(self.settings.catalog_uri, self.settings.warehouse_path)
+            self._lakehouse = open_lakehouse(self.settings)
         return self._lakehouse
 
     def recovery(self) -> RecoveryService:
         with self._lock:
             if self._recovery is None:
-                self._event_log = SqliteEventLog(self.settings.event_log_path)
+                self._event_log = open_event_log(self.settings)
                 clock = SystemClock()
                 pipelines = build_enterprise_dag(self._event_log, self.lakehouse, self.store, clock)
                 ctx = RecoveryContext(

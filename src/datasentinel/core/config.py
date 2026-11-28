@@ -10,7 +10,7 @@ from __future__ import annotations
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     event_log_partitions: int = Field(default=4, ge=1, le=256)
     ingestion_batch_size: int = Field(default=5_000, ge=1, le=1_000_000)
+    # Standard profile (phase 11). Unset: the development profile's local SQLite and files.
+    kafka_bootstrap: str | None = Field(default=None, description="Kafka bootstrap servers")
+    kafka_prefix: str = Field(default="", description="namespace for this platform's topics and groups")
+    operational_db: str | None = Field(default=None, description="SQLAlchemy URL of the operational store")
+    catalog_db: str | None = Field(default=None, description="SQLAlchemy URL of the Iceberg SQL catalogue")
+    warehouse: str | None = Field(default=None, description="Iceberg warehouse URI, e.g. s3://warehouse")
+    s3_endpoint: str | None = None
+    s3_access_key: str | None = None
+    s3_secret_key: SecretStr | None = None
     max_task_retries: int = Field(default=3, ge=0, le=20)
 
     @field_validator("data_dir")
@@ -44,7 +53,26 @@ class Settings(BaseSettings):
         return self.data_dir / "warehouse"
 
     @property
+    def warehouse_location(self) -> str | Path:
+        return self.warehouse or self.warehouse_path
+
+    @property
+    def io_properties(self) -> dict[str, str]:
+        """pyiceberg FileIO properties for an S3-compatible warehouse (empty for local files)."""
+        props = {}
+        if self.s3_endpoint:
+            props["s3.endpoint"] = self.s3_endpoint
+            props["s3.region"] = "us-east-1"
+        if self.s3_access_key:
+            props["s3.access-key-id"] = self.s3_access_key
+        if self.s3_secret_key:
+            props["s3.secret-access-key"] = self.s3_secret_key.get_secret_value()
+        return props
+
+    @property
     def catalog_uri(self) -> str:
+        if self.catalog_db:
+            return self.catalog_db
         return f"sqlite:///{(self.data_dir / 'catalog' / 'catalog.db').as_posix()}"
 
     @property
@@ -53,6 +81,8 @@ class Settings(BaseSettings):
 
     @property
     def operational_db_url(self) -> str:
+        if self.operational_db:
+            return self.operational_db
         return f"sqlite:///{(self.data_dir / 'ops' / 'ops.db').as_posix()}"
 
     def ensure_dirs(self) -> None:

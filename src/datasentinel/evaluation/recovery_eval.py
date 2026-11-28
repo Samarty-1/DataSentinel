@@ -25,7 +25,6 @@ from datasentinel.core.clock import SimulatedClock
 from datasentinel.core.config import Settings
 from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
-from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
@@ -36,6 +35,7 @@ from datasentinel.recovery.planner import candidate_plans, plan_recovery
 from datasentinel.recovery.policy import DEFAULT_POLICY, PolicyEngine
 from datasentinel.simulation.ground_truth import GroundTruthStore
 from datasentinel.storage import OperationalStore
+from datasentinel.stores import open_event_log, open_lakehouse
 
 MUTATING = {"rollback_table", "rerun_downstream", "retry_task", "quarantine_partition", "pause_pipeline"}
 
@@ -97,8 +97,8 @@ def evaluate_recovery_decisions(
     settings = Settings(data_dir=data_dir)
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(truth_path)
-    lakehouse = Lakehouse(settings.catalog_uri, settings.warehouse_path)
-    event_log = SqliteEventLog(settings.event_log_path)
+    lakehouse = open_lakehouse(settings)
+    event_log = open_event_log(settings)
     try:
         series = load_series(store)
         index = series[0].index

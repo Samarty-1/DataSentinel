@@ -22,25 +22,6 @@ def rec(key: str, n: int, minutes: int = 0) -> OutgoingRecord:
 
 
 KAFKA = os.environ.get("DS_KAFKA_BOOTSTRAP")
-TOPIC_FIRST = {"create_topic", "partitions", "produce", "end_offsets", "apply_retention"}
-GROUP_FIRST = {"poll", "commit", "committed", "lag", "seek"}
-
-
-class Namespaced:
-    """Gives every test its own topics and groups on a shared broker (topics outlive a test)."""
-
-    def __init__(self, inner: Any, prefix: str) -> None:
-        self.inner, self.prefix = inner, prefix
-
-    def __getattr__(self, name: str) -> Any:
-        method = getattr(self.inner, name)
-        if name in TOPIC_FIRST:
-            return lambda topic, *a, **k: method(f"{self.prefix}{topic}", *a, **k)
-        if name in GROUP_FIRST:
-            return lambda group, topic, *a, **k: method(
-                f"{self.prefix}{group}", f"{self.prefix}{topic}", *a, **k
-            )
-        return method
 
 
 @pytest.fixture(
@@ -58,7 +39,7 @@ def log(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Any]:
     else:
         from datasentinel.eventlog.kafka import KafkaEventLog  # noqa: PLC0415
 
-        event_log = Namespaced(KafkaEventLog(str(KAFKA)), f"t{uuid.uuid4().hex[:10]}-")
+        event_log = KafkaEventLog(str(KAFKA), prefix=f"t{uuid.uuid4().hex[:10]}-")
     event_log.create_topic("orders", 4)
     yield event_log
     event_log.close()

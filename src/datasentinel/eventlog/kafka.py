@@ -48,7 +48,9 @@ def _ms(ts: datetime) -> int:
 
 
 class KafkaEventLog:
-    def __init__(self, bootstrap_servers: str, *, client_id: str = "datasentinel") -> None:
+    def __init__(self, bootstrap_servers: str, *, client_id: str = "datasentinel", prefix: str = "") -> None:
+        """``prefix`` namespaces every topic and consumer group (tenants, test runs)."""
+        self.prefix = prefix
         self.bootstrap = bootstrap_servers
         base: dict[str, str | int | float | bool] = {
             "bootstrap.servers": bootstrap_servers,
@@ -58,6 +60,9 @@ class KafkaEventLog:
         self._producer = Producer({**base, "enable.idempotence": True, "acks": "all", "linger.ms": 5})
         self._consumers: dict[str, Consumer] = {}
         self._base = base
+
+    def _t(self, topic: str) -> str:
+        return f"{self.prefix}{topic}"
 
     def close(self) -> None:
         self._producer.flush(TIMEOUT_S)
@@ -69,10 +74,10 @@ class KafkaEventLog:
 
     def create_topic(self, topic: str, partitions: int) -> None:
         futures = self._admin.create_topics(
-            [NewTopic(topic, num_partitions=partitions, replication_factor=1)]
+            [NewTopic(self._t(topic), num_partitions=partitions, replication_factor=1)]
         )
         try:
-            futures[topic].result(TIMEOUT_S)
+            futures[self._t(topic)].result(TIMEOUT_S)
         except KafkaException as exc:
             if exc.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:
                 raise
@@ -81,7 +86,8 @@ class KafkaEventLog:
                 raise ValueError(f"{topic} exists with {existing} partitions") from exc
 
     def partitions(self, topic: str) -> int:
-        meta = self._admin.list_topics(topic, timeout=TIMEOUT_S).topics.get(topic)
+        name = self._t(topic)
+        meta = self._admin.list_topics(name, timeout=TIMEOUT_S).topics.get(name)
         if meta is None or meta.error is not None or not meta.partitions:
             raise KeyError(f"unknown topic {topic}")
         return len(meta.partitions)
@@ -105,7 +111,7 @@ class KafkaEventLog:
         for i, record in enumerate(records):
             # Keep per-partition order: the idempotent producer preserves send order per partition.
             self._producer.produce(
-                topic,
+                self._t(topic),
                 key=record.key.encode(),
                 value=record.value,
                 partition=partition_for(record.key, count),
@@ -127,7 +133,7 @@ class KafkaEventLog:
             consumer = Consumer(
                 {
                     **self._base,
-                    "group.id": group,
+                    "group.id": f"{self.prefix}{group}",
                     "enable.auto.commit": False,
                     "enable.auto.offset.store": False,
                     "auto.offset.reset": "earliest",
@@ -140,7 +146,9 @@ class KafkaEventLog:
     def _watermarks(self, topic: str) -> dict[int, tuple[int, int]]:
         consumer = self._consumer("datasentinel-admin")
         return {
-            p: consumer.get_watermark_offsets(TopicPartition(topic, p), timeout=TIMEOUT_S, cached=False)
+            p: consumer.get_watermark_offsets(
+                TopicPartition(self._t(topic), p), timeout=TIMEOUT_S, cached=False
+            )
             for p in range(self.partitions(topic))
         }
 
@@ -149,7 +157,9 @@ class KafkaEventLog:
 
     def committed(self, group: str, topic: str) -> dict[int, int]:
         marks = self._watermarks(topic)
-        stored = self._consumer(group).committed([TopicPartition(topic, p) for p in marks], timeout=TIMEOUT_S)
+        stored = self._consumer(group).committed(
+            [TopicPartition(self._t(topic), p) for p in marks], timeout=TIMEOUT_S
+        )
         out = {}
         for tp in stored:
             low = marks[tp.partition][0]
@@ -170,7 +180,8 @@ class KafkaEventLog:
                 raise ValueError(f"offset {offset} outside [0, {heads[partition]}] for {topic}/{partition}")
         if next_offsets:
             self._consumer(group).commit(
-                offsets=[TopicPartition(topic, p, o) for p, o in next_offsets.items()], asynchronous=False
+                offsets=[TopicPartition(self._t(topic), p, o) for p, o in next_offsets.items()],
+                asynchronous=False,
             )
 
     def poll(self, group: str, topic: str, max_records: int) -> list[LogRecord]:
@@ -183,7 +194,7 @@ class KafkaEventLog:
         if not pending:
             return []
         consumer = self._consumer(group)
-        consumer.assign([TopicPartition(topic, p, positions[p]) for p in sorted(pending)])
+        consumer.assign([TopicPartition(self._t(topic), p, positions[p]) for p in sorted(pending)])
         fetched: dict[int, list[LogRecord]] = {p: [] for p in pending}
         try:
             while pending:
@@ -231,7 +242,7 @@ class KafkaEventLog:
             target = {p: high for p, (_, high) in marks.items()}
         elif isinstance(to, datetime):
             found = self._consumer(group).offsets_for_times(
-                [TopicPartition(topic, p, _ms(to)) for p in marks], timeout=TIMEOUT_S
+                [TopicPartition(self._t(topic), p, _ms(to)) for p in marks], timeout=TIMEOUT_S
             )
             target = {tp.partition: marks[tp.partition][1] if tp.offset < 0 else tp.offset for tp in found}
         else:
@@ -243,10 +254,10 @@ class KafkaEventLog:
         """Delete records with a timestamp before ``older_than``; return how many were deleted."""
         marks = self._watermarks(topic)
         found = self._consumer("datasentinel-admin").offsets_for_times(
-            [TopicPartition(topic, p, _ms(older_than)) for p in marks], timeout=TIMEOUT_S
+            [TopicPartition(self._t(topic), p, _ms(older_than)) for p in marks], timeout=TIMEOUT_S
         )
         cut = {tp.partition: marks[tp.partition][1] if tp.offset < 0 else tp.offset for tp in found}
-        doomed = [TopicPartition(topic, p, o) for p, o in cut.items() if o > marks[p][0]]
+        doomed = [TopicPartition(self._t(topic), p, o) for p, o in cut.items() if o > marks[p][0]]
         if not doomed:
             return 0
         for future in self._admin.delete_records(doomed).values():

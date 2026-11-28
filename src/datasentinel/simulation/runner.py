@@ -11,14 +11,13 @@ from datetime import datetime
 from datasentinel.core.clock import SimulatedClock, ensure_utc
 from datasentinel.core.config import Settings
 from datasentinel.core.ids import stable_id
-from datasentinel.eventlog import SqliteEventLog
-from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage import LineageGraph, build_lineage
 from datasentinel.lineage.graph import TaskEdges
 from datasentinel.orchestration import DagRunResult, Orchestrator, RunHook, Task, TaskContext, TaskResult
 from datasentinel.pipelines.dag import CONSUMERS, EnterprisePipelines, build_enterprise_dag
 from datasentinel.simulation.enterprise import HOUR, Enterprise, EnterpriseConfig
 from datasentinel.storage import OperationalStore
+from datasentinel.stores import open_event_log, open_lakehouse
 
 _BASE_SECONDS = {"ingest": 20.0, "silver": 45.0, "gold": 30.0}
 
@@ -57,8 +56,8 @@ class Simulation:
         self.settings = settings
         self.config = config
         self.clock = SimulatedClock(config.start)
-        self.event_log = SqliteEventLog(settings.event_log_path)
-        self.lakehouse = Lakehouse(settings.catalog_uri, settings.warehouse_path)
+        self.event_log = open_event_log(settings)
+        self.lakehouse = open_lakehouse(settings)
         self.store = OperationalStore(settings.operational_db_url)
         self.enterprise = Enterprise(config)
         self.pipelines: EnterprisePipelines = build_enterprise_dag(

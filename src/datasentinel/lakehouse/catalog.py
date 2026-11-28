@@ -50,9 +50,10 @@ class Lakehouse:
     def __init__(
         self,
         catalog_uri: str,
-        warehouse: Path,
+        warehouse: Path | str,
         name: str = "datasentinel",
         *,
+        io_properties: dict[str, str] | None = None,
         keep_snapshots: int = 100,
         keep_daily_days: int = 90,
         expire_every: int = 10,
@@ -64,8 +65,9 @@ class Lakehouse:
         snapshot to roll back to (one per day is enough: rollback replays from the snapshot's
         recorded bronze checkpoint).
         """
-        warehouse.mkdir(parents=True, exist_ok=True)
-        self.catalog = SqlCatalog(name, uri=catalog_uri, warehouse=str(warehouse))
+        if isinstance(warehouse, Path):
+            warehouse.mkdir(parents=True, exist_ok=True)
+        self.catalog = SqlCatalog(name, uri=catalog_uri, warehouse=str(warehouse), **(io_properties or {}))
         self.keep_snapshots = keep_snapshots
         self.keep_daily_days = keep_daily_days
         self.expire_every = expire_every
