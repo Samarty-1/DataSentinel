@@ -21,39 +21,54 @@ repair actually restores the data.
 | Layer | What is built |
 |---|---|
 | Data platform | Synthetic e-commerce enterprise (orders, payments, inventory, shipments) with seasonality, growth and late data; a durable partitioned event log; contract-validated ingestion with a DLQ; an **Apache Iceberg** medallion lakehouse (bronze / silver / gold) with snapshots, time travel and rollback; a dependency-aware orchestrator |
-| Observability | Column profiles of every batch, YAML quality rules (referential integrity, uniqueness, freshness), task telemetry, an explainable health model |
-| Chaos | 13 fault types (schema drift, nulls, duplicates, outages, value/category drift, invalid values, timestamp shifts, late data, crashes, slowdowns, resource pressure, bad transformations), with a **hidden ground-truth store** the detectors cannot import |
-| Detection | Six causal statistical detectors, k-of-n ensembles and a per-entity Isolation Forest, calibrated to a false-alert budget |
-| Diagnosis | Alert grouping by time and lineage; four root-cause rankers (earliest alert, coverage, personalised PageRank, evidence-weighted); LLM diagnosis with a local model, validated against the evidence |
-| Recovery | Allowlisted operations with inverses, deny-by-default policy levels, sandbox validation, leases, idempotency, verification, verified rollback, emergency stop, append-only audit |
+| Observability | Input and post-commit column profiles, gold value gauges, YAML quality rules (referential integrity, uniqueness, freshness), task telemetry, an explainable health model |
+| Chaos | 14 fault types (schema drift, nulls, duplicates, outages, value/category drift, invalid values, timestamp shifts, late data, crashes, slowdowns, resource pressure, bad transformations, stuck partitions), with a **hidden ground-truth store** the detectors cannot import |
+| Detection | Seven causal detectors (six statistical, one MLP forecaster), k-of-n ensembles and a per-entity Isolation Forest, calibrated per series or to a platform-wide incident budget; failure prediction |
+| Diagnosis | Alert grouping by time and lineage; four root-cause rankers (earliest alert, coverage, personalised PageRank, evidence-weighted) plus a learned ranker; LLM diagnosis with a local model, validated against the evidence; causal lineage discovery |
+| Recovery | Allowlisted operations with inverses, deny-by-default policy levels, sandbox validation, leases, idempotency, verification, verified rollback, emergency stop, append-only audit; a rule planner and an LLM planner that can only pick from a code-built menu |
+| MLOps | Model registry with evidence-gated promotion and rollback, experiment tracking, input and output drift, paired-bootstrap champion–challenger |
+| Deployment | Development profile with no Docker or JVM; standard profile on **Kafka, PostgreSQL, S3 (SeaweedFS) and Debezium CDC** via Docker Compose; container image; Kubernetes manifests |
 | Interfaces | FastAPI control plane with role-based keys and rate limiting; React dashboard |
 
 ## Results
 
-Two fault campaigns of 74 and 77 simulated days were run: 26 tuning faults and 34 held-out faults,
-16 of the held-out faults overlapping in pairs. The configuration was frozen before held-out scoring.
+Two rounds of fault campaigns were run, each a tuning campaign and a held-out campaign. The
+configuration was frozen before held-out scoring in both rounds.
+
+The current round has 26 tuning faults and 37 held-out faults:
+
+- 18 of the held-out faults overlap in pairs;
+- 3 are a fault kind that no earlier campaign contained.
+
 Held-out results, with bootstrap 95% intervals:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.91 [0.79, 1.00] | met |
-| Alert precision | ≥ 0.85 | 0.63 | missed |
-| Top-3 root cause | ≥ 0.90 | 0.74 [0.58, 0.90] (0.88 for single faults) | missed |
-| Recovery decision valid | — | 0.71, vs 0.74 for "always escalate" | no better than the trivial policy |
+| Detection recall | ≥ 0.90 | 0.97 [0.92, 1.00] | met |
+| Alert precision | ≥ 0.85 | 0.65 (about 1 false incident per day) | missed |
+| Top-3 root cause | ≥ 0.90 | 0.89 [0.78, 0.97] (0.95 single faults, 0.82 overlapping) | missed narrowly |
+| Recovery decision valid | — | rule planner 0.57, LLM planner 0.68, "always escalate" 0.65 | no better than the trivial policy |
 | Unauthorised recovery operations | 0 | 0 | met |
-| LLM diagnosis (Gemma 4 12B, local) | — | top-1 0.32 vs 0.26 for the graph ranker; abstains on 48% | |
-| Bronze ingestion | — | 21,400 records/s (event log produce 104,600/s) | |
+| LLM diagnosis (Gemma 4 12B, local) | — | top-1 0.36–0.47 vs 0.44 for the evidence ranker | no gain |
+| Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
 
-Negative results are reported alongside the positive ones. Isolation Forest is the worst detector
-tested. The best root-cause ranker overfits the faults it was designed on (top-1 falls from 0.40 to
-0.25). Bad transformations can go unseen because profiles are taken before the committed write.
-Snapshot expiry leaves only a four-day rollback window. Showing the LLM the graph ranking makes it
-copy the ranking's mistakes. Full results, per-kind tables and threats to validity are in
-[docs/benchmarks/RESULTS.md](docs/benchmarks/RESULTS.md). Raw JSON is in `docs/benchmarks/results/`.
+Negative results are reported alongside the positive ones:
+
+- The new fault kind is always detected but never ranked first.
+- Fixing snapshot retention made the rule planner worse: it now rolls back the wrong table when its
+  cause guess is wrong.
+- A platform-wide incident budget cuts false incidents eightfold but costs too much recall.
+- None of the research methods (MLP detector, learned ranker, causal discovery) is a significant
+  improvement.
+
+Full results, per-kind tables, round 1 and threats to validity are in
+[docs/benchmarks/RESULTS.md](docs/benchmarks/RESULTS.md). Every configuration tried is in
+[docs/research/TRIALS.md](docs/research/TRIALS.md), and raw JSON is in `docs/benchmarks/results/`.
 
 ## Quick start
 
-Requirements: Python 3.12+, Node 20+ (dashboard only). No Docker, JVM or cloud account.
+Development profile requirements: Python 3.12+, Node 20+ (dashboard only). No Docker, JVM or cloud
+account. The standard profile below needs Docker.
 
 ```bash
 python -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev,api]"   # (bin/ on Linux/macOS)
@@ -87,12 +102,40 @@ DS_API_KEYS="viewer:choose-a-key,operator:another-key,admin:a-third-key" datasen
 
 Tests: `pytest` (unit, property, integration, architecture). Lint and types: `ruff check . && mypy`.
 
+### Standard profile (Docker)
+
+The same platform on Kafka, PostgreSQL, S3-compatible storage (SeaweedFS) and Debezium:
+
+```bash
+pip install -e ".[dev,api,standard]"
+docker compose -f deploy/compose/docker-compose.yml up -d --wait
+docker compose -f deploy/compose/docker-compose.yml run --rm s3-init    # create the warehouse bucket
+
+# Contract, reproducibility and live CDC tests against the stack
+export DS_TEST_KAFKA=localhost:9092 DS_TEST_CONNECT=http://localhost:8083 \
+  DS_TEST_PG=postgresql+psycopg://datasentinel:datasentinel-dev@localhost:55432 DS_TEST_S3=http://localhost:9000
+pytest tests/unit/eventlog tests/integration/test_standard_profile.py tests/integration/test_cdc_debezium.py
+
+# Container image, and Kubernetes manifests (fill in deploy/k8s/secrets.env first)
+docker build -t datasentinel:0.1.0 .
+cp deploy/k8s/secrets.env.example deploy/k8s/secrets.env
+kubectl apply -k deploy/k8s
+```
+
+The Compose credentials are local development defaults; override them with `DS_PG_PASSWORD` and
+`DS_S3_SECRET`.
+
 ## Design in one page
 
-- **Ports and adapters.** Kafka, Spark, Airflow, Trino and Neo4j are not runnable on the development
-  machine (no Docker, no JVM), so each sits behind an interface with a real local implementation:
-  a SQLite event log with offsets, consumer groups, replay and DLQ; DuckDB over Iceberg scans; an
-  in-process orchestrator; NetworkX. Nothing claims to run Kafka. ([ADR-0001](docs/decisions/0001-native-development-profile.md))
+- **Ports and adapters.** Every infrastructure service sits behind an interface with two real
+  implementations.
+  - The development profile needs no Docker or JVM: a SQLite event log with offsets, consumer
+    groups, replay and DLQ; an Iceberg catalogue on SQLite; local files; DuckDB; an in-process
+    orchestrator.
+  - The standard profile swaps in Kafka, PostgreSQL and S3, and adds Debezium change data capture.
+  - A seeded run produces identical gold tables on both.
+
+  Spark, Airflow, Trino and Neo4j are not used. ([ADR-0001](docs/decisions/0001-native-development-profile.md))
 - **Delivery semantics.** At-least-once into bronze; silver is idempotent under redelivery because it
   merges on keys. Property tests check no loss and per-partition order under crashes. ([ADR-0004](docs/decisions/0004-at-least-once-with-idempotent-sinks.md))
 - **Simulated time.** One seed reproduces every event, fault, run and metric; same seed, identical gold
@@ -112,11 +155,13 @@ src/datasentinel/
   eventlog/ ingestion/ lakehouse/ orchestration/ pipelines/   the data platform
   quality/ observability/ lineage/                             data quality, health, lineage graph
   detection/ incidents/ rca/                                   detectors, alert grouping, root-cause ranking
-  agents/ recovery/                                            LLM diagnosis; policy, sandbox, executor
+  agents/ recovery/                                            LLM diagnosis and planning; policy, sandbox, executor
+  mlops/                                                       model registry, experiment tracking, drift
   simulation/ evaluation/                                      enterprise, chaos, ground truth; scoring
   api/ cli/                                                    FastAPI control plane; command line
 dashboard/                                                     React + TypeScript dashboard
-docs/                                                          architecture, ADRs, threat model, results
+deploy/compose/ deploy/k8s/ Dockerfile                         standard profile: Compose stack, Kubernetes, image
+docs/                                                          architecture, ADRs, threat model, results, trial log
 benchmarks/                                                    throughput benchmark
 tests/                                                         unit, integration, property, architecture
 ```
@@ -126,8 +171,9 @@ tests/                                                         unit, integration
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the full list. The most important: all
 results come from a synthetic enterprise whose faults were designed by the same author as the
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
-against the open world. The containerised and Kubernetes deployment profiles are designed but not
-built, because the development machine has no container runtime.
+against the open world. The held-out sets of both rounds have now been seen, so further changes need a
+new campaign pair. The standard profile is single-node, and the Kubernetes manifests have been rendered
+but not yet applied to a cluster.
 
 ## Licence
 

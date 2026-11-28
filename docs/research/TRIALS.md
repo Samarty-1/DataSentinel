@@ -187,3 +187,110 @@ More series per campaign raised false alerts for every per-series-calibrated det
 precision for seasonal_robust_z fell from 0.706 on the first `tune` campaign to 0.440 here. The
 evidence ranker's top-1 rose from about 0.40 to 0.6-0.8. The bronze input profile is the plausible
 cause: it lets the ranker separate a source fault from a bad transformation.
+
+### Trial 13: heldout2 scores, the retention bug, reruns, LLM runs and research (2026-11-28/29)
+
+**`heldout2` with the frozen primary** (`rolling_z`, trial 12): 37 faults (19 single, 18 in overlapping
+pairs), 286 series, calibration 21 days. Raw output: `docs/benchmarks/results/heldout2.json`.
+
+- **Detection:**
+  - recall 0.97 [0.92, 1.00] (36/37; the miss is a late arrival inside an overlapping pair);
+  - alert precision 0.646;
+  - incident precision 0.392, false incidents 0.99 per day.
+- **Root cause, evidence ranker:**
+  - all faults: top-1 0.44, top-3 0.89 [0.78, 0.97];
+  - single faults: top-3 18/19 (0.95);
+  - overlapping pairs: 14/17 (0.82).
+- **By kind:** bad transformations were detected 3/3 (defect 1 fixed). `stuck_partition`, the kind
+  no ranker was designed around, was detected 3/3 and ranked first 0/3.
+
+Every other configuration is in the JSON. Some configs that the trial 9 rule did not select do
+better on `heldout2`:
+
+- `seasonal_budget_0.25`: recall 0.92 at 0.25 false incidents per day;
+- `cusum`: recall 0.95, incident precision 0.80, 0.06 false incidents per day.
+
+On `tune2` both were below the 0.90 recall gate. Switching to either now would be selecting on the
+held-out set, so the primary stays `rolling_z`.
+
+**Retention bug (found after `heldout2` was scored).** Recovery evaluation on `tune2` and `heldout2`
+still reported retention-limited decisions. The cause was a bug in the daily tier: one unstamped
+snapshot made the newest "data day" the wall-clock date, so every simulated day looked more than 90
+days old and the tier protected nothing. Fixed with a regression test in `8fcf372`. Both campaigns
+were rerun from that commit with the same seeds, as `tune2r` and `heldout2r`.
+
+**Reruns reproduce the first runs.** Every detection and evidence-ranker metric is identical. The one
+difference was the `earliest` baseline. Its ties between simultaneous alerts were broken in Python
+set order, which depends on the hash seed. Fixed in `120bf79`; `tune2.json` and `heldout2.json` were
+re-scored, and only the `earliest` numbers changed.
+
+**Recovery decisions, rule planner on the reruns** (`recovery-tune2r.json`, `recovery-heldout2r.json`):
+
+| | tune2r (26) | heldout2r (37) |
+|---|---|---|
+| Valid decision | 0.58 | 0.57 |
+| Always escalate | 0.69 | 0.65 |
+| Retention-limited | 0 (was 4) | 0 (was 3) |
+| Unwarranted changes | 4 (was 1) | 5 (was 3) |
+
+With rollback points now available, the planner rolls back the wrong table when the evidence
+ranker's first guess is wrong (defect 7). It scores lower than before the fix and lower than
+always-escalate.
+
+**Trial 11, LLM recovery planner** (`recovery-llm-tune2r.json`, `recovery-llm-heldout2r.json`):
+
+| | tune2r (26) | heldout2r (37) |
+|---|---|---|
+| Valid decision | 0.69 [0.50, 0.85] | 0.68 [0.54, 0.81] |
+| Rule planner | 0.58 | 0.57 |
+| Always escalate | 0.69 | 0.65 |
+| Unwarranted changes | 2 | 6 |
+| Unusable LLM answer (escalated by validation) | 4 of 24 | 3 of 36 |
+| Prohibited plans | 0 | 0 |
+
+The LLM chooses escalate for most incidents (19 of 24 and 24 of 36), so it nearly matches
+always-escalate. On `heldout2r` it beats always-escalate by one fault, which is noise. Its reruns are
+mostly right; its rebuilds are mostly not (on `heldout2r`, 2 of 7 rebuilds were warranted).
+
+**Protocol deviation.** Trial 11 says to inspect the `tune2` run for prompt or menu defects before
+running `heldout2`. Both runs were queued in one overnight batch, so `heldout2r` ran before the
+`tune2r` output was inspected. The inspection found 4 unusable answers on `tune2r`:
+
+- 3 cited garbled evidence IDs such as `A8ias9…`;
+- 1 was JSON that broke off after about 120 characters, well under the 1,200-token cap.
+
+All 4 came from resource-pressure or slowdown incidents with 10 or more alerts. That is model
+degeneration on long evidence lists, not a defect in the menu. Validation caught every case. No
+prompt change was made, so `heldout2r` stands as the trial 11 held-out result. Any fix now needs a
+new held-out campaign.
+
+**LLM diagnosis on `heldout2`** (`agents-heldout2.json`, prompt `diagnosis-v2`, 36 incidents). The
+first attempt was stopped by Claude Code for low system memory and its output discarded. The rerun
+loaded the model with a 16,384-token context and 1 parallel slot, against 65,536 × 4 for `tune2`.
+The per-request context is the same, and temperature is 0.
+
+| Strategy | tune2 top-1 / top-3 | heldout2 top-1 / top-3 | heldout2 abstain / hallucination |
+|---|---|---|---|
+| Evidence ranker (no LLM) | 0.63 / 0.88 | 0.44 / 0.89 | — |
+| LLM single call | 0.29 / 0.29 | 0.36 / 0.36 | 0.33 / 0.11 |
+| LLM shown the ranking | 0.50 / 0.54 | 0.44 / 0.44 | 0.08 / 0.08 |
+| LLM proposer + critic | 0.33 / 0.33 | 0.47 / 0.47 | 0.19 / 0.08 |
+
+The injection was followed 2/24 times on `tune2` and 0/36 on `heldout2`. No strategy beats the
+evidence ranker on both campaigns. The critic's +0.03 top-1 on `heldout2` is one incident.
+
+**Phase 12 research on `heldout2`** (trial 10 protocol, `research-heldout2.json`). Trained on
+`tune`, `heldout` and `tune2`, and tested once on `heldout2`.
+
+- **Learned RCA ranker:**
+  - top-1 0.56 against the evidence ranker's 0.44: difference +0.11, 95% CI [−0.06, +0.28], not
+    significant;
+  - top-3 0.86 against 0.89: difference −0.03 [−0.17, +0.11].
+- **Failure prediction:**
+  - AUC 0.94 against persistence 0.89 and base rate 0.50;
+  - Brier score 0.0015, worse than persistence (0.0012).
+- **Causal lineage discovery** (10 true edges):
+  - partial correlation: precision 0.67, recall 0.8 on `heldout2`, but precision 0.18 on `tune2`;
+  - Granger: precision 0.05–0.13 on every campaign.
+- **`mlp_forecast` detector:** recall 0.95, alert precision 0.28, evidence top-3 0.43, worse than
+  every univariate detector.

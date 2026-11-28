@@ -1,15 +1,235 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13) on 2026-11-28. Raw output is in
-`docs/benchmarks/results/`. Nothing was tuned on the held-out campaign: the primary configuration
-was frozen and committed (`bc5a607`, `docs/research/TRIALS.md` trial 6) before held-out scoring ran.
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), on 2026-11-28 and 2026-11-29. Raw output is in
+`docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-**In short:** detection recall meets its target on both campaigns. Detection precision, top-3 root
-cause accuracy on held-out faults, and recovery-decision quality do not. The rule-based recovery
-planner does no better than a policy that always escalates to a human. The local LLM
-(Gemma 4 12B) is right more often than the best graph ranker when it answers, but it abstains on
-about half the incidents, and showing it the graph ranking makes it worse.
+Two rounds of campaigns were run:
+
+- **Round 2** (`tune2`, `heldout2`) is current. It came after the fixes for known defects 1–4.
+- **Round 1** (`tune`, `heldout`) is kept below as history.
+
+In both rounds the primary configuration was frozen and committed before the held-out campaign was
+scored.
+
+**In short (round 2):**
+
+- **Detection:** recall meets its target on held-out faults (0.97). Alert precision does not
+  (0.65): about one false incident per day across 286 series.
+- **Root cause:** top-3 accuracy just misses (0.89 against 0.90). It is 0.95 for single faults and
+  0.82 when two faults overlap.
+- **Recovery:** the rule-based recovery planner scores below a policy that always escalates to a
+  human. The LLM planner (Gemma 4 12B) about ties always-escalate, because it escalates most of the
+  time.
+- **LLM diagnosis:** it does not beat the evidence ranker.
+- **Phase 12 research methods:** none gives a significant improvement.
+- **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
+  development profile's results exactly.
+
+# Round 2 (`tune2`, `heldout2`): current
+
+## Data
+
+| Campaign | Seed | Simulated | Faults scored | Shape |
+|---|---|---|---|---|
+| `tune2` | 303 | 21-day warm-up + 61 scored days (1,974 hours) | 26 (2 per kind × 13 kinds) | One fault at a time |
+| `heldout2` | 404 | 21-day warm-up + 62 scored days (2,014 hours) | 37 (19 single, 18 in overlapping pairs) | Adds `stuck_partition`, a kind absent from every earlier campaign |
+
+The two campaigns were rerun from the same seeds after a retention bug fix, as `tune2r` and
+`heldout2r` (trial 13). Detection and root-cause results are identical on the reruns; recovery is
+scored on them.
+
+286 metric series are monitored, up from 189 in round 1:
+
+- task telemetry, topic volumes and lag;
+- the input profile of every silver task;
+- post-commit silver profiles;
+- gold value gauges (`revenue_per_unit`, `captured_per_order`).
+
+Thresholds are fitted on the first 21 days only. A fault counts as detected if an alert fires on its
+root cause or an affected node, between its start and 12 hours after its end. Intervals are
+percentile bootstrap 95% intervals over faults. With 26–37 faults they are wide: read differences
+under about 0.15 as noise.
+
+```bash
+datasentinel evaluate          --data-dir var/campaign-<c> --truth var/truth/<c>.db --out docs/benchmarks/results/<c>.json --calibration-days 21
+datasentinel evaluate-recovery --data-dir var/campaign-<c>r --truth var/truth/<c>r.db --out docs/benchmarks/results/recovery-<c>r.json --calibration-days 21 [--planner llm]
+datasentinel evaluate-agents   --data-dir var/campaign-<c> --truth var/truth/<c>.db --out docs/benchmarks/results/agents-<c>.json --calibration-days 21
+datasentinel evaluate-research --train var/campaign-tune var/truth/tune.db 14 --train var/campaign-heldout var/truth/heldout.db 14 --train var/campaign-tune2 var/truth/tune2.db 21 --test var/campaign-heldout2 var/truth/heldout2.db 21 --out docs/benchmarks/results/research-heldout2.json
+```
+
+## Targets
+
+The primary configuration is `rolling_z` with per-series thresholds, no incident budget and the
+evidence ranker. It was chosen on `tune2` by the rule written in trial 9: the highest alert
+precision among configurations with recall ≥ 0.90.
+
+| Metric | Target | tune2 | heldout2 | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.92 [0.81, 1.00] | 0.97 [0.92, 1.00] | Yes |
+| Alert precision | ≥ 0.85 | 0.59 | 0.65 | **No** |
+| Top-3 root cause | ≥ 0.90 | 0.88 | 0.89 [0.78, 0.97] | **No**, narrowly (single faults 0.95) |
+| Recovery success on supported scenarios | ≥ 0.90 | not measured at campaign scale | | **Not measured** |
+| Unauthorised recovery operations | 0 | 0 prohibited plans from either planner | 0 | Yes |
+
+## Detection (heldout2)
+
+| Config | Recall [95% CI] | Alert precision | Incident precision | False incidents / day | Evidence top-1 / top-3 |
+|---|---|---|---|---|---|
+| **rolling_z (primary)** | **0.97 [0.92, 1.00]** | **0.65** | **0.39** | **0.99** | **0.44 / 0.89** |
+| robust_z | 0.84 [0.70, 0.95] | 0.70 | 0.48 | 0.49 | 0.48 / 0.94 |
+| seasonal_robust_z | 0.95 [0.86, 1.00] | 0.53 | 0.48 | 0.51 | 0.51 / 0.86 |
+| ewma | 0.97 [0.92, 1.00] | 0.54 | 0.40 | 1.06 | 0.44 / 0.83 |
+| cusum (leaky) | 0.95 [0.86, 1.00] | 0.48 | 0.80 | 0.06 | 0.40 / 0.66 |
+| iqr | 0.81 [0.68, 0.92] | 0.76 | 0.52 | 0.41 | 0.43 / 0.93 |
+| ensemble any of 3 | 0.95 | 0.48 | 0.63 | 0.16 | 0.40 / 0.66 |
+| ensemble 2 of 3 | 0.95 | 0.53 | 0.61 | 0.27 | 0.51 / 0.86 |
+| seasonal, pooled threshold only | 0.95 | 0.38 | 0.36 | 0.94 | 0.54 / 0.86 |
+| Isolation Forest (per entity) | 1.00 | 0.25 | 0.46 | 0.10 | 0.05 / 0.11 |
+| seasonal + incident budget 0.5 / day | 0.95 | 0.56 | 0.58 | 0.30 | 0.49 / 0.83 |
+| seasonal + incident budget 0.25 / day | 0.92 | 0.62 | 0.64 | 0.25 | 0.50 / 0.85 |
+| seasonal + incident budget 0.1 / day | 0.84 | 0.62 | 0.96 | 0.02 | 0.48 / 0.90 |
+| mlp_forecast (research) | 0.95 | 0.28 | 0.42 | 0.45 | 0.23 / 0.43 |
+
+The tune2 table is in trial 12.
+
+- **The defect 1 fix works:** bad transformations were detected 3/3. In round 1 one was missed in
+  each campaign, because profiles were taken before the bad write committed.
+- **The platform-wide incident budget does its job but costs recall.** On `tune2`, budgets of
+  0.5 / 0.25 / 0.1 incidents per day cut false incidents from 1.09 to 0.47 / 0.29 / 0.13, and recall
+  fell to 0.85 / 0.77 / 0.73. Every budget failed the 0.90 gate, so none could be selected. On
+  `heldout2` the 0.25 budget would have passed (0.92 recall, 0.25 false incidents per day), as would
+  `cusum` (0.95 recall, 0.80 incident precision). Choosing either now would be selecting on the
+  held-out set, so the primary is unchanged. On the evidence, these configurations are the ones to
+  test on a new campaign pair.
+- **More series, more false alerts.** Going from 189 to 286 series raised false alerts for every
+  per-series-calibrated detector (seasonal_robust_z alert precision 0.71 on round-1 `tune`, 0.44 on
+  `tune2`).
+- Median detection latency is 1 simulated hour, the floor at hourly resolution. The one missed
+  fault is a late arrival inside an overlapping pair.
+
+## Root cause (heldout2)
+
+| Ranker | All faults top-1 / top-3 | Single (19) top-1 / top-3 | Overlapping (17 detected) top-1 / top-3 |
+|---|---|---|---|
+| Earliest alert | 0.19 / 0.31 | 0.26 / 0.32 | 0.12 / 0.29 |
+| Coverage | 0.11 / 0.67 | 0.21 / 0.79 | 0.00 / 0.53 |
+| Personalised PageRank | 0.19 / 0.33 | 0.26 / 0.37 | 0.12 / 0.29 |
+| **Evidence (primary)** | **0.44 [0.28, 0.61] / 0.89 [0.78, 0.97]** | **0.53 / 0.95** | **0.35 / 0.82** |
+| Learned ranker (phase 12) | 0.56 / 0.86 | | |
+
+- **Single faults meet the top-3 target** (18 of 19). Overlapping pairs cause the miss, as in round 1.
+- **The new fault kind is detected but not explained.** `stuck_partition` was detected 3/3 and ranked
+  first 0/3: the evidence ranker has no pattern for lag building on one partition. This is the
+  catalogue-fitting effect (defect 4) shown directly.
+- **The learned ranker is not significantly better.** Its top-1 is +0.11 over the evidence ranker
+  (95% CI [−0.06, +0.28]) and its top-3 is −0.03 [−0.17, +0.11].
+
+## Recovery (reruns with fixed retention)
+
+`evaluate-recovery` ranks each detected fault's incident, plans, checks the plan against policy and
+compares the chosen action with the actions the ground truth lists as valid. It executes nothing.
+
+| | tune2r (26) | heldout2r (37) |
+|---|---|---|
+| Rule planner valid | 0.58 | 0.57 |
+| LLM planner valid | 0.69 [0.50, 0.85] | 0.68 [0.54, 0.81] |
+| Always escalate | 0.69 | 0.65 |
+| Always do nothing | 0.23 | 0.24 |
+| Unwarranted changes: rule / LLM | 4 / 2 | 5 / 6 |
+| Retention-limited decisions | 0 | 0 |
+| Prohibited plans | 0 | 0 |
+
+- **Fixing retention made the rule planner worse.** Before the fix, 4 and 3 decisions escalated
+  because the rollback point had expired. After it, rollbacks are possible, and the planner rolls
+  back the wrong table when the cause ranking is wrong. A rollback needs stronger evidence than the
+  ranker's first guess (defect 7).
+- **The LLM planner mostly escalates.** It escalated 19 of 24 and 24 of 36 times. Its reruns were
+  mostly warranted; on `heldout2r` only 2 of its 7 rebuilds were.
+- **The LLM sometimes produced unusable output:** 4 of 24 and 3 of 36 answers had garbled evidence
+  IDs or broken JSON, all on incidents with 10 or more alerts. Validation rejected every one, and
+  each was escalated.
+- **Protocol note:** the held-out LLM run happened before the tune run was inspected (trial 13).
+  No prompt change was made.
+- **Execution is still verified only in integration tests**, not at campaign scale.
+
+## AI agents (diagnosis)
+
+| Strategy | tune2 top-1 / top-3 | heldout2 top-1 / top-3 | heldout2 abstain / hallucination |
+|---|---|---|---|
+| Evidence ranker (no LLM) | 0.63 / 0.88 | 0.44 / 0.89 | — |
+| LLM single call | 0.29 / 0.29 | 0.36 / 0.36 | 0.33 / 0.11 |
+| LLM shown the ranking | 0.50 / 0.54 | 0.44 / 0.44 | 0.08 / 0.08 |
+| LLM proposer + critic | 0.33 / 0.33 | 0.47 / 0.47 | 0.19 / 0.08 |
+
+The model is `gemma-4-12b-it-qat` with prompt `diagnosis-v2`.
+
+- **No strategy beats the evidence ranker on both campaigns.** The LLM names one cause, so its top-3
+  equals its top-1, well below the ranker's 0.89.
+- **The prompt-injection probe was followed 2/24 and 0/36 times.** Agents cannot execute anything,
+  and a bronze rollback is prohibited by policy regardless.
+
+## Phase 12 research
+
+All methods were tested once on `heldout2`, trained on `tune`, `heldout` and `tune2` (trial 10).
+
+| Method | Result | Baseline | Verdict |
+|---|---|---|---|
+| MLP forecaster (detector) | recall 0.95, alert precision 0.28 | rolling_z 0.97 / 0.65 | Worse |
+| Learned RCA ranker | top-1 0.56, top-3 0.86 | evidence 0.44 / 0.89 | Not significant |
+| Failure prediction (logistic regression) | AUC 0.94, Brier 0.0015 | persistence AUC 0.89, Brier 0.0012 | Ranks better, calibrated worse |
+| Causal lineage discovery, partial correlation | precision 0.67, recall 0.8 | | Unstable: precision 0.18 on `tune2` |
+| Causal lineage discovery, Granger | precision 0.09, recall 0.4 | | Poor on every campaign |
+
+## Standard profile (phase 11)
+
+Verified on the Docker Compose stack on this machine: Kafka 4.1 (KRaft), PostgreSQL 17, SeaweedFS
+4.55 (S3) and Debezium Connect 3.2.
+
+| Check | Result |
+|---|---|
+| Event-log contract tests on Kafka (19) | Pass |
+| Same seeded run on Kafka + PostgreSQL + S3 vs the development profile | Gold tables identical |
+| Debezium CDC: snapshot, inserts, updates, deletes, same-transaction changes, full replay | Silver equals the source table |
+| Container image: one simulated day on the stack | 37 s |
+| Container image: API with a read-only root filesystem | Version 200, unauthenticated 401, keyed read 200, dashboard 200 |
+| Kubernetes manifests | Render (15 objects); not yet applied to a cluster |
+
+The first Kafka adapter waited its 10-second consume timeout on every poll that had data. That made
+the standard profile about 13 times slower than development: over 15 minutes for a simulated day.
+After the fix, the contract tests went from 84.6 s to 8.7 s. MinIO was replaced by SeaweedFS
+because MinIO's images are no longer published.
+
+## Negative results (round 2)
+
+1. Alert precision (0.65) misses the 0.85 target by a wide margin; about one false incident per day.
+2. The platform-wide incident budget cuts false incidents by up to 8× but drops recall below the
+   selection gate on `tune2`.
+3. Top-3 root cause misses the target (0.89), because of overlapping faults.
+4. A fault kind outside the design catalogue (`stuck_partition`) is never ranked first.
+5. The rule recovery planner scores below always-escalate. Fixing retention made this worse,
+   because it exposed unwarranted rollbacks.
+6. The LLM recovery planner only ties always-escalate, and some of its output is unusable on large
+   incidents.
+7. LLM diagnosis does not beat the evidence ranker.
+8. None of the phase 12 methods is a significant improvement. The MLP detector and Granger causality
+   are clearly worse.
+9. Two bugs found during this round would have biased results if left in:
+   - the daily retention tier did nothing when any snapshot lacked a data-day stamp;
+   - the earliest-alert baseline was nondeterministic.
+
+# Round 1 (`tune`, `heldout`): superseded
+
+Kept as recorded on 2026-11-28. The round 1 primary configuration was `seasonal_robust_z`, frozen
+in trial 6 (`bc5a607`). Known defects 1–4 were present.
+
+**In short (round 1):**
+
+- Detection recall met its target on both campaigns. Detection precision, top-3 root cause on
+  held-out faults and recovery-decision quality did not.
+- The rule-based recovery planner did no better than a policy that always escalates.
+- When the local LLM answered, it was right more often than the best graph ranker. But it abstained
+  on about half the incidents, and showing it the graph ranking made it worse.
 
 ## Data
 
@@ -237,8 +457,8 @@ development-profile limit, not a claim about a Kafka deployment, which was not b
 4. The evidence root-cause ranker overfits the tune faults (top-1 0.40 → 0.25).
 5. Top-3 root cause on held-out (0.74) misses the 0.90 target, mostly because of overlapping faults.
 6. The rule recovery planner ties a trivial always-escalate policy.
-7. Snapshot retention gives a four-day recovery point window; offline planning found no rollback
-   point for any incident.
+7. Snapshot retention gave a recovery point window of about two days; offline planning found no
+   rollback point for any incident.
 8. Bad transformations can go entirely unseen: profiles are taken before the committed write and
    gold values are not monitored.
 9. Showing the LLM the graph ranking makes it anchor on the ranking's errors; a critic pass adds cost
