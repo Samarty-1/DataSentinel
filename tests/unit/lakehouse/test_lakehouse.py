@@ -114,6 +114,11 @@ def test_retention_keeps_newest_snapshot_of_each_data_day(tmp_path: Path) -> Non
         assert {ids[(0, 3)], ids[(1, 3)], ids[(2, 3)]} <= remaining
         assert len(remaining) == 4
         assert ids[(1, 2)] not in remaining
+        # A writer that does not stamp (wall-clock commit time, months after the data) must not
+        # make every stamped day look old: regression for the tune2/heldout2 campaigns.
+        lake.replace_partitions("silver.t", rows(("u", D1, 0)), "day", [D1])
+        lake.expire_snapshots("silver.t")
+        assert {ids[(0, 3)], ids[(1, 3)], ids[(2, 3)]} <= {s.snapshot_id for s in lake.snapshots("silver.t")}
         lake.expire_snapshots("silver.t", keep_daily_days=2)
         assert ids[(0, 3)] not in {s.snapshot_id for s in lake.snapshots("silver.t")}
     finally:

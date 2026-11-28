@@ -252,19 +252,25 @@ class Lakehouse:
         return previous
 
 
-def _data_time(snapshot: Any) -> datetime:
+def _stamp(snapshot: Any) -> datetime | None:
     summary = snapshot.summary
-    stamp = summary.additional_properties.get(INTERVAL_PROPERTY) if summary is not None else None
-    if stamp:
-        return datetime.fromisoformat(stamp)
-    return datetime.fromtimestamp(snapshot.timestamp_ms / 1000, UTC)
+    value = summary.additional_properties.get(INTERVAL_PROPERTY) if summary is not None else None
+    return datetime.fromisoformat(value) if value else None
 
 
 def _newest_per_day(snapshots: Sequence[Any], days: int) -> set[int]:
-    """Ids of the newest snapshot of each of the last ``days`` data days (by interval, else commit)."""
+    """Ids of the newest snapshot of each of the last ``days`` data days.
+
+    Days come from the interval stamp when writers set one. Snapshots without a stamp are dated by
+    commit time only when *no* snapshot is stamped: mixing the two clocks would let one unstamped
+    wall-clock commit make every simulated day look months old, and protect nothing.
+    """
     if days < 1 or not snapshots:
         return set()
-    dated = [(_data_time(s), s.snapshot_id) for s in snapshots]
+    stamped = [(t, s.snapshot_id) for s in snapshots if (t := _stamp(s)) is not None]
+    dated = stamped or [
+        (datetime.fromtimestamp(s.timestamp_ms / 1000, UTC), s.snapshot_id) for s in snapshots
+    ]
     newest_day = max(t for t, _ in dated).date()
     best: dict[date, tuple[datetime, int]] = {}
     for when, snapshot_id in dated:
