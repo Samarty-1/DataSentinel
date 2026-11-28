@@ -17,7 +17,7 @@ from datasentinel.lineage.graph import TaskEdges
 from datasentinel.rca import rank_root_causes
 from tests.conftest import T0
 
-INDEX = pd.date_range(T0, periods=24 * 21, freq="h", tz="UTC")
+INDEX: pd.DatetimeIndex = pd.date_range(T0, periods=24 * 21, freq="h", tz="UTC")
 
 
 def seasonal(seed: int = 0, n: int = len(INDEX)) -> np.ndarray:
@@ -188,6 +188,16 @@ def test_rca_blames_compute_when_many_tasks_slow_down() -> None:
     incident = group_alerts(alerts, LINEAGE)
     merged = max(incident, key=lambda i: len(i.alerts))
     assert rank_root_causes(merged, LINEAGE, "evidence")[0].node == "infra:compute"
+
+
+def test_earliest_baseline_breaks_simultaneous_alerts_by_score() -> None:
+    # A task and its output alert in the same hour: the stronger alert must decide, not set order.
+    incident = group_alerts(
+        [alert("task:silver_orders", "failed", 1, 2.0), alert("silver.orders", "rows_valid", 1, 9.0)], LINEAGE
+    )[0]
+    ranking = {h.node: h for h in rank_root_causes(incident, LINEAGE, "earliest")}
+    assert ranking["task:silver_orders"].score == pytest.approx(1.0 + 9e-3)
+    assert "silver.orders" in ranking["task:silver_orders"].evidence[0]
 
 
 def test_every_method_returns_a_ranking_with_confidences() -> None:
