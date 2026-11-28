@@ -7,13 +7,22 @@ also gets its own threshold, 1.25 x the 99th percentile of its own calibration s
 noisy series cannot dominate the alert stream; the effective threshold is the larger of the two. A
 percentile rather than the maximum keeps one anomaly inside the calibration window from raising the
 threshold enough to hide the next one (threat T-08).
+
+Per-series budgets add up: with a few hundred series, even 0.05 false alerts per series-day is many
+false incidents per day for the platform. With ``incidents_per_day`` set, every threshold is also
+scaled by one platform-wide multiplier, the smallest that keeps the estimated false-incident rate on
+the calibration window within that budget. The estimate is leave-one-day-out: each scored calibration
+day is judged against thresholds fitted on the other days, so it is out of sample. Incidents are
+approximated as time clusters of alerts (gap at most ``incident_gap``); grouping by lineage splits
+some clusters, so the estimate is a lower bound on what grouping would produce.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -27,8 +36,14 @@ from datasentinel.storage import OperationalStore
 # Metrics that describe the platform's own bookkeeping rather than data or pipeline health.
 IGNORED_METRICS = ("rule_failed.", "partitions_touched")
 PER_SERIES_MARGIN = 1.25
-# Frozen on the tune campaign before held-out scoring (docs/research/TRIALS.md, trial 6).
-PRIMARY_DETECTORS: tuple[str, ...] = ("seasonal_robust_z",)
+# Frozen on tune2 by the rule fixed in trial 9, before heldout2 was scored (TRIALS.md, trial 12).
+# Trial 6 (first campaign pair) had frozen seasonal_robust_z.
+PRIMARY_DETECTORS: tuple[str, ...] = ("rolling_z",)
+# Platform-wide false-incident budget of the primary configuration (None: per-series budget only).
+# No budgeted config reached the 0.90 recall gate on tune2, so the primary has none.
+PRIMARY_INCIDENTS_PER_DAY: float | None = None
+# Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
+MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
 
 
 @dataclass(frozen=True)
@@ -94,6 +109,8 @@ class AlertEngine:
         false_alerts_per_series_day: float = 0.05,
         per_series: bool = True,
         min_votes: int = 1,
+        incidents_per_day: float | None = None,
+        incident_gap: timedelta = timedelta(hours=3),
     ) -> None:
         unknown = set(detectors) - set(DETECTORS)
         if unknown:
@@ -102,37 +119,152 @@ class AlertEngine:
             raise ValueError("min_votes must be between 1 and the number of detectors")
         self.detectors = list(detectors)
         self.calibration_end = ensure_utc(calibration_end)
+        self.false_alerts_per_series_day = false_alerts_per_series_day
         self.target = false_alerts_per_series_day / 24.0
         self.per_series = per_series
         self.min_votes = min_votes
+        self.incidents_per_day = incidents_per_day
+        self.incident_gap_hours = int(incident_gap.total_seconds() // 3600)
         self.calibrations: dict[str, Calibration] = {}
+        # Scale floor per series, from its calibration window; kept so a saved model scores the same.
+        self.floors: dict[tuple[str, str], float] = {}
+        self.multiplier = 1.0
+        # Estimated false incidents per day at each candidate multiplier (set when budgeting).
+        self.budget_curve: dict[float, float] = {}
 
     def score(self, series: Sequence[Series]) -> list[ScoredSeries]:
         out = []
         for s in series:
             x = transform_for(s.metric)(s.values)
-            calib = x[s.index < pd.Timestamp(self.calibration_end)]
-            floor = scale_floor(calib)
-            out.append(ScoredSeries(s, {d: DETECTORS[d].fn(x, floor) for d in self.detectors}))
+            floor = self.floors.get(s.key)
+            if floor is None:
+                floor = scale_floor(x[s.index < pd.Timestamp(self.calibration_end)])
+                self.floors[s.key] = floor
+            n_train = int(np.sum(s.index < pd.Timestamp(self.calibration_end)))
+            out.append(ScoredSeries(s, {d: DETECTORS[d](x, floor, n_train) for d in self.detectors}))
         return out
 
     def fit(self, scored: Sequence[ScoredSeries]) -> None:
         cutoff = pd.Timestamp(self.calibration_end)
+        self.calibrations = self._calibrate(scored, lambda item: np.asarray(item.series.index < cutoff))
+        self.multiplier = 1.0
+        self.budget_curve = {}
+        if self.incidents_per_day is not None:
+            self.multiplier = self._incident_multiplier(scored, cutoff, self.incidents_per_day)
+
+    # persistence ------------------------------------------------------------------------------
+
+    def state(self) -> dict[str, Any]:
+        """Everything needed to score and alert exactly as this fitted engine does (JSON-safe)."""
+        if not self.calibrations:
+            raise RuntimeError("fit() must run before state()")
+        return {
+            "detectors": list(self.detectors),
+            "min_votes": self.min_votes,
+            "per_series": self.per_series,
+            "false_alerts_per_series_day": self.false_alerts_per_series_day,
+            "incidents_per_day": self.incidents_per_day,
+            "incident_gap_hours": self.incident_gap_hours,
+            "calibration_end": self.calibration_end.isoformat(),
+            "multiplier": self.multiplier,
+            "floors": sorted([e, m, v] for (e, m), v in self.floors.items()),
+            "calibrations": {
+                d: {
+                    "pooled_threshold": c.pooled_threshold,
+                    "calibration_points": c.calibration_points,
+                    "per_series": sorted([e, m, v] for (e, m), v in c.per_series.items()),
+                }
+                for d, c in self.calibrations.items()
+            },
+        }
+
+    @classmethod
+    def from_state(cls, state: dict[str, Any]) -> AlertEngine:
+        engine = cls(
+            tuple(state["detectors"]),
+            calibration_end=datetime.fromisoformat(state["calibration_end"]),
+            false_alerts_per_series_day=state["false_alerts_per_series_day"],
+            per_series=state["per_series"],
+            min_votes=state["min_votes"],
+            incidents_per_day=state["incidents_per_day"],
+            incident_gap=timedelta(hours=state["incident_gap_hours"]),
+        )
+        engine.multiplier = float(state["multiplier"])
+        engine.floors = {(e, m): float(v) for e, m, v in state["floors"]}
+        engine.calibrations = {
+            d: Calibration(
+                d,
+                float(c["pooled_threshold"]),
+                {(e, m): float(v) for e, m, v in c["per_series"]},
+                int(c["calibration_points"]),
+            )
+            for d, c in state["calibrations"].items()
+        }
+        return engine
+
+    def _calibrate(
+        self, scored: Sequence[ScoredSeries], include: Callable[[ScoredSeries], np.ndarray]
+    ) -> dict[str, Calibration]:
+        out = {}
         for detector in self.detectors:
             pooled: list[np.ndarray] = []
             per_series: dict[tuple[str, str], float] = {}
             for item in scored:
-                mask = item.series.index < cutoff
-                scores = item.scores[detector][mask]
+                scores = item.scores[detector][include(item)]
                 scores = scores[np.isfinite(scores)]
                 if len(scores) == 0:
                     continue
                 pooled.append(scores)
                 if self.per_series and len(scores) >= 48:
                     per_series[item.series.key] = PER_SERIES_MARGIN * float(np.quantile(scores, 0.99))
-            all_scores = np.concatenate(pooled) if pooled else np.array([np.inf])
+            if not pooled:  # nothing scored in the window yet: never alert rather than guess
+                out[detector] = Calibration(detector, float("inf"), per_series, 0)
+                continue
+            all_scores = np.concatenate(pooled)
             threshold = float(np.quantile(all_scores, 1 - self.target))
-            self.calibrations[detector] = Calibration(detector, threshold, per_series, len(all_scores))
+            out[detector] = Calibration(detector, threshold, per_series, len(all_scores))
+        return out
+
+    def _ratios(self, item: ScoredSeries, calibrations: dict[str, Calibration]) -> np.ndarray:
+        """Score / threshold per detector (rows) and hour (columns)."""
+        rows = []
+        for detector in self.detectors:
+            threshold = calibrations[detector].threshold(item.series.key)
+            rows.append(np.nan_to_num(item.scores[detector], nan=0.0) / max(threshold, 1e-9))
+        return np.vstack(rows)
+
+    def _critical(self, item: ScoredSeries, calibrations: dict[str, Calibration]) -> np.ndarray:
+        """Per hour, the largest multiplier at which the series would still alert (k-of-n votes)."""
+        return np.asarray(np.sort(self._ratios(item, calibrations), axis=0)[-self.min_votes], dtype=float)
+
+    def _incident_multiplier(
+        self, scored: Sequence[ScoredSeries], cutoff: pd.Timestamp, budget: float
+    ) -> float:
+        if not scored:
+            return 1.0
+        index = scored[0].series.index
+        calib = np.asarray(index < cutoff)
+        has_score = np.zeros(len(index), dtype=bool)
+        for item in scored:
+            for detector in self.detectors:
+                has_score |= np.isfinite(item.scores[detector])
+        usable = calib & has_score
+        day_of = np.asarray(index.normalize())
+        days = sorted(set(day_of[usable]))
+        if len(days) < 3:
+            raise ValueError("an incident budget needs at least 3 scored calibration days")
+        peak = np.zeros(len(index))
+        for day in days:
+            held = usable & (day_of == day)
+            train = calib & ~held
+            fold = self._calibrate(scored, lambda _item: train)  # noqa: B023 - used immediately
+            for item in scored:
+                peak[held] = np.maximum(peak[held], self._critical(item, fold)[held])
+        for k in MULTIPLIERS:
+            hits = np.flatnonzero(usable & (peak > k))
+            clusters = 0 if len(hits) == 0 else 1 + int(np.sum(np.diff(hits) > self.incident_gap_hours))
+            self.budget_curve[k] = clusters / len(days)
+        return next((k for k in MULTIPLIERS if self.budget_curve[k] <= budget), MULTIPLIERS[-1])
 
     def alerts(self, scored: Sequence[ScoredSeries], since: datetime | None = None) -> list[Alert]:
         if not self.calibrations:
@@ -141,11 +273,7 @@ class AlertEngine:
         out: list[Alert] = []
         for item in scored:
             s = item.series
-            ratios = []
-            for detector in self.detectors:
-                threshold = self.calibrations[detector].threshold(s.key)
-                ratios.append(np.nan_to_num(item.scores[detector], nan=0.0) / max(threshold, 1e-9))
-            stacked = np.vstack(ratios)
+            stacked = self._ratios(item, self.calibrations) / self.multiplier
             votes = (stacked > 1.0).sum(axis=0)
             strength = stacked.max(axis=0)
             hits = np.flatnonzero((votes >= self.min_votes) & (s.index >= start))

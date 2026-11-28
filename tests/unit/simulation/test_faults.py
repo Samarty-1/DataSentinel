@@ -20,7 +20,7 @@ from datasentinel.simulation.chaos import (
     ValueDrift,
     VolumeDrop,
 )
-from datasentinel.simulation.scenarios import FACTORIES, plan_campaign
+from datasentinel.simulation.scenarios import DEFAULT_KINDS, HELD_OUT_KINDS, plan_campaign
 from tests.conftest import T0
 
 END = T0 + timedelta(hours=4)
@@ -84,9 +84,10 @@ def test_root_causes() -> None:
 
 
 def test_campaign_covers_every_kind_and_is_reproducible() -> None:
-    plan = plan_campaign("c", 3, T0, incidents=len(FACTORIES))
-    assert {f.kind for f in plan.faults} == set(FACTORIES)
-    again = plan_campaign("c", 3, T0, incidents=len(FACTORIES))
+    plan = plan_campaign("c", 3, T0, incidents=len(DEFAULT_KINDS))
+    assert {f.kind for f in plan.faults} == set(DEFAULT_KINDS)
+    assert not {f.kind for f in plan.faults} & HELD_OUT_KINDS
+    again = plan_campaign("c", 3, T0, incidents=len(DEFAULT_KINDS))
     assert [(f.fault_id, f.start, f.end, f.params()) for f in plan.faults] == [
         (f.fault_id, f.start, f.end, f.params()) for f in again.faults
     ]

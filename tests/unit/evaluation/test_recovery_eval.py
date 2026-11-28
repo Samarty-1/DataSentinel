@@ -32,3 +32,19 @@ def test_escalation_and_no_op() -> None:
 
 def test_escalate_and_none_are_not_changes() -> None:
     assert not ({"escalate", "none"} & MUTATING)
+
+
+def test_overlapping_faults_are_those_sharing_a_window() -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from datasentinel.evaluation.run import overlapping  # noqa: PLC0415
+
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    h = timedelta(hours=1)
+    faults = [
+        SimpleNamespace(fault_id="a", start=t, end=t + 4 * h),
+        SimpleNamespace(fault_id="b", start=t + 2 * h, end=t + 5 * h),
+        SimpleNamespace(fault_id="c", start=t + 5 * h, end=t + 6 * h),  # touches b, does not overlap
+    ]
+    assert overlapping(faults) == {"a", "b"}

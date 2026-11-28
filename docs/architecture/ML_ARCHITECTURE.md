@@ -53,3 +53,34 @@ scored as top-1 and top-3 accuracy against the hidden fault location.
   accuracy, Brier score, inference time.
 - **Uncertainty.** Bootstrap confidence intervals over scenarios.
 - **Trial count.** Every configuration evaluated is logged, so selection effects are visible.
+
+## MLOps (phase 9)
+
+Package `datasentinel.mlops`, one SQLite file per data directory (`<data-dir>/mlops/mlops.db`).
+The detection models are small, so a dedicated tracking server (MLflow and the like) would add a
+service without adding capability in the development profile. The tables are plain and could be
+exported to one.
+
+- **Model = fitted alert-engine state.** `AlertEngine.state()` holds the detectors, calibration
+  window, per-series scale floors, every threshold and the platform multiplier.
+  `AlertEngine.from_state()` restores it exactly (a test checks that the alerts are identical).
+- **Registry.** Each version has a stage: `candidate`, `champion` (at most one) or `archived`.
+  Promotion needs an actor, a reason and evidence, and it archives the previous champion.
+  Promoting an archived version is the rollback. Transitions are append-only, enforced by SQLite
+  triggers. When there is a champion, the API serves incidents from it. Otherwise the frozen primary
+  configuration is fitted on request, and every incident says which of the two produced it.
+- **Experiment tracking.** Every configuration `evaluate` scores, every `model fit` and every
+  comparison is a run with its parameters, data window, metrics and code version (package, git
+  commit, dirty flag). `docs/research/TRIALS.md` stays the narrative; this is the complete count.
+- **Drift monitoring** (`model drift`, `GET /api/models/drift`), advisory only:
+  - input drift is the PSI per series between the calibration window and the last *n* days, on the
+    detector's own scale;
+  - output drift is alert clusters per day against the model's incident budget.
+  
+  The recommendation is `none`, `investigate` or `recalibrate`. Nothing is refitted or promoted
+  automatically.
+- **Champion vs challenger** (`model compare`, in `evaluation` because it needs ground truth). Both
+  models are scored from the later of their calibration ends, on the same faults. The recall
+  difference is paired, bootstrapping over faults. The rule is fixed in code: recommend promotion
+  only if recall is non-inferior (the lower end of the 95% interval is above −0.05) and false
+  incidents per day go down, or stay equal with higher alert precision.

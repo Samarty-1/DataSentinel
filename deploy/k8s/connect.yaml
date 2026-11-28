@@ -1,0 +1,47 @@
+# Kafka Connect with the Debezium connectors. Connector configs reference ${env:DS_PG_PASSWORD},
+# resolved from this worker's environment, so the password never lands in the config topic.
+apiVersion: v1
+kind: Service
+metadata:
+  name: connect
+spec:
+  selector: {app: connect}
+  ports: [{name: rest, port: 8083}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: connect
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: connect}
+  template:
+    metadata:
+      labels: {app: connect}
+    spec:
+      containers:
+        - name: connect
+          image: quay.io/debezium/connect:3.2
+          env:
+            - {name: BOOTSTRAP_SERVERS, value: "kafka:9092"}
+            - {name: GROUP_ID, value: datasentinel-connect}
+            - {name: CONFIG_STORAGE_TOPIC, value: _connect_configs}
+            - {name: OFFSET_STORAGE_TOPIC, value: _connect_offsets}
+            - {name: STATUS_STORAGE_TOPIC, value: _connect_status}
+            - {name: CONFIG_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: OFFSET_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: STATUS_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: CONNECT_CONFIG_PROVIDERS, value: env}
+            - name: CONNECT_CONFIG_PROVIDERS_ENV_CLASS
+              value: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+            - name: DS_PG_PASSWORD
+              valueFrom: {secretKeyRef: {name: datasentinel-secrets, key: DS_PG_PASSWORD}}
+          ports: [{containerPort: 8083}]
+          readinessProbe:  # the REST API starts well after the container
+            httpGet: {path: /connectors, port: 8083}
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: {cpu: 200m, memory: 768Mi}
+            limits: {memory: 1536Mi}

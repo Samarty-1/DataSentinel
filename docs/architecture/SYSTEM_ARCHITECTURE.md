@@ -31,7 +31,7 @@ interface (a *port*) whose local implementation is real, not mocked. See ADR-000
 | Profile | Runs on | Components | Status |
 |---|---|---|---|
 | `development` | One machine, no containers | SQLite event log, Iceberg (pyiceberg SQL catalog, local files), DuckDB, in-process orchestrator, NetworkX, SQLite operational store | Built and tested here |
-| `standard` | One machine with Docker | Kafka (KRaft), MinIO, Iceberg REST catalog, PostgreSQL, Prometheus, Grafana | Compose files planned; **not verifiable on this machine** |
+| `standard` | One machine with Docker | Kafka (KRaft), PostgreSQL (catalogue + operational store), SeaweedFS (S3), Debezium Connect | `deploy/compose`; being verified now that Docker runs |
 | `distributed` | Kubernetes | Standard profile plus horizontally scaled workers | Planned (Phase 11) |
 
 ## Logical architecture

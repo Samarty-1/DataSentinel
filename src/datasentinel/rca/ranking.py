@@ -73,7 +73,8 @@ def _earliest(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothe
         direct = {candidate, *lineage.graph.successors(candidate)}
         hits = [first[n] for n in direct if n in first]
         if hits:
-            earliest = min(hits, key=lambda a: a.ts)
+            # `direct` is a set, so ties need a total order or the result depends on the hash seed.
+            earliest = min(hits, key=lambda a: (a.ts, -a.score, a.entity))
             hours_late = (earliest.ts - origin).total_seconds() / 3600
             scores[candidate] = 1.0 / (1.0 + hours_late) + 1e-3 * earliest.score
             evidence[candidate] = [

@@ -27,6 +27,8 @@ class DetectorConfig:
     min_votes: int = 1
     per_series: bool = True
     false_alerts_per_series_day: float = 0.05
+    # Platform-wide false-incident budget per day; None keeps only the per-series budget.
+    incidents_per_day: float | None = None
 
 
 DEFAULT_CONFIGS = (
@@ -40,7 +42,40 @@ DEFAULT_CONFIGS = (
     DetectorConfig("ensemble_2of3", ("seasonal_robust_z", "robust_z", "cusum"), min_votes=2),
     DetectorConfig("seasonal_pooled_only", ("seasonal_robust_z",), per_series=False),
     DetectorConfig("isolation_forest", ("isolation_forest",)),
+    DetectorConfig("seasonal_budget_0.5", ("seasonal_robust_z",), incidents_per_day=0.5),
+    DetectorConfig("seasonal_budget_0.25", ("seasonal_robust_z",), incidents_per_day=0.25),
+    DetectorConfig("seasonal_budget_0.1", ("seasonal_robust_z",), incidents_per_day=0.1),
+    # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
+    DetectorConfig("mlp_forecast", ("mlp_forecast",)),
 )
+
+
+def overlapping(faults: Sequence[Any]) -> set[str]:
+    """Ids of faults whose window overlaps another fault's (two simultaneous root causes)."""
+    out = set()
+    for a in faults:
+        for b in faults:
+            if a.fault_id != b.fault_id and a.start < b.end and b.start < a.end:
+                out.add(a.fault_id)
+    return out
+
+
+def _overlap_split(report: DetectionReport) -> dict[str, Any]:
+    """Recall and RCA accuracy for faults that ran alone vs alongside another fault."""
+    shared = overlapping([o.fault for o in report.outcomes])
+    split: dict[str, Any] = {}
+    for group, members in (
+        ("single", [o for o in report.outcomes if o.fault.fault_id not in shared]),
+        ("overlapping", [o for o in report.outcomes if o.fault.fault_id in shared]),
+    ):
+        detected = [o for o in members if o.detected]
+        entry: dict[str, Any] = {"faults": len(members), "detected": len(detected)}
+        for method in ("evidence", "pagerank", "coverage", "earliest"):
+            for k in (1, 3):
+                hits = sum(1 for o in detected if (r := o.rca_rank.get(method)) is not None and r <= k)
+                entry[f"{method}_top{k}"] = hits / len(detected) if detected else float("nan")
+        split[group] = entry
+    return split
 
 
 def _report_dict(config: DetectorConfig, report: DetectionReport, seconds: float) -> dict[str, Any]:
@@ -78,6 +113,7 @@ def _report_dict(config: DetectorConfig, report: DetectionReport, seconds: float
             "top1_ci95": bootstrap_ci(top1),
             "top3_ci95": bootstrap_ci(top3),
         }
+    out["rca_by_overlap"] = _overlap_split(report)
     kinds: dict[str, dict[str, Any]] = {}
     for o in report.outcomes:
         entry = kinds.setdefault(
@@ -123,6 +159,7 @@ def evaluate_campaign(
                 false_alerts_per_series_day=config.false_alerts_per_series_day,
                 per_series=config.per_series,
                 min_votes=config.min_votes,
+                incidents_per_day=config.incidents_per_day,
             )
             if config.detectors == ("isolation_forest",):
                 alerts = isolation_forest_alerts(
@@ -147,7 +184,10 @@ def evaluate_campaign(
                 eval_end=eval_end,
                 grace=grace,
             )
-            results.append(_report_dict(config, report, time.perf_counter() - started))
+            entry = _report_dict(config, report, time.perf_counter() - started)
+            entry["incidents_per_day_budget"] = config.incidents_per_day
+            entry["threshold_multiplier"] = engine.multiplier
+            results.append(entry)
         return {
             "data_dir": str(data_dir),
             "series": len(series),

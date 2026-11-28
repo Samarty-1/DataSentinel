@@ -1,0 +1,3304 @@
+{
+  "data_dir": "var\\campaign-heldout2",
+  "series": 286,
+  "hours": 2014,
+  "calibration_end": "2026-01-26T01:00:00+00:00",
+  "eval_end": "2026-03-29T23:00:00+00:00",
+  "grace_hours": 12.0,
+  "faults_in_eval": 37,
+  "held_out_faults": 37,
+  "results": [
+    {
+      "config": "rolling_z",
+      "detectors": [
+        "rolling_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 36,
+      "recall": 0.972972972972973,
+      "recall_ci95": [
+        0.918918918918919,
+        1.0
+      ],
+      "alerts": 1006,
+      "alert_precision": 0.6461232604373758,
+      "incidents": 102,
+      "incident_precision": 0.39215686274509803,
+      "false_alerts_per_series_day": 0.019784189320613165,
+      "false_incidents_per_day": 0.9854304635761589,
+      "median_latency_hours": 1.0,
+      "seconds": 0.38,
+      "rca": {
+        "earliest": {
+          "top1": 0.19444444444444445,
+          "top3": 0.3055555555555556,
+          "top1_ci95": [
+            0.08333333333333333,
+            0.3333333333333333
+          ],
+          "top3_ci95": [
+            0.16666666666666666,
+            0.4451388888888851
+          ]
+        },
+        "coverage": {
+          "top1": 0.1111111111111111,
+          "top3": 0.6666666666666666,
+          "top1_ci95": [
+            0.027777777777777776,
+            0.2222222222222222
+          ],
+          "top3_ci95": [
+            0.5,
+            0.8333333333333334
+          ]
+        },
+        "pagerank": {
+          "top1": 0.19444444444444445,
+          "top3": 0.3333333333333333,
+          "top1_ci95": [
+            0.08333333333333333,
+            0.3333333333333333
+          ],
+          "top3_ci95": [
+            0.19444444444444445,
+            0.4729166666666629
+          ]
+        },
+        "evidence": {
+          "top1": 0.4444444444444444,
+          "top3": 0.8888888888888888,
+          "top1_ci95": [
+            0.2777777777777778,
+            0.6111111111111112
+          ],
+          "top3_ci95": [
+            0.7777777777777778,
+            0.9722222222222222
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            2.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5263157894736842,
+          "evidence_top3": 0.9473684210526315,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.3684210526315789,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.7894736842105263,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 17,
+          "evidence_top1": 0.35294117647058826,
+          "evidence_top3": 0.8235294117647058,
+          "pagerank_top1": 0.11764705882352941,
+          "pagerank_top3": 0.29411764705882354,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.5294117647058824,
+          "earliest_top1": 0.11764705882352941,
+          "earliest_top3": 0.29411764705882354
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "robust_z",
+      "detectors": [
+        "robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 31,
+      "recall": 0.8378378378378378,
+      "recall_ci95": [
+        0.7027027027027027,
+        0.9459459459459459
+      ],
+      "alerts": 585,
+      "alert_precision": 0.6991452991452991,
+      "incidents": 59,
+      "incident_precision": 0.4745762711864407,
+      "false_alerts_per_series_day": 0.009780947529291902,
+      "false_incidents_per_day": 0.49271523178807947,
+      "median_latency_hours": 1.0,
+      "seconds": 0.59,
+      "rca": {
+        "earliest": {
+          "top1": 0.1935483870967742,
+          "top3": 0.3225806451612903,
+          "top1_ci95": [
+            0.06451612903225806,
+            0.3225806451612903
+          ],
+          "top3_ci95": [
+            0.16129032258064516,
+            0.4838709677419355
+          ]
+        },
+        "coverage": {
+          "top1": 0.22580645161290322,
+          "top3": 0.7419354838709677,
+          "top1_ci95": [
+            0.0967741935483871,
+            0.3870967741935484
+          ],
+          "top3_ci95": [
+            0.5806451612903226,
+            0.8709677419354839
+          ]
+        },
+        "pagerank": {
+          "top1": 0.25806451612903225,
+          "top3": 0.3870967741935484,
+          "top1_ci95": [
+            0.12903225806451613,
+            0.41935483870967744
+          ],
+          "top3_ci95": [
+            0.22580645161290322,
+            0.5483870967741935
+          ]
+        },
+        "evidence": {
+          "top1": 0.4838709677419355,
+          "top3": 0.9354838709677419,
+          "top1_ci95": [
+            0.3225806451612903,
+            0.6451612903225806
+          ],
+          "top3_ci95": [
+            0.8387096774193549,
+            1.0
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 0
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 17,
+          "evidence_top1": 0.5294117647058824,
+          "evidence_top3": 1.0,
+          "pagerank_top1": 0.29411764705882354,
+          "pagerank_top3": 0.4117647058823529,
+          "coverage_top1": 0.35294117647058826,
+          "coverage_top3": 0.8235294117647058,
+          "earliest_top1": 0.29411764705882354,
+          "earliest_top3": 0.29411764705882354
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 14,
+          "evidence_top1": 0.42857142857142855,
+          "evidence_top3": 0.8571428571428571,
+          "pagerank_top1": 0.21428571428571427,
+          "pagerank_top3": 0.35714285714285715,
+          "coverage_top1": 0.07142857142857142,
+          "coverage_top3": 0.6428571428571429,
+          "earliest_top1": 0.07142857142857142,
+          "earliest_top3": 0.35714285714285715
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "seasonal_robust_z",
+      "detectors": [
+        "seasonal_robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 1111,
+      "alert_precision": 0.5328532853285328,
+      "incidents": 61,
+      "incident_precision": 0.47540983606557374,
+      "false_alerts_per_series_day": 0.028842680498309643,
+      "false_incidents_per_day": 0.5086092715231788,
+      "median_latency_hours": 1.0,
+      "seconds": 18.44,
+      "rca": {
+        "earliest": {
+          "top1": 0.2,
+          "top3": 0.3142857142857143,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.34285714285714286
+          ],
+          "top3_ci95": [
+            0.17142857142857143,
+            0.4857142857142857
+          ]
+        },
+        "coverage": {
+          "top1": 0.11428571428571428,
+          "top3": 0.6857142857142857,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.22857142857142856
+          ],
+          "top3_ci95": [
+            0.5142857142857142,
+            0.8285714285714286
+          ]
+        },
+        "pagerank": {
+          "top1": 0.22857142857142856,
+          "top3": 0.37142857142857144,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.37142857142857144
+          ],
+          "top3_ci95": [
+            0.2,
+            0.5428571428571428
+          ]
+        },
+        "evidence": {
+          "top1": 0.5142857142857142,
+          "top3": 0.8571428571428571,
+          "top1_ci95": [
+            0.34285714285714286,
+            0.6857142857142857
+          ],
+          "top3_ci95": [
+            0.7428571428571429,
+            0.9714285714285714
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            2.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            6.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5789473684210527,
+          "evidence_top3": 0.9473684210526315,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.42105263157894735,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.8421052631578947,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.4375,
+          "evidence_top3": 0.75,
+          "pagerank_top1": 0.1875,
+          "pagerank_top3": 0.3125,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.5,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.3125
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "ewma",
+      "detectors": [
+        "ewma"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 36,
+      "recall": 0.972972972972973,
+      "recall_ci95": [
+        0.918918918918919,
+        1.0
+      ],
+      "alerts": 529,
+      "alert_precision": 0.5425330812854442,
+      "incidents": 111,
+      "incident_precision": 0.3963963963963964,
+      "false_alerts_per_series_day": 0.013448802852776364,
+      "false_incidents_per_day": 1.0649006622516557,
+      "median_latency_hours": 0.5,
+      "seconds": 1.49,
+      "rca": {
+        "earliest": {
+          "top1": 0.19444444444444445,
+          "top3": 0.3055555555555556,
+          "top1_ci95": [
+            0.08333333333333333,
+            0.3333333333333333
+          ],
+          "top3_ci95": [
+            0.16666666666666666,
+            0.4451388888888851
+          ]
+        },
+        "coverage": {
+          "top1": 0.1388888888888889,
+          "top3": 0.6388888888888888,
+          "top1_ci95": [
+            0.027777777777777776,
+            0.25
+          ],
+          "top3_ci95": [
+            0.4722222222222222,
+            0.7777777777777778
+          ]
+        },
+        "pagerank": {
+          "top1": 0.19444444444444445,
+          "top3": 0.3611111111111111,
+          "top1_ci95": [
+            0.08333333333333333,
+            0.3333333333333333
+          ],
+          "top3_ci95": [
+            0.221527777777779,
+            0.5277777777777778
+          ]
+        },
+        "evidence": {
+          "top1": 0.4444444444444444,
+          "top3": 0.8333333333333334,
+          "top1_ci95": [
+            0.2777777777777778,
+            0.6111111111111112
+          ],
+          "top3_ci95": [
+            0.6944444444444444,
+            0.9444444444444444
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            2.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5263157894736842,
+          "evidence_top3": 0.9473684210526315,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.3684210526315789,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.7894736842105263,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 17,
+          "evidence_top1": 0.35294117647058826,
+          "evidence_top3": 0.7058823529411765,
+          "pagerank_top1": 0.11764705882352941,
+          "pagerank_top3": 0.35294117647058826,
+          "coverage_top1": 0.058823529411764705,
+          "coverage_top3": 0.47058823529411764,
+          "earliest_top1": 0.11764705882352941,
+          "earliest_top3": 0.29411764705882354
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "cusum",
+      "detectors": [
+        "cusum"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 4105,
+      "alert_precision": 0.4813641900121803,
+      "incidents": 20,
+      "incident_precision": 0.8,
+      "false_alerts_per_series_day": 0.1183161209651276,
+      "false_incidents_per_day": 0.06357615894039735,
+      "median_latency_hours": 0.0,
+      "seconds": 21.85,
+      "rca": {
+        "earliest": {
+          "top1": 0.14285714285714285,
+          "top3": 0.2857142857142857,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.2571428571428571
+          ],
+          "top3_ci95": [
+            0.14285714285714285,
+            0.42857142857142855
+          ]
+        },
+        "coverage": {
+          "top1": 0.05714285714285714,
+          "top3": 0.4857142857142857,
+          "top1_ci95": [
+            0.0,
+            0.14285714285714285
+          ],
+          "top3_ci95": [
+            0.3142857142857143,
+            0.6571428571428571
+          ]
+        },
+        "pagerank": {
+          "top1": 0.11428571428571428,
+          "top3": 0.2857142857142857,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.22857142857142856
+          ],
+          "top3_ci95": [
+            0.14285714285714285,
+            0.42857142857142855
+          ]
+        },
+        "evidence": {
+          "top1": 0.4,
+          "top3": 0.6571428571428571,
+          "top1_ci95": [
+            0.22857142857142856,
+            0.5714285714285714
+          ],
+          "top3_ci95": [
+            0.4857142857142857,
+            0.8
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            4.0,
+            5.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            3.0,
+            6.0
+          ],
+          "evidence_top1": 1
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            2.0
+          ],
+          "evidence_top1": 1
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5263157894736842,
+          "evidence_top3": 0.6842105263157895,
+          "pagerank_top1": 0.15789473684210525,
+          "pagerank_top3": 0.3684210526315789,
+          "coverage_top1": 0.10526315789473684,
+          "coverage_top3": 0.631578947368421,
+          "earliest_top1": 0.15789473684210525,
+          "earliest_top3": 0.21052631578947367
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.25,
+          "evidence_top3": 0.625,
+          "pagerank_top1": 0.0625,
+          "pagerank_top3": 0.1875,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.3125,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.375
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "iqr",
+      "detectors": [
+        "iqr"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 30,
+      "recall": 0.8108108108108109,
+      "recall_ci95": [
+        0.6756756756756757,
+        0.918918918918919
+      ],
+      "alerts": 467,
+      "alert_precision": 0.7601713062098501,
+      "incidents": 54,
+      "incident_precision": 0.5185185185185185,
+      "false_alerts_per_series_day": 0.006224239336822119,
+      "false_incidents_per_day": 0.4132450331125828,
+      "median_latency_hours": 1.0,
+      "seconds": 0.58,
+      "rca": {
+        "earliest": {
+          "top1": 0.2,
+          "top3": 0.3,
+          "top1_ci95": [
+            0.06666666666666667,
+            0.36666666666666664
+          ],
+          "top3_ci95": [
+            0.13333333333333333,
+            0.4666666666666667
+          ]
+        },
+        "coverage": {
+          "top1": 0.26666666666666666,
+          "top3": 0.8,
+          "top1_ci95": [
+            0.13333333333333333,
+            0.43333333333333335
+          ],
+          "top3_ci95": [
+            0.6333333333333333,
+            0.9333333333333333
+          ]
+        },
+        "pagerank": {
+          "top1": 0.26666666666666666,
+          "top3": 0.4,
+          "top1_ci95": [
+            0.1,
+            0.43333333333333335
+          ],
+          "top3_ci95": [
+            0.23333333333333334,
+            0.5666666666666667
+          ]
+        },
+        "evidence": {
+          "top1": 0.43333333333333335,
+          "top3": 0.9333333333333333,
+          "top1_ci95": [
+            0.26666666666666666,
+            0.6
+          ],
+          "top3_ci95": [
+            0.8333333333333334,
+            1.0
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            2.0
+          ],
+          "evidence_top1": 0
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 17,
+          "evidence_top1": 0.47058823529411764,
+          "evidence_top3": 1.0,
+          "pagerank_top1": 0.29411764705882354,
+          "pagerank_top3": 0.4117647058823529,
+          "coverage_top1": 0.35294117647058826,
+          "coverage_top3": 0.8823529411764706,
+          "earliest_top1": 0.29411764705882354,
+          "earliest_top3": 0.29411764705882354
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 13,
+          "evidence_top1": 0.38461538461538464,
+          "evidence_top3": 0.8461538461538461,
+          "pagerank_top1": 0.23076923076923078,
+          "pagerank_top3": 0.38461538461538464,
+          "coverage_top1": 0.15384615384615385,
+          "coverage_top3": 0.6923076923076923,
+          "earliest_top1": 0.07692307692307693,
+          "earliest_top3": 0.3076923076923077
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "ensemble_any",
+      "detectors": [
+        "seasonal_robust_z",
+        "robust_z",
+        "cusum"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 4348,
+      "alert_precision": 0.48022079116835326,
+      "incidents": 27,
+      "incident_precision": 0.6296296296296297,
+      "false_alerts_per_series_day": 0.1255962580465892,
+      "false_incidents_per_day": 0.15894039735099338,
+      "median_latency_hours": 0.0,
+      "seconds": 42.58,
+      "rca": {
+        "earliest": {
+          "top1": 0.14285714285714285,
+          "top3": 0.2571428571428571,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.2571428571428571
+          ],
+          "top3_ci95": [
+            0.11428571428571428,
+            0.4
+          ]
+        },
+        "coverage": {
+          "top1": 0.05714285714285714,
+          "top3": 0.5142857142857142,
+          "top1_ci95": [
+            0.0,
+            0.14285714285714285
+          ],
+          "top3_ci95": [
+            0.37142857142857144,
+            0.6857142857142857
+          ]
+        },
+        "pagerank": {
+          "top1": 0.08571428571428572,
+          "top3": 0.2857142857142857,
+          "top1_ci95": [
+            0.0,
+            0.2
+          ],
+          "top3_ci95": [
+            0.14285714285714285,
+            0.42857142857142855
+          ]
+        },
+        "evidence": {
+          "top1": 0.4,
+          "top3": 0.6571428571428571,
+          "top1_ci95": [
+            0.2571428571428571,
+            0.5428571428571428
+          ],
+          "top3_ci95": [
+            0.5135714285714298,
+            0.8285714285714286
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            2.0
+          ],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            6.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.47368421052631576,
+          "evidence_top3": 0.6842105263157895,
+          "pagerank_top1": 0.15789473684210525,
+          "pagerank_top3": 0.3684210526315789,
+          "coverage_top1": 0.10526315789473684,
+          "coverage_top3": 0.5789473684210527,
+          "earliest_top1": 0.15789473684210525,
+          "earliest_top3": 0.2631578947368421
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.3125,
+          "evidence_top3": 0.625,
+          "pagerank_top1": 0.0,
+          "pagerank_top3": 0.1875,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.4375,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.25
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "ensemble_2of3",
+      "detectors": [
+        "seasonal_robust_z",
+        "robust_z",
+        "cusum"
+      ],
+      "min_votes": 2,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 974,
+      "alert_precision": 0.5277207392197125,
+      "incidents": 43,
+      "incident_precision": 0.6046511627906976,
+      "false_alerts_per_series_day": 0.02556384013337656,
+      "false_incidents_per_day": 0.27019867549668874,
+      "median_latency_hours": 1.0,
+      "seconds": 0.34,
+      "rca": {
+        "earliest": {
+          "top1": 0.2,
+          "top3": 0.34285714285714286,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.34285714285714286
+          ],
+          "top3_ci95": [
+            0.19928571428571557,
+            0.5142857142857142
+          ]
+        },
+        "coverage": {
+          "top1": 0.14285714285714285,
+          "top3": 0.6571428571428571,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.2571428571428571
+          ],
+          "top3_ci95": [
+            0.4857142857142857,
+            0.8
+          ]
+        },
+        "pagerank": {
+          "top1": 0.22857142857142856,
+          "top3": 0.37142857142857144,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.37142857142857144
+          ],
+          "top3_ci95": [
+            0.2,
+            0.5428571428571428
+          ]
+        },
+        "evidence": {
+          "top1": 0.5142857142857142,
+          "top3": 0.8571428571428571,
+          "top1_ci95": [
+            0.34285714285714286,
+            0.6857142857142857
+          ],
+          "top3_ci95": [
+            0.7428571428571429,
+            0.9714285714285714
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            4.0,
+            6.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            3.0,
+            6.0
+          ],
+          "evidence_top1": 1
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.631578947368421,
+          "evidence_top3": 0.9473684210526315,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.42105263157894735,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.8421052631578947,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.375,
+          "evidence_top3": 0.75,
+          "pagerank_top1": 0.1875,
+          "pagerank_top3": 0.3125,
+          "coverage_top1": 0.0625,
+          "coverage_top3": 0.4375,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.375
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "seasonal_pooled_only",
+      "detectors": [
+        "seasonal_robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": false,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 1844,
+      "alert_precision": 0.37689804772234275,
+      "incidents": 92,
+      "incident_precision": 0.358695652173913,
+      "false_alerts_per_series_day": 0.06385402676793406,
+      "false_incidents_per_day": 0.937748344370861,
+      "median_latency_hours": 1.0,
+      "seconds": 0.34,
+      "rca": {
+        "earliest": {
+          "top1": 0.11428571428571428,
+          "top3": 0.22857142857142856,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.22857142857142856
+          ],
+          "top3_ci95": [
+            0.08571428571428572,
+            0.37142857142857144
+          ]
+        },
+        "coverage": {
+          "top1": 0.08571428571428572,
+          "top3": 0.6857142857142857,
+          "top1_ci95": [
+            0.0,
+            0.2
+          ],
+          "top3_ci95": [
+            0.5428571428571428,
+            0.8285714285714286
+          ]
+        },
+        "pagerank": {
+          "top1": 0.17142857142857143,
+          "top3": 0.37142857142857144,
+          "top1_ci95": [
+            0.05714285714285714,
+            0.3142857142857143
+          ],
+          "top3_ci95": [
+            0.2,
+            0.5428571428571428
+          ]
+        },
+        "evidence": {
+          "top1": 0.5428571428571428,
+          "top3": 0.8571428571428571,
+          "top1_ci95": [
+            0.37142857142857144,
+            0.7142857142857143
+          ],
+          "top3_ci95": [
+            0.7428571428571429,
+            0.9714285714285714
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            2.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 4
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            6.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.631578947368421,
+          "evidence_top3": 0.9473684210526315,
+          "pagerank_top1": 0.21052631578947367,
+          "pagerank_top3": 0.42105263157894735,
+          "coverage_top1": 0.15789473684210525,
+          "coverage_top3": 0.8421052631578947,
+          "earliest_top1": 0.10526315789473684,
+          "earliest_top3": 0.21052631578947367
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.4375,
+          "evidence_top3": 0.75,
+          "pagerank_top1": 0.125,
+          "pagerank_top3": 0.3125,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.5,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.25
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "isolation_forest",
+      "detectors": [
+        "isolation_forest"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 37,
+      "recall": 1.0,
+      "recall_ci95": [
+        1.0,
+        1.0
+      ],
+      "alerts": 3111,
+      "alert_precision": 0.2465445194471231,
+      "incidents": 11,
+      "incident_precision": 0.45454545454545453,
+      "false_alerts_per_series_day": 0.13026443754920577,
+      "false_incidents_per_day": 0.09536423841059603,
+      "median_latency_hours": 0.0,
+      "seconds": 13.6,
+      "rca": {
+        "earliest": {
+          "top1": 0.05405405405405406,
+          "top3": 0.08108108108108109,
+          "top1_ci95": [
+            0.0,
+            0.13513513513513514
+          ],
+          "top3_ci95": [
+            0.0,
+            0.1891891891891892
+          ]
+        },
+        "coverage": {
+          "top1": 0.05405405405405406,
+          "top3": 0.2702702702702703,
+          "top1_ci95": [
+            0.0,
+            0.13513513513513514
+          ],
+          "top3_ci95": [
+            0.13513513513513514,
+            0.40540540540540543
+          ]
+        },
+        "pagerank": {
+          "top1": 0.05405405405405406,
+          "top3": 0.13513513513513514,
+          "top1_ci95": [
+            0.0,
+            0.13513513513513514
+          ],
+          "top3_ci95": [
+            0.02702702702702703,
+            0.24324324324324326
+          ]
+        },
+        "evidence": {
+          "top1": 0.05405405405405406,
+          "top3": 0.10810810810810811,
+          "top1_ci95": [
+            0.0,
+            0.13513513513513514
+          ],
+          "top3_ci95": [
+            0.02702702702702703,
+            0.21621621621621623
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            1.0,
+            2.0
+          ],
+          "evidence_top1": 0
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            4.0
+          ],
+          "evidence_top1": 0
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            5.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.10526315789473684,
+          "evidence_top3": 0.15789473684210525,
+          "pagerank_top1": 0.10526315789473684,
+          "pagerank_top3": 0.15789473684210525,
+          "coverage_top1": 0.10526315789473684,
+          "coverage_top3": 0.2631578947368421,
+          "earliest_top1": 0.10526315789473684,
+          "earliest_top3": 0.10526315789473684
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 18,
+          "evidence_top1": 0.0,
+          "evidence_top3": 0.05555555555555555,
+          "pagerank_top1": 0.0,
+          "pagerank_top3": 0.1111111111111111,
+          "coverage_top1": 0.0,
+          "coverage_top3": 0.2777777777777778,
+          "earliest_top1": 0.0,
+          "earliest_top3": 0.05555555555555555
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    },
+    {
+      "config": "seasonal_budget_0.5",
+      "detectors": [
+        "seasonal_robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 908,
+      "alert_precision": 0.5583700440528634,
+      "incidents": 45,
+      "incident_precision": 0.5777777777777777,
+      "false_alerts_per_series_day": 0.02228499976844348,
+      "false_incidents_per_day": 0.3019867549668874,
+      "median_latency_hours": 1.0,
+      "seconds": 0.55,
+      "rca": {
+        "earliest": {
+          "top1": 0.2,
+          "top3": 0.3142857142857143,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.34285714285714286
+          ],
+          "top3_ci95": [
+            0.17142857142857143,
+            0.4857142857142857
+          ]
+        },
+        "coverage": {
+          "top1": 0.14285714285714285,
+          "top3": 0.6285714285714286,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.2571428571428571
+          ],
+          "top3_ci95": [
+            0.45714285714285713,
+            0.8
+          ]
+        },
+        "pagerank": {
+          "top1": 0.22857142857142856,
+          "top3": 0.37142857142857144,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.37142857142857144
+          ],
+          "top3_ci95": [
+            0.2,
+            0.5428571428571428
+          ]
+        },
+        "evidence": {
+          "top1": 0.4857142857142857,
+          "top3": 0.8285714285714286,
+          "top1_ci95": [
+            0.3142857142857143,
+            0.6571428571428571
+          ],
+          "top3_ci95": [
+            0.6857142857142857,
+            0.9428571428571428
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            2.0,
+            6.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            6.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5789473684210527,
+          "evidence_top3": 0.8947368421052632,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.42105263157894735,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.7894736842105263,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.375,
+          "evidence_top3": 0.75,
+          "pagerank_top1": 0.1875,
+          "pagerank_top3": 0.3125,
+          "coverage_top1": 0.0625,
+          "coverage_top3": 0.4375,
+          "earliest_top1": 0.125,
+          "earliest_top3": 0.3125
+        }
+      },
+      "incidents_per_day_budget": 0.5,
+      "threshold_multiplier": 1.349
+    },
+    {
+      "config": "seasonal_budget_0.25",
+      "detectors": [
+        "seasonal_robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 34,
+      "recall": 0.918918918918919,
+      "recall_ci95": [
+        0.8108108108108109,
+        1.0
+      ],
+      "alerts": 769,
+      "alert_precision": 0.6189856957087126,
+      "incidents": 44,
+      "incident_precision": 0.6363636363636364,
+      "false_alerts_per_series_day": 0.016283054693650722,
+      "false_incidents_per_day": 0.2543046357615894,
+      "median_latency_hours": 1.0,
+      "seconds": 0.54,
+      "rca": {
+        "earliest": {
+          "top1": 0.20588235294117646,
+          "top3": 0.3235294117647059,
+          "top1_ci95": [
+            0.08823529411764706,
+            0.35294117647058826
+          ],
+          "top3_ci95": [
+            0.17647058823529413,
+            0.47058823529411764
+          ]
+        },
+        "coverage": {
+          "top1": 0.14705882352941177,
+          "top3": 0.7058823529411765,
+          "top1_ci95": [
+            0.029411764705882353,
+            0.2647058823529412
+          ],
+          "top3_ci95": [
+            0.5588235294117647,
+            0.8529411764705882
+          ]
+        },
+        "pagerank": {
+          "top1": 0.23529411764705882,
+          "top3": 0.38235294117647056,
+          "top1_ci95": [
+            0.08823529411764706,
+            0.38235294117647056
+          ],
+          "top3_ci95": [
+            0.23455882352941307,
+            0.5588235294117647
+          ]
+        },
+        "evidence": {
+          "top1": 0.5,
+          "top3": 0.8529411764705882,
+          "top1_ci95": [
+            0.3235294117647059,
+            0.6764705882352942
+          ],
+          "top3_ci95": [
+            0.7352941176470589,
+            0.9705882352941176
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            2.0,
+            6.0
+          ],
+          "evidence_top1": 1
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.5789473684210527,
+          "evidence_top3": 0.8947368421052632,
+          "pagerank_top1": 0.2631578947368421,
+          "pagerank_top3": 0.42105263157894735,
+          "coverage_top1": 0.21052631578947367,
+          "coverage_top3": 0.8421052631578947,
+          "earliest_top1": 0.2631578947368421,
+          "earliest_top3": 0.3157894736842105
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 15,
+          "evidence_top1": 0.4,
+          "evidence_top3": 0.8,
+          "pagerank_top1": 0.2,
+          "pagerank_top3": 0.3333333333333333,
+          "coverage_top1": 0.06666666666666667,
+          "coverage_top3": 0.5333333333333333,
+          "earliest_top1": 0.13333333333333333,
+          "earliest_top3": 0.3333333333333333
+        }
+      },
+      "incidents_per_day_budget": 0.25,
+      "threshold_multiplier": 1.567
+    },
+    {
+      "config": "seasonal_budget_0.1",
+      "detectors": [
+        "seasonal_robust_z"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 31,
+      "recall": 0.8378378378378378,
+      "recall_ci95": [
+        0.7027027027027027,
+        0.9459459459459459
+      ],
+      "alerts": 638,
+      "alert_precision": 0.6191222570532915,
+      "incidents": 26,
+      "incident_precision": 0.9615384615384616,
+      "false_alerts_per_series_day": 0.013504376418283705,
+      "false_incidents_per_day": 0.015894039735099338,
+      "median_latency_hours": 1.0,
+      "seconds": 0.63,
+      "rca": {
+        "earliest": {
+          "top1": 0.22580645161290322,
+          "top3": 0.3225806451612903,
+          "top1_ci95": [
+            0.0967741935483871,
+            0.3870967741935484
+          ],
+          "top3_ci95": [
+            0.16129032258064516,
+            0.4838709677419355
+          ]
+        },
+        "coverage": {
+          "top1": 0.22580645161290322,
+          "top3": 0.7741935483870968,
+          "top1_ci95": [
+            0.0967741935483871,
+            0.3870967741935484
+          ],
+          "top3_ci95": [
+            0.6129032258064516,
+            0.9032258064516129
+          ]
+        },
+        "pagerank": {
+          "top1": 0.25806451612903225,
+          "top3": 0.3548387096774194,
+          "top1_ci95": [
+            0.12903225806451613,
+            0.41935483870967744
+          ],
+          "top3_ci95": [
+            0.1935483870967742,
+            0.5483870967741935
+          ]
+        },
+        "evidence": {
+          "top1": 0.4838709677419355,
+          "top3": 0.9032258064516129,
+          "top1_ci95": [
+            0.3225806451612903,
+            0.6451612903225806
+          ],
+          "top3_ci95": [
+            0.7741935483870968,
+            1.0
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 2,
+          "latency": [
+            0.0,
+            7.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 3
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 2
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 1
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 0,
+          "latency": [],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            3.0
+          ],
+          "evidence_top1": 2
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 1
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 17,
+          "evidence_top1": 0.5882352941176471,
+          "evidence_top3": 0.9411764705882353,
+          "pagerank_top1": 0.29411764705882354,
+          "pagerank_top3": 0.4117647058823529,
+          "coverage_top1": 0.35294117647058826,
+          "coverage_top3": 0.9411764705882353,
+          "earliest_top1": 0.29411764705882354,
+          "earliest_top3": 0.29411764705882354
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 14,
+          "evidence_top1": 0.35714285714285715,
+          "evidence_top3": 0.8571428571428571,
+          "pagerank_top1": 0.21428571428571427,
+          "pagerank_top3": 0.2857142857142857,
+          "coverage_top1": 0.07142857142857142,
+          "coverage_top3": 0.5714285714285714,
+          "earliest_top1": 0.14285714285714285,
+          "earliest_top3": 0.35714285714285715
+        }
+      },
+      "incidents_per_day_budget": 0.1,
+      "threshold_multiplier": 2.456
+    },
+    {
+      "config": "mlp_forecast",
+      "detectors": [
+        "mlp_forecast"
+      ],
+      "min_votes": 1,
+      "per_series_thresholds": true,
+      "faults": 37,
+      "detected": 35,
+      "recall": 0.9459459459459459,
+      "recall_ci95": [
+        0.8648648648648649,
+        1.0
+      ],
+      "alerts": 2194,
+      "alert_precision": 0.27848678213309025,
+      "incidents": 48,
+      "incident_precision": 0.4166666666666667,
+      "false_alerts_per_series_day": 0.08797295419811978,
+      "false_incidents_per_day": 0.4450331125827815,
+      "median_latency_hours": 0.0,
+      "seconds": 51.76,
+      "rca": {
+        "earliest": {
+          "top1": 0.05714285714285714,
+          "top3": 0.22857142857142856,
+          "top1_ci95": [
+            0.0,
+            0.14285714285714285
+          ],
+          "top3_ci95": [
+            0.11357142857142982,
+            0.37142857142857144
+          ]
+        },
+        "coverage": {
+          "top1": 0.08571428571428572,
+          "top3": 0.45714285714285713,
+          "top1_ci95": [
+            0.0,
+            0.17142857142857143
+          ],
+          "top3_ci95": [
+            0.2857142857142857,
+            0.6285714285714286
+          ]
+        },
+        "pagerank": {
+          "top1": 0.11428571428571428,
+          "top3": 0.2,
+          "top1_ci95": [
+            0.02857142857142857,
+            0.22857142857142856
+          ],
+          "top3_ci95": [
+            0.08571428571428572,
+            0.34285714285714286
+          ]
+        },
+        "evidence": {
+          "top1": 0.22857142857142856,
+          "top3": 0.42857142857142855,
+          "top1_ci95": [
+            0.08571428571428572,
+            0.37142857142857144
+          ],
+          "top3_ci95": [
+            0.2571428571428571,
+            0.5721428571428532
+          ]
+        }
+      },
+      "per_kind": {
+        "bad_transformation": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "category_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            13.0
+          ],
+          "evidence_top1": 0
+        },
+        "duplicate_events": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "invalid_values": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "late_arrival": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            13.0
+          ],
+          "evidence_top1": 1
+        },
+        "null_injection": {
+          "faults": 4,
+          "detected": 4,
+          "latency": [
+            0.0,
+            0.0,
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "resource_pressure": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "schema_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            1.0,
+            1.0
+          ],
+          "evidence_top1": 1
+        },
+        "stuck_partition": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 0
+        },
+        "task_crash": {
+          "faults": 3,
+          "detected": 3,
+          "latency": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "evidence_top1": 2
+        },
+        "task_slowdown": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            18.0
+          ],
+          "evidence_top1": 0
+        },
+        "timestamp_shift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            1.0
+          ],
+          "evidence_top1": 0
+        },
+        "value_drift": {
+          "faults": 2,
+          "detected": 2,
+          "latency": [
+            0.0,
+            4.0
+          ],
+          "evidence_top1": 0
+        },
+        "volume_drop": {
+          "faults": 2,
+          "detected": 1,
+          "latency": [
+            1.0
+          ],
+          "evidence_top1": 0
+        }
+      },
+      "rca_by_overlap": {
+        "single": {
+          "faults": 19,
+          "detected": 19,
+          "evidence_top1": 0.3157894736842105,
+          "evidence_top3": 0.42105263157894735,
+          "pagerank_top1": 0.15789473684210525,
+          "pagerank_top3": 0.21052631578947367,
+          "coverage_top1": 0.10526315789473684,
+          "coverage_top3": 0.5263157894736842,
+          "earliest_top1": 0.05263157894736842,
+          "earliest_top3": 0.2631578947368421
+        },
+        "overlapping": {
+          "faults": 18,
+          "detected": 16,
+          "evidence_top1": 0.125,
+          "evidence_top3": 0.4375,
+          "pagerank_top1": 0.0625,
+          "pagerank_top3": 0.1875,
+          "coverage_top1": 0.0625,
+          "coverage_top3": 0.375,
+          "earliest_top1": 0.0625,
+          "earliest_top3": 0.1875
+        }
+      },
+      "incidents_per_day_budget": null,
+      "threshold_multiplier": 1.0
+    }
+  ]
+}

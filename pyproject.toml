@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Autonomous data reliability platform: observe, detect, diagnose and recover data pipelines"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
     "pyarrow>=20",
@@ -27,6 +29,8 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+# Standard profile (phase 11): real Kafka, PostgreSQL and S3-compatible object storage.
+standard = ["confluent-kafka>=2.6", "psycopg[binary]>=3.2", "s3fs>=2024.10"]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=6",
@@ -79,6 +83,12 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["pyiceberg.*", "pyarrow.*", "duckdb.*", "scipy.*", "statsmodels.*", "sklearn.*", "networkx.*", "prometheus_client.*", "pandas.*"]
 ignore_missing_imports = true
+
+[tool.pyright]
+# Editors running Pyright resolve imports from the project's virtual environment, not whichever
+# Python happens to be on PATH (which has none of these packages installed).
+venvPath = "."
+venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

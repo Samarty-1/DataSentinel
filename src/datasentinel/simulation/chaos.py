@@ -302,14 +302,21 @@ class ResourcePressure(PipelineFault):
 class BadTransformation(PipelineFault):
     """A buggy deploy of a silver task scales one column of the rows it writes.
 
-    The task's input profile stays normal: only its output, and everything downstream, is wrong.
+    The task's input profile (on the bronze table) stays normal: only what it committed, and
+    everything downstream, is wrong.
     """
 
     table: str = "silver.orders"
     column: str = "unit_price"
     factor: float = 10.0
     kind: ClassVar[str] = "bad_transformation"
-    symptoms: ClassVar[tuple[str, ...]] = ("gross_revenue", "rows_written", "spend")
+    symptoms: ClassVar[tuple[str, ...]] = (
+        "profile.mean.",
+        "profile.p50.",
+        "profile.p95.",
+        "revenue_per_unit",
+        "captured_per_order",
+    )
     recoveries: ClassVar[tuple[str, ...]] = ("rollback_table", "rerun_downstream")
     lakehouse: Lakehouse | None = field(default=None, compare=False, repr=False)
 
@@ -337,6 +344,35 @@ class BadTransformation(PipelineFault):
         return result
 
 
+@dataclass(frozen=True)
+class StuckPartition(PipelineFault):
+    """One partition of a topic stops being consumed: a stuck consumer or an unavailable leader.
+
+    The other partitions flow normally, so volume drops by about one partition's share while consumer
+    lag grows. When the fault ends the partition resumes and its backlog arrives at once.
+    """
+
+    task_id: str = "ingest_orders"
+    partition: int = 0
+    kind: ClassVar[str] = "stuck_partition"
+    symptoms: ClassVar[tuple[str, ...]] = ("consumer_lag", "records_polled", "rows_valid", "profile.rows")
+    recoveries: ClassVar[tuple[str, ...]] = ("retry_task", "escalate")
+    ingestion: Any = field(default=None, compare=False, repr=False)  # the topic's BronzeIngestion
+
+    def params(self) -> dict[str, Any]:
+        out = super().params()
+        out.pop("ingestion", None)
+        return out
+
+    def before_attempt(self, task: Task, ctx: TaskContext) -> None:
+        if task.task_id != self.task_id or self.ingestion is None:
+            return
+        if self.active(ctx.clock.now()):
+            self.ingestion.paused.add(self.partition)
+        else:
+            self.ingestion.paused.discard(self.partition)
+
+
 DATA_FAULTS = (
     SchemaDrift,
     NullInjection,
@@ -348,7 +384,7 @@ DATA_FAULTS = (
     TimestampShift,
     LateArrival,
 )
-PIPELINE_FAULTS = (TaskCrash, TaskSlowdown, ResourcePressure, BadTransformation)
+PIPELINE_FAULTS = (TaskCrash, TaskSlowdown, ResourcePressure, BadTransformation, StuckPartition)
 ALL_FAULTS = DATA_FAULTS + PIPELINE_FAULTS
 
 

@@ -1,0 +1,95 @@
+# Standard profile (phase 11): the same platform on real infrastructure, on one machine.
+#   docker compose -f deploy/compose/docker-compose.yml up -d --wait
+#   docker compose -f deploy/compose/docker-compose.yml run --rm s3-init     # creates the bucket once
+# Credentials below are local-only development defaults; override them with an .env file.
+name: datasentinel
+
+services:
+  kafka:
+    image: apache/kafka:4.1.0
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      retries: 12
+
+  postgres:
+    image: postgres:17
+    ports: ["55432:5432"]
+    environment:
+      POSTGRES_USER: datasentinel
+      POSTGRES_PASSWORD: ${DS_PG_PASSWORD:-datasentinel-dev}
+      POSTGRES_DB: datasentinel
+    # Logical decoding for Debezium change data capture.
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=4", "-c", "max_wal_senders=4"]
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U datasentinel"]
+      interval: 5s
+      retries: 20
+
+  # S3-compatible object storage. SeaweedFS rather than MinIO: MinIO no longer publishes images.
+  # The S3 API listens on 8333 in the container and on 9000 on the host.
+  s3:
+    image: chrislusf/seaweedfs:4.55
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0"]
+    ports: ["9000:8333"]
+    environment:
+      AWS_ACCESS_KEY_ID: datasentinel
+      AWS_SECRET_ACCESS_KEY: ${DS_S3_SECRET:-datasentinel-dev}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8333/healthz"]
+      interval: 5s
+      retries: 20
+
+  # One-shot: `docker compose run --rm s3-init` after `up -d --wait`. It is in its own profile because
+  # `up --wait` reports any exited container as a failure, even one that exited 0.
+  s3-init:
+    image: chrislusf/seaweedfs:4.55
+    profiles: [init]
+    depends_on: {s3: {condition: service_healthy}}
+    # Idempotent: a restarted stack must not fail because the bucket already exists.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        echo 's3.bucket.list' | weed shell -master=s3:9333 | grep -qw warehouse ||
+        echo 's3.bucket.create -name warehouse' | weed shell -master=s3:9333
+
+  connect:
+    image: quay.io/debezium/connect:3.2
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    ports: ["8083:8083"]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:19092
+      GROUP_ID: datasentinel-connect
+      CONFIG_STORAGE_TOPIC: _connect_configs
+      OFFSET_STORAGE_TOPIC: _connect_offsets
+      STATUS_STORAGE_TOPIC: _connect_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      # Connector configs reference secrets as ${env:NAME}; the worker resolves them from its own
+      # environment, so passwords are never stored in the config topic.
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      DS_PG_PASSWORD: ${DS_PG_PASSWORD:-datasentinel-dev}
+    healthcheck:  # the REST API starts well after the container does
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors"]
+      interval: 5s
+      retries: 30

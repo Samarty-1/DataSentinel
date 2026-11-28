@@ -33,7 +33,19 @@ Each connector yields `RawRecord`s (payload, source, event_id, event_time). The 
 4. Emits connector metrics: records in, records written, DLQ count, lag, batch latency.
 
 Connector types: event log topics, files (CSV, JSON, Parquet), PostgreSQL incremental (cursor column),
-REST (paged, rate limited). CDC via Debezium needs a JVM and is deferred.
+REST (paged, rate limited).
+
+Change data capture (standard profile, `ingestion/cdc.py`):
+
+1. Debezium's PostgreSQL connector streams row changes from the source's write-ahead log to Kafka.
+2. `CdcIngestion` appends one bronze row per change. The event id is built from the change's log
+   sequence number (LSN), operation and key, so a change Debezium re-sends is counted once.
+3. `CdcIngestion` then folds the change log into a silver current-state table: the latest change
+   per key by LSN wins, and a delete removes the key.
+
+Verified live against the Compose stack, including a full replay. The connector's database password
+is resolved by the Connect worker from its environment (`${env:DS_PG_PASSWORD}`), never stored in the
+connector config.
 
 ## 3. Medallion lakehouse
 

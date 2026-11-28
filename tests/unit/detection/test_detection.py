@@ -17,7 +17,7 @@ from datasentinel.lineage.graph import TaskEdges
 from datasentinel.rca import rank_root_causes
 from tests.conftest import T0
 
-INDEX = pd.date_range(T0, periods=24 * 21, freq="h", tz="UTC")
+INDEX: pd.DatetimeIndex = pd.date_range(T0, periods=24 * 21, freq="h", tz="UTC")
 
 
 def seasonal(seed: int = 0, n: int = len(INDEX)) -> np.ndarray:
@@ -33,9 +33,10 @@ def test_every_detector_is_causal(cut: int, seed: int) -> None:
     base = seasonal(seed)
     altered = base.copy()
     altered[cut:] = np.random.default_rng(seed + 1).normal(1e4, 1e3, len(base) - cut)
+    n_train = min(cut, 300)  # a trained detector learns only from points before the cut
     for name, detector in DETECTORS.items():
-        a = detector.fn(base, 1.0)
-        b = detector.fn(altered, 1.0)
+        a = detector(base, 1.0, n_train)
+        b = detector(altered, 1.0, n_train)
         np.testing.assert_array_equal(a[:cut], b[:cut], err_msg=name)
 
 
@@ -45,6 +46,15 @@ def test_seasonal_detector_ignores_daily_cycle_but_flags_a_drop() -> None:
     scores = DETECTORS["seasonal_robust_z"].fn(values, 0.5)
     assert np.nanargmax(scores) == 400
     assert np.nanmedian(scores[200:399]) < 2
+
+
+def test_mlp_forecaster_flags_a_drop_after_calibration() -> None:
+    values = seasonal(4)
+    values[450] *= 0.3
+    scores = DETECTORS["mlp_forecast"](values, 0.5, 24 * 14)
+    assert np.isnan(scores[: 24 * 7]).all()  # warm-up: needs a week of same-hour lags
+    assert np.nanargmax(scores[24 * 14 :]) + 24 * 14 == 450
+    assert np.nanmedian(scores[24 * 14 : 449]) < 3
 
 
 def test_transform_is_chosen_by_metric_name_not_data() -> None:
@@ -72,6 +82,29 @@ def test_engine_calibrates_then_alerts_only_after_calibration() -> None:
     alerts = engine.alerts(scored)
     assert [a.ts for a in alerts] == [INDEX[24 * 18].to_pydatetime()]
     assert alerts[0].expected is not None
+
+
+def test_incident_budget_raises_thresholds_across_all_series() -> None:
+    rng = np.random.default_rng(3)
+    many = [make_series(seasonal(seed=i) * rng.uniform(0.8, 1.2), metric=f"m{i}") for i in range(40)]
+    cutoff = INDEX[24 * 18].to_pydatetime()
+    loose = AlertEngine(("seasonal_robust_z",), calibration_end=cutoff)
+    strict = AlertEngine(("seasonal_robust_z",), calibration_end=cutoff, incidents_per_day=0.1)
+    scored = loose.score(many)
+    loose.fit(scored)
+    strict.fit(scored)
+    assert loose.multiplier == 1.0
+    assert strict.multiplier >= 1.0
+    curve = list(strict.budget_curve.values())
+    assert curve == sorted(curve, reverse=True)  # a higher multiplier never adds incidents
+    assert strict.budget_curve[strict.multiplier] <= 0.1 or strict.multiplier == max(strict.budget_curve)
+    assert len(strict.alerts(scored)) <= len(loose.alerts(scored))
+    early = AlertEngine(
+        ("seasonal_robust_z",), calibration_end=INDEX[24 * 8].to_pydatetime(), incidents_per_day=0.1
+    )
+    early_scores = early.score(many)
+    with pytest.raises(ValueError, match="3 scored calibration days"):
+        early.fit(early_scores)
 
 
 def test_engine_requires_fit_and_valid_votes() -> None:
@@ -155,6 +188,16 @@ def test_rca_blames_compute_when_many_tasks_slow_down() -> None:
     incident = group_alerts(alerts, LINEAGE)
     merged = max(incident, key=lambda i: len(i.alerts))
     assert rank_root_causes(merged, LINEAGE, "evidence")[0].node == "infra:compute"
+
+
+def test_earliest_baseline_breaks_simultaneous_alerts_by_score() -> None:
+    # A task and its output alert in the same hour: the stronger alert must decide, not set order.
+    incident = group_alerts(
+        [alert("task:silver_orders", "failed", 1, 2.0), alert("silver.orders", "rows_valid", 1, 9.0)], LINEAGE
+    )[0]
+    ranking = {h.node: h for h in rank_root_causes(incident, LINEAGE, "earliest")}
+    assert ranking["task:silver_orders"].score == pytest.approx(1.0 + 9e-3)
+    assert "silver.orders" in ranking["task:silver_orders"].evidence[0]
 
 
 def test_every_method_returns_a_ranking_with_confidences() -> None:

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import os
+import uuid
 from collections import defaultdict
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -18,9 +21,25 @@ def rec(key: str, n: int, minutes: int = 0) -> OutgoingRecord:
     return OutgoingRecord(key=key, value=f"{key}:{n}".encode(), timestamp=T0 + timedelta(minutes=minutes))
 
 
-@pytest.fixture
-def log(tmp_path: Path) -> Iterator[SqliteEventLog]:
-    event_log = SqliteEventLog(tmp_path / "log.db")
+KAFKA = os.environ.get("DS_TEST_KAFKA")
+
+
+@pytest.fixture(
+    params=[
+        "sqlite",
+        pytest.param(
+            "kafka",
+            marks=pytest.mark.skipif(not KAFKA, reason="set DS_TEST_KAFKA to test against Kafka"),
+        ),
+    ]
+)
+def log(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Any]:
+    if request.param == "sqlite":
+        event_log: Any = SqliteEventLog(tmp_path / "log.db")
+    else:
+        from datasentinel.eventlog.kafka import KafkaEventLog  # noqa: PLC0415
+
+        event_log = KafkaEventLog(str(KAFKA), prefix=f"t{uuid.uuid4().hex[:10]}-")
     event_log.create_topic("orders", 4)
     yield event_log
     event_log.close()
@@ -38,7 +57,7 @@ def test_partitioner_is_stable_and_in_range() -> None:
     assert {partition_for(f"k{i}", 4) for i in range(200)} == {0, 1, 2, 3}
 
 
-def test_offsets_are_dense_per_partition(log: SqliteEventLog) -> None:
+def test_offsets_are_dense_per_partition(log: Any) -> None:
     coords = log.produce("orders", [rec(f"k{i % 7}", i) for i in range(100)])
     by_partition: dict[int, list[int]] = defaultdict(list)
     for partition, offset in coords:
@@ -48,7 +67,7 @@ def test_offsets_are_dense_per_partition(log: SqliteEventLog) -> None:
     assert sum(log.end_offsets("orders").values()) == 100
 
 
-def test_poll_does_not_advance_without_commit(log: SqliteEventLog) -> None:
+def test_poll_does_not_advance_without_commit(log: Any) -> None:
     log.produce("orders", [rec("a", i) for i in range(5)])
     first = log.poll("g", "orders", 10)
     assert [r.value for r in log.poll("g", "orders", 10)] == [r.value for r in first]
@@ -57,7 +76,7 @@ def test_poll_does_not_advance_without_commit(log: SqliteEventLog) -> None:
     assert sum(log.lag("g", "orders").values()) == 0
 
 
-def test_poll_respects_budget_and_does_not_starve_partitions(log: SqliteEventLog) -> None:
+def test_poll_respects_budget_and_does_not_starve_partitions(log: Any) -> None:
     keys = [k for k in (f"k{i}" for i in range(50)) if partition_for(k, 4) in (0, 3)]
     hot = next(k for k in keys if partition_for(k, 4) == 0)
     cold = next(k for k in keys if partition_for(k, 4) == 3)
@@ -67,13 +86,13 @@ def test_poll_respects_budget_and_does_not_starve_partitions(log: SqliteEventLog
     assert any(r.partition == 3 for r in batch)
 
 
-def test_groups_are_independent(log: SqliteEventLog) -> None:
+def test_groups_are_independent(log: Any) -> None:
     log.produce("orders", [rec("a", i) for i in range(3)])
     log.commit("g1", "orders", next_offsets(log.poll("g1", "orders", 10)))
     assert len(log.poll("g2", "orders", 10)) == 3
 
 
-def test_seek_earliest_latest_and_timestamp(log: SqliteEventLog) -> None:
+def test_seek_earliest_latest_and_timestamp(log: Any) -> None:
     log.produce("orders", [rec("a", i, minutes=i) for i in range(10)])
     previous = log.seek("g", "orders", SeekTo.LATEST)
     assert sum(previous.values()) == 0
@@ -84,7 +103,7 @@ def test_seek_earliest_latest_and_timestamp(log: SqliteEventLog) -> None:
     assert len(log.poll("g", "orders", 100)) == 10
 
 
-def test_retention_never_reuses_offsets(log: SqliteEventLog) -> None:
+def test_retention_never_reuses_offsets(log: Any) -> None:
     log.produce("orders", [rec("a", i, minutes=i) for i in range(10)])
     assert log.apply_retention("orders", T0 + timedelta(minutes=5)) == 5
     remaining = log.poll("new-group", "orders", 100)
@@ -94,14 +113,14 @@ def test_retention_never_reuses_offsets(log: SqliteEventLog) -> None:
     assert partition == remaining[0].partition
 
 
-def test_commit_rejects_offsets_beyond_head(log: SqliteEventLog) -> None:
+def test_commit_rejects_offsets_beyond_head(log: Any) -> None:
     log.produce("orders", [rec("a", 0)])
     partition = partition_for("a", 4)
     with pytest.raises(ValueError, match="outside"):
         log.commit("g", "orders", {partition: 5})
 
 
-def test_topic_partition_count_is_fixed(log: SqliteEventLog) -> None:
+def test_topic_partition_count_is_fixed(log: Any) -> None:
     log.create_topic("orders", 4)
     with pytest.raises(ValueError, match="exists with 4"):
         log.create_topic("orders", 8)

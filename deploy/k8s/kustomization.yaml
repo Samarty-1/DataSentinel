@@ -1,0 +1,23 @@
+# Standard profile on Kubernetes (phase 11): the Compose stack as manifests, plus the platform itself.
+#   cp deploy/k8s/secrets.env.example deploy/k8s/secrets.env   # then set real values
+#   docker build -t datasentinel:0.1.0 .
+#   kubectl apply -k deploy/k8s
+# secrets.env is git-ignored: no credential is stored in the repository.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: datasentinel
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - kafka.yaml
+  - s3.yaml
+  - connect.yaml
+  - datasentinel.yaml
+secretGenerator:
+  - name: datasentinel-secrets
+    envs: [secrets.env]
+configMapGenerator:
+  - name: postgres-init
+    files: [init.sql]
+labels:
+  - pairs: {app.kubernetes.io/part-of: datasentinel}

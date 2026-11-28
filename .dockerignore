@@ -1,0 +1,16 @@
+.git
+.venv
+var
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+dashboard/node_modules
+dashboard/dist
+docs
+tests
+deploy
+.env
+.env.*
+*.db

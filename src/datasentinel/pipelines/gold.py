@@ -110,6 +110,23 @@ def _gauges(entity: str, ctx: TaskContext, table: pa.Table, **values: float) -> 
     return tuple(points)
 
 
+def _value_gauges(out: pa.Table) -> dict[str, float]:
+    """Business values of the recomputed partitions, as ratios so they do not move with volume.
+
+    Row counts alone cannot reveal a wrong price or amount; these can.
+    """
+    units = pc.sum(out.column("units")).as_py() or 0
+    orders = pc.sum(out.column("orders")).as_py() or 0
+    gross = pc.sum(out.column("gross_revenue_sgd")).as_py() or 0.0
+    captured = pc.sum(out.column("captured_sgd")).as_py() or 0.0
+    gauges = {}
+    if units:
+        gauges["revenue_per_unit"] = gross / units
+    if orders:
+        gauges["captured_per_order"] = captured / orders
+    return gauges
+
+
 class DailyRevenue:
     table = "gold.daily_revenue"
 
@@ -167,7 +184,13 @@ class DailyRevenue:
         return TaskResult(
             rows_in=orders.num_rows + payments.num_rows,
             rows_out=out.num_rows,
-            metrics=_gauges(self.table, ctx, out, unpriced_orders=float(unpriced[0] if unpriced else 0)),
+            metrics=_gauges(
+                self.table,
+                ctx,
+                out,
+                unpriced_orders=float(unpriced[0] if unpriced else 0),
+                **_value_gauges(out),
+            ),
             meta={"dates": [d.isoformat() for d in sorted(dates)]},
         )
 

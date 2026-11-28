@@ -13,10 +13,10 @@ import pyarrow.compute as pc
 from datasentinel.core.ids import stable_id
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lakehouse import Lakehouse
+from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
 from datasentinel.lakehouse.expressions import col_in
 from datasentinel.lineage import LineageGraph, NodeKind, node_kind
 from datasentinel.orchestration import DAG
-from datasentinel.pipelines.silver import INTERVAL_PROPERTY
 from datasentinel.rca import Hypothesis
 from datasentinel.recovery.plan import Check, PlanStep, RecoveryPlan
 
@@ -83,6 +83,107 @@ def _band_checks(lakehouse: Lakehouse, table: str, affected: list[date], snapsho
     return tuple(checks)
 
 
+def _interval(incident: DetectedIncident, dag: DAG) -> datetime:
+    # Last full hour before the incident's first alert (alerts are stamped at hour end).
+    return (incident.start - dag.schedule).replace(minute=0, second=0, microsecond=0)
+
+
+def _gold_downstream(lineage: LineageGraph, node: str) -> list[str]:
+    return sorted(
+        t.removeprefix("task:")
+        for t in lineage.downstream(node)
+        if t.startswith("task:") and t.removeprefix("task:").startswith("gold_")
+    )
+
+
+def rebuild_plan(
+    incident: DetectedIncident,
+    task_id: str,
+    lineage: LineageGraph,
+    lakehouse: Lakehouse,
+    dag: DAG,
+    now: datetime,
+    evidence: tuple[str, ...],
+    proposed_by: str = "rule-planner",
+) -> RecoveryPlan | None:
+    """Roll a silver task's table back to before the incident and rebuild it and its gold models.
+
+    ``None`` when no pre-incident snapshot survives.
+    """
+    task = dag.task(task_id)
+    table = next(o for o in task.outputs if not o.endswith("_quarantine"))
+    snapshot = last_good_snapshot(lakehouse, table, incident.start - timedelta(hours=2))
+    if snapshot is None:
+        return None
+    affected = _days(incident.start - timedelta(hours=2), now)
+    rerun = [task_id, *_gold_downstream(lineage, f"task:{task_id}")]
+    return RecoveryPlan(
+        plan_id=stable_id("plan", incident.incident_id, "rebuild", table)[:32],
+        incident_id=incident.incident_id,
+        proposed_by=proposed_by,
+        rationale=f"{task_id} wrote abnormal output from normal input: restore {table} to before the "
+        f"incident and rebuild it and its gold models from bronze",
+        evidence=evidence,
+        steps=(
+            PlanStep(op="rollback_table", params={"table": table, "snapshot_id": snapshot}),
+            PlanStep(
+                op="rerun_tasks",
+                params={
+                    "task_ids": rerun,
+                    "interval_start": _interval(incident, dag).isoformat(),
+                    "dates": [d.isoformat() for d in affected],
+                },
+            ),
+        ),
+        checks=_band_checks(lakehouse, table, affected, snapshot),
+    )
+
+
+def rerun_plan(
+    incident: DetectedIncident,
+    task_ids: list[str],
+    dag: DAG,
+    now: datetime,
+    evidence: tuple[str, ...],
+    rationale: str,
+    proposed_by: str = "rule-planner",
+) -> RecoveryPlan:
+    affected = _days(incident.start - timedelta(hours=2), now)
+    return RecoveryPlan(
+        plan_id=stable_id("plan", incident.incident_id, "rerun", *task_ids)[:32],
+        incident_id=incident.incident_id,
+        proposed_by=proposed_by,
+        rationale=rationale,
+        evidence=evidence,
+        steps=(
+            PlanStep(
+                op="rerun_tasks",
+                params={
+                    "task_ids": task_ids,
+                    "interval_start": _interval(incident, dag).isoformat(),
+                    "dates": [d.isoformat() for d in affected],
+                },
+            ),
+        ),
+    )
+
+
+def monitor_plan(
+    incident: DetectedIncident,
+    task_id: str,
+    evidence: tuple[str, ...],
+    proposed_by: str = "rule-planner",
+) -> RecoveryPlan:
+    return RecoveryPlan(
+        plan_id=stable_id("plan", incident.incident_id, "none", task_id)[:32],
+        incident_id=incident.incident_id,
+        proposed_by=proposed_by,
+        rationale=f"{task_id} resumes from its checkpoint on the next run; monitor that the backlog clears",
+        evidence=evidence,
+        steps=(PlanStep(op="none"),),
+    )
+
+
 def plan_recovery(
     incident: DetectedIncident,
     hypotheses: list[Hypothesis],
@@ -105,62 +206,61 @@ def plan_recovery(
         return _escalate(incident, f"{what} at {top.node}: needs a fix outside the platform", evidence)
     task_id = top.node.removeprefix("task:")
     task = dag.task(task_id)
-    # Last full hour before the incident's first alert (alerts are stamped at hour end).
-    interval = (incident.start - dag.schedule).replace(minute=0, second=0, microsecond=0)
-    affected = _days(incident.start - timedelta(hours=2), now)
-    downstream = sorted(
-        t.removeprefix("task:") for t in lineage.downstream(top.node) if t.startswith("task:")
-    )
     if task_id.startswith("silver_") and any("outputs or descendants abnormal" in e for e in top.evidence):
         table = next(o for o in task.outputs if not o.endswith("_quarantine"))
-        snapshot = last_good_snapshot(lakehouse, table, incident.start - timedelta(hours=2))
-        if snapshot is None:
+        plan = rebuild_plan(incident, task_id, lineage, lakehouse, dag, now, evidence)
+        if plan is None:
             return _escalate(incident, f"no snapshot of {table} from before the incident", evidence)
-        rerun = [task_id, *[t for t in downstream if t.startswith("gold_")]]
-        return RecoveryPlan(
-            plan_id=stable_id("plan", incident.incident_id, "rebuild", table)[:32],
-            incident_id=incident.incident_id,
-            proposed_by="rule-planner",
-            rationale=f"{task_id} wrote abnormal output from normal input: restore {table} to before the "
-            f"incident and rebuild it and its gold models from bronze",
-            evidence=evidence,
-            steps=(
-                PlanStep(op="rollback_table", params={"table": table, "snapshot_id": snapshot}),
-                PlanStep(
-                    op="rerun_tasks",
-                    params={
-                        "task_ids": rerun,
-                        "interval_start": interval.isoformat(),
-                        "dates": [d.isoformat() for d in affected],
-                    },
-                ),
-            ),
-            checks=_band_checks(lakehouse, table, affected, snapshot),
-        )
+        return plan
     if task_id.startswith("gold_"):
-        return RecoveryPlan(
-            plan_id=stable_id("plan", incident.incident_id, "rerun", task_id)[:32],
-            incident_id=incident.incident_id,
-            proposed_by="rule-planner",
-            rationale=f"{task_id} failed during the incident: recompute the dates it missed",
-            evidence=evidence,
-            steps=(
-                PlanStep(
-                    op="rerun_tasks",
-                    params={
-                        "task_ids": [task_id],
-                        "interval_start": interval.isoformat(),
-                        "dates": [d.isoformat() for d in affected],
-                    },
-                ),
-            ),
+        return rerun_plan(
+            incident,
+            [task_id],
+            dag,
+            now,
+            evidence,
+            f"{task_id} failed during the incident: recompute the dates it missed",
         )
     # Ingest and silver tasks resume from their checkpoints on the next run: nothing to repair.
-    return RecoveryPlan(
-        plan_id=stable_id("plan", incident.incident_id, "none", task_id)[:32],
-        incident_id=incident.incident_id,
-        proposed_by="rule-planner",
-        rationale=f"{task_id} resumes from its checkpoint on the next run; monitor that the backlog clears",
-        evidence=evidence,
-        steps=(PlanStep(op="none"),),
-    )
+    return monitor_plan(incident, task_id, evidence)
+
+
+def candidate_plans(
+    incident: DetectedIncident,
+    hypotheses: list[Hypothesis],
+    lineage: LineageGraph,
+    lakehouse: Lakehouse,
+    dag: DAG,
+    now: datetime,
+    proposed_by: str,
+) -> dict[str, RecoveryPlan]:
+    """Every concrete plan worth considering for the top hypotheses, keyed by a short option id.
+
+    Built deterministically, so whoever chooses among them (an LLM, a person) cannot invent tables,
+    snapshots or operations: they can only pick one of these.
+    """
+    escalation = _escalate(incident, "hand to an engineer with the evidence", ())
+    options = {"escalate": escalation.model_copy(update={"proposed_by": proposed_by})}
+    for h in hypotheses[:3]:
+        if node_kind(h.node) is not NodeKind.TASK:
+            continue
+        task_id = h.node.removeprefix("task:")
+        ev = (f"hypothesis {h.node} ({h.confidence:.0%})",)
+        options[f"monitor:{task_id}"] = monitor_plan(incident, task_id, ev, proposed_by)
+        gold = [task_id] if task_id.startswith("gold_") else _gold_downstream(lineage, h.node)
+        if task_id.startswith("gold_") or gold:
+            reruns = gold if task_id.startswith("gold_") else [task_id, *gold]
+            options[f"rerun:{task_id}"] = rerun_plan(
+                incident,
+                reruns,
+                dag,
+                now,
+                ev,
+                f"rerun {', '.join(reruns)} for the incident's dates",
+                proposed_by,
+            )
+        if task_id.startswith("silver_"):
+            rebuilt = rebuild_plan(incident, task_id, lineage, lakehouse, dag, now, ev, proposed_by)
+            if rebuilt is not None:
+                options[f"rebuild:{task_id}"] = rebuilt
+    return options
