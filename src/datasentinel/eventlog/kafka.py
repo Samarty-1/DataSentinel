@@ -196,9 +196,13 @@ class KafkaEventLog:
         consumer = self._consumer(group)
         consumer.assign([TopicPartition(self._t(topic), p, positions[p]) for p in sorted(pending)])
         fetched: dict[int, list[LogRecord]] = {p: [] for p in pending}
+        next_offset = {p: positions[p] for p in pending}
         try:
             while pending:
-                messages = consumer.consume(num_messages=max_records, timeout=TIMEOUT_S)
+                # consume() blocks until it has num_messages or the timeout passes, so ask for exactly
+                # the records still expected; asking for max_records waited the full timeout per poll.
+                remaining = sum(wanted[p] - next_offset[p] for p in pending)
+                messages = consumer.consume(num_messages=remaining, timeout=TIMEOUT_S)
                 if not messages:
                     raise TimeoutError(f"no records from {topic} {sorted(pending)} before the timeout")
                 for msg in messages:
@@ -219,6 +223,7 @@ class KafkaEventLog:
                             timestamp=datetime.fromtimestamp(ts_ms / 1000, UTC),
                         )
                     )
+                    next_offset[p] = offset + 1
                     if offset + 1 >= wanted[p]:
                         pending.discard(p)
         finally:
