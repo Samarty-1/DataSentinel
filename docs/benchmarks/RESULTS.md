@@ -195,10 +195,15 @@ Verified on the Docker Compose stack on this machine: Kafka 4.1 (KRaft), Postgre
 | Container image: API with a read-only root filesystem | Version 200, unauthenticated 401, keyed read 200, dashboard 200 |
 | Kubernetes (Docker Desktop, one node) | Fresh apply: every pod ready, 0 restarts; one-day simulation Job gives the same counts as the Compose run; API 200 / 401 / keyed 200 |
 
-The first Kafka adapter waited its 10-second consume timeout on every poll that had data. That made
-the standard profile about 13 times slower than development: over 15 minutes for a simulated day.
-After the fix, the contract tests went from 84.6 s to 8.7 s. MinIO was replaced by SeaweedFS
-because MinIO's images are no longer published.
+Three adapter bugs were found by running on real Kafka, and fixed (status defects 10, 12 and 13):
+
+- Records carry simulated timestamps, so the broker's default retention deleted them.
+- New topics were not immediately usable.
+- The first Kafka adapter waited its 10-second consume timeout on every poll that had data. That
+  made the standard profile about 13 times slower than development: over 15 minutes for a
+  simulated day. After the fix, the contract tests went from 84.6 s to 8.7 s.
+
+MinIO was replaced by SeaweedFS because MinIO's images are no longer published.
 
 ## Negative results (round 2)
 

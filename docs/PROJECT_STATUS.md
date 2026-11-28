@@ -79,7 +79,10 @@ Dashboard: React 19.3, Vite 8.4, TypeScript 5.9.
     dashboard returned 200.
 - **Kubernetes** (Docker Desktop, kind provisioning, v1.36.1, one node):
   - `kubectl apply -k deploy/k8s` on a fresh namespace starts every pod with 0 restarts. Both Jobs
-    complete.
+    complete. Re-run with the image rebuilt after the Kafka fixes (defects 12, 13):
+    - the cluster's topics are created with `retention.ms=-1`;
+    - all 811 orders are still retained (earliest offset 0 on every partition);
+    - the API checks below pass again.
   - The simulation Job ran one day on in-cluster Kafka, PostgreSQL and SeaweedFS. Its event counts
     (811 orders, 787 payments, 897 inventory, 1,398 shipments) are identical to the container run
     on Compose with the same seed.
@@ -155,6 +158,8 @@ frozen on `tune2` (trial 12) before `heldout2` was scored.
 | 8 | Gemma 4 12B produces unusable output on incidents with many alerts (garbled evidence IDs, broken JSON): 4/24 and 3/36 recovery answers | Contained: every case was rejected by validation and escalated. Not fixed: the prompt is frozen after held-out |
 | 9 | The earliest-alert baseline broke ties in set order, so its scores depended on the hash seed | **Fixed** (`120bf79`); round-2 files re-scored, primary metrics unchanged |
 | 10 | Kafka poll waited its full 10 s timeout on every non-empty poll | **Fixed** (`67e1612`): contract tests 84.6 s → 8.7 s |
+| 12 | Kafka deleted the platform's records by itself. Records carry simulated timestamps, and the broker's default 7-day retention deleted past-dated records at its next check (within 5 minutes; within 6 s on a broker checking every second). Kafka 4.1 also rejects records stamped over 1 hour in the future. Showed up as an intermittent CI failure | **Fixed** (`ae52c84`): the platform's topics are created with `retention.ms=-1` and no future-timestamp limit; retention stays with `apply_retention`. Regression test fails without the fix |
+| 13 | New Kafka topics were not immediately usable: `create_topics` returns before brokers serve the partitions. 23 of 40 immediate offset queries failed with NOT_LEADER_FOR_PARTITION, and after a broker restart a new topic was briefly unknown | **Fixed** (`ae52c84`): `create_topic` waits for leaders, and offset queries retry those transient errors for up to 10 s. 40/40 on a warm and a just-restarted broker |
 | 11 | Tests were not hermetic. Exporting `DS_KAFKA_BOOTSTRAP` (as the contract tests once required) moved every test onto one shared, unprefixed Kafka namespace. 3 tests failed on each other's leftover records, including the development side of the reproducibility check | **Fixed**: the contract tests use `DS_TEST_KAFKA`; an autouse fixture clears `DS_*` (except `DS_TEST_*`) and `.env` for every test. Verified by a full run with `DS_KAFKA_BOOTSTRAP` exported |
 
 ## Technical debt
