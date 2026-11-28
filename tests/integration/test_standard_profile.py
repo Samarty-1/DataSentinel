@@ -1,10 +1,10 @@
-"""Standard profile (phase 11): the same seeded run on Kafka, PostgreSQL and MinIO.
+"""Standard profile (phase 11): the same seeded run on Kafka, PostgreSQL and S3 (SeaweedFS).
 
 Skipped unless the Compose stack is up and these are set (values for deploy/compose):
 
     DS_TEST_KAFKA=localhost:9092
     DS_TEST_PG=postgresql+psycopg://datasentinel:datasentinel-dev@localhost:55432
-    DS_TEST_S3=http://localhost:9000            (bucket "warehouse", user datasentinel)
+    DS_TEST_S3=http://localhost:9000            (SeaweedFS S3, bucket "warehouse", key datasentinel)
     DS_TEST_S3_SECRET=datasentinel-dev
 
 The pass condition is the reproducibility claim across infrastructures: every gold table from the

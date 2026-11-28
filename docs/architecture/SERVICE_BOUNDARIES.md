@@ -72,7 +72,7 @@ Hard rules, enforced by `tests/architecture/test_boundaries.py`:
 | Port | Development adapter | Production adapter (planned) |
 |---|---|---|
 | `EventLog` | `eventlog.sqlite.SqliteEventLog` | Kafka via `confluent-kafka` |
-| Lakehouse catalog | pyiceberg `SqlCatalog` on SQLite | Iceberg REST catalog on MinIO/S3 |
+| Lakehouse catalog | pyiceberg `SqlCatalog` on SQLite | pyiceberg `SqlCatalog` on PostgreSQL, data on S3 (SeaweedFS locally) |
 | `MetricsStore` | SQLite table | PostgreSQL / Prometheus remote read |
 | `OperationalStore` | SQLite via SQLAlchemy | PostgreSQL via SQLAlchemy |
 | `LLMClient` | Ollama / LM Studio HTTP | vLLM |
