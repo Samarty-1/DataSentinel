@@ -10,13 +10,15 @@ Same semantics as the SQLite adapter (ADR-0004), on a real broker:
   never commits; only :meth:`commit` moves a group. Uncommitted records are therefore redelivered
   (at-least-once). Batches are merged round-robin across partitions, as in the SQLite adapter.
 * Retention deletes records with the admin ``delete_records`` call, so offsets are never reused.
+  The broker's own time-based retention is off for the platform's topics (``TOPIC_CONFIG``).
 
 Requires ``confluent-kafka`` (extra ``standard``) and a reachable broker.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -29,6 +31,38 @@ from datasentinel.eventlog.base import OutgoingRecord, SeekTo, partition_for
 
 OFFSET_INVALID = -1001
 TIMEOUT_S = 10.0
+# Record timestamps are simulated time (ADR-0003), which can sit far from the broker's clock. With
+# broker defaults, Kafka deleted records stamped months in the past within one retention check
+# (every 5 minutes), and rejects records stamped over an hour in the future. Retention belongs to
+# the platform (apply_retention), so its topics turn both off.
+TOPIC_CONFIG = {
+    "retention.ms": "-1",
+    "message.timestamp.after.max.ms": str(2**63 - 1),
+}
+# Brief gaps while leadership or metadata settle: just after a topic is created (create_topics returns
+# when the controller commits, before brokers serve the partitions; 23 of 40 immediate watermark
+# queries failed in testing) and after a broker restart. Retried until TIMEOUT_S; others propagate.
+TRANSIENT = frozenset(
+    {
+        KafkaError.NOT_LEADER_FOR_PARTITION,
+        KafkaError.LEADER_NOT_AVAILABLE,
+        KafkaError.UNKNOWN_TOPIC_OR_PART,
+        KafkaError.NOT_COORDINATOR,
+        KafkaError.COORDINATOR_LOAD_IN_PROGRESS,
+        KafkaError.COORDINATOR_NOT_AVAILABLE,
+    }
+)
+
+
+def _retry[T](call: Callable[[], T], timeout: float = TIMEOUT_S) -> T:
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return call()
+        except KafkaException as exc:
+            if exc.args[0].code() not in TRANSIENT or time.monotonic() > deadline:
+                raise
+        time.sleep(0.1)
 
 
 def _text(value: str | bytes | None) -> str:
@@ -74,7 +108,7 @@ class KafkaEventLog:
 
     def create_topic(self, topic: str, partitions: int) -> None:
         futures = self._admin.create_topics(
-            [NewTopic(self._t(topic), num_partitions=partitions, replication_factor=1)]
+            [NewTopic(self._t(topic), num_partitions=partitions, replication_factor=1, config=TOPIC_CONFIG)]
         )
         try:
             futures[self._t(topic)].result(TIMEOUT_S)
@@ -84,6 +118,30 @@ class KafkaEventLog:
             existing = self.partitions(topic)
             if existing != partitions:
                 raise ValueError(f"{topic} exists with {existing} partitions") from exc
+        self._await_ready(topic, partitions)
+
+    def _await_ready(self, topic: str, partitions: int) -> None:
+        """Return once every partition has a leader that answers offset queries."""
+        name = self._t(topic)
+        deadline = time.monotonic() + 3 * TIMEOUT_S
+        while True:
+            meta = self._admin.list_topics(name, timeout=TIMEOUT_S).topics.get(name)
+            if (
+                meta is not None
+                and meta.error is None
+                and len(meta.partitions) == partitions
+                and all(p.leader >= 0 for p in meta.partitions.values())
+            ):
+                try:
+                    self._watermarks_once(topic, partitions)
+                except KafkaException as exc:
+                    if exc.args[0].code() not in TRANSIENT:
+                        raise
+                else:
+                    return
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"topic {topic} not ready after {3 * TIMEOUT_S:.0f} s")
+            time.sleep(0.1)
 
     def partitions(self, topic: str) -> int:
         name = self._t(topic)
@@ -143,23 +201,27 @@ class KafkaEventLog:
             self._consumers[group] = consumer
         return consumer
 
-    def _watermarks(self, topic: str) -> dict[int, tuple[int, int]]:
+    def _watermarks_once(self, topic: str, partitions: int) -> dict[int, tuple[int, int]]:
         consumer = self._consumer("datasentinel-admin")
         return {
             p: consumer.get_watermark_offsets(
                 TopicPartition(self._t(topic), p), timeout=TIMEOUT_S, cached=False
             )
-            for p in range(self.partitions(topic))
+            for p in range(partitions)
         }
+
+    def _watermarks(self, topic: str) -> dict[int, tuple[int, int]]:
+        count = self.partitions(topic)
+        return _retry(lambda: self._watermarks_once(topic, count))
 
     def end_offsets(self, topic: str) -> dict[int, int]:
         return {p: high for p, (_, high) in self._watermarks(topic).items()}
 
     def committed(self, group: str, topic: str) -> dict[int, int]:
         marks = self._watermarks(topic)
-        stored = self._consumer(group).committed(
-            [TopicPartition(self._t(topic), p) for p in marks], timeout=TIMEOUT_S
-        )
+        consumer = self._consumer(group)
+        wanted = [TopicPartition(self._t(topic), p) for p in marks]
+        stored = _retry(lambda: consumer.committed(wanted, timeout=TIMEOUT_S))
         out = {}
         for tp in stored:
             low = marks[tp.partition][0]
