@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Autonomous data reliability platform: observe, detect, diagnose and recover data pipelines"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "pyiceberg[pyarrow,sql-sqlite]>=0.12,<0.13",
     "pyarrow>=20",

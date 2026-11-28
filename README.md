@@ -128,3 +128,7 @@ results come from a synthetic enterprise whose faults were designed by the same 
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
 against the open world. The containerised and Kubernetes deployment profiles are designed but not
 built, because the development machine has no container runtime.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
