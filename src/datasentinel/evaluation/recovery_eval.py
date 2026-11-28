@@ -18,6 +18,9 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from datasentinel.agents.evidence import build_bundle
+from datasentinel.agents.llm import Budget, LLMClient
+from datasentinel.agents.recovery_planner import choose_recovery
 from datasentinel.core.clock import SimulatedClock
 from datasentinel.core.config import Settings
 from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
@@ -29,7 +32,7 @@ from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
 from datasentinel.rca import rank_root_causes
 from datasentinel.recovery.plan import RecoveryPlan
-from datasentinel.recovery.planner import plan_recovery
+from datasentinel.recovery.planner import candidate_plans, plan_recovery
 from datasentinel.recovery.policy import DEFAULT_POLICY, PolicyEngine
 from datasentinel.simulation.ground_truth import GroundTruthStore
 from datasentinel.storage import OperationalStore
@@ -50,6 +53,31 @@ def plan_actions(plan: RecoveryPlan) -> set[str]:
     return {"none"}
 
 
+def _plan_for(
+    incident: Any,
+    hypotheses: Any,
+    lineage: Any,
+    lakehouse: Lakehouse,
+    dag: Any,
+    store: OperationalStore,
+    planner: str,
+    client: LLMClient | None,
+) -> tuple[RecoveryPlan, dict[str, Any]]:
+    if planner != "llm" or client is None:
+        return plan_recovery(incident, hypotheses, lineage, lakehouse, dag, incident.end), {}
+    options = candidate_plans(incident, hypotheses, lineage, lakehouse, dag, incident.end, "llm-planner")
+    choice = choose_recovery(build_bundle(incident, lineage, store), options, client, Budget())
+    return choice.plan, {
+        "options": sorted(options),
+        "choice": choice.option,
+        "valid": choice.valid,
+        "problems": choice.problems,
+        "error": choice.error,
+        "reasoning": choice.reasoning[:400],
+        "seconds": round(choice.seconds, 2),
+    }
+
+
 def evaluate_recovery_decisions(
     data_dir: Path,
     truth_path: Path,
@@ -58,7 +86,14 @@ def evaluate_recovery_decisions(
     incidents_per_day: float | None = PRIMARY_INCIDENTS_PER_DAY,
     calibration_days: int = 14,
     grace: timedelta = timedelta(hours=12),
+    planner: str = "rule",
+    client: LLMClient | None = None,
 ) -> dict[str, Any]:
+    """``planner`` is ``rule`` (deterministic) or ``llm`` (the model picks from the verified menu)."""
+    if planner not in ("rule", "llm"):
+        raise ValueError(f"unknown planner {planner}")
+    if planner == "llm" and client is None:
+        raise ValueError("the llm planner needs a client")
     settings = Settings(data_dir=data_dir)
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(truth_path)
@@ -94,7 +129,7 @@ def evaluate_recovery_decisions(
                 rows.append({**row, "outcome": "missed"})
                 continue
             hypotheses = rank_root_causes(incident, lineage, "evidence")
-            plan = plan_recovery(incident, hypotheses, lineage, lakehouse, dag, incident.end)
+            plan, llm = _plan_for(incident, hypotheses, lineage, lakehouse, dag, store, planner, client)
             decision = policy.assess(plan)
             actions = plan_actions(plan)
             correct = bool(actions & set(fault.valid_recoveries))
@@ -111,6 +146,7 @@ def evaluate_recovery_decisions(
                     "retention_limited": plan.rationale.startswith("no snapshot of"),
                     "policy_level": int(decision.level),
                     "policy_errors": decision.errors,
+                    **({"llm": llm} if llm else {}),
                 }
             )
         outcomes = [r["outcome"] for r in rows]
@@ -122,6 +158,7 @@ def evaluate_recovery_decisions(
         return {
             "data_dir": str(data_dir),
             "detectors": list(detectors),
+            "planner": planner,
             "faults": len(rows),
             "outcomes": dict(Counter(outcomes)),
             "correct_rate_all_faults": sum(correct_flags) / len(rows) if rows else 0.0,

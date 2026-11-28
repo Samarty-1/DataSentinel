@@ -16,7 +16,7 @@ from datasentinel.rca import Hypothesis
 from datasentinel.recovery.executor import EMERGENCY_STOP
 from datasentinel.recovery.operations import RecoveryContext
 from datasentinel.recovery.plan import Check, Level, PlanStatus, PlanStep, RecoveryPlan
-from datasentinel.recovery.planner import last_good_snapshot, plan_recovery
+from datasentinel.recovery.planner import candidate_plans, last_good_snapshot, plan_recovery
 from datasentinel.recovery.service import RecoveryService
 from datasentinel.simulation.chaos import BadTransformation, ChaosEngine
 from datasentinel.simulation.enterprise import EnterpriseConfig
@@ -92,6 +92,24 @@ def test_closed_loop_restores_gold_to_the_fault_free_result(pair: tuple[Simulati
     )
     assert [s.op for s in plan.steps] == ["rollback_table", "rerun_tasks"]
     assert plan.checks, "the planner must say how success is verified"
+    menu = candidate_plans(
+        incident(),
+        [hypothesis, Hypothesis("topic:orders", 0.5, 0.2)],
+        broken.declared_lineage(),
+        broken.lakehouse,
+        broken.pipelines.dag,
+        broken.now,
+        "llm-planner",
+    )
+    # Topics get no repair options; the rebuild on the menu is the rule planner's plan.
+    assert sorted(menu) == [
+        "escalate",
+        "monitor:silver_orders",
+        "rebuild:silver_orders",
+        "rerun:silver_orders",
+    ]
+    assert menu["rebuild:silver_orders"].steps == plan.steps
+    assert {p.proposed_by for p in menu.values()} == {"llm-planner"}
     svc = service(broken)
     submission = svc.submit(plan)
     assert submission.level is Level.SANDBOX_AND_POLICY

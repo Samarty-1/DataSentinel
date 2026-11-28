@@ -139,3 +139,17 @@ Protocol for the evidence:
   `stuck_partition`, a kind absent from every training campaign.
 - The detector producing incidents is the primary frozen in trial 9.
 - `mlp_forecast` is reported in the `heldout2` detector table. It is not eligible as the primary.
+
+### Trial 11: LLM recovery planner, protocol (2026-11-28)
+
+The planner uses prompt `recovery-v1` and gemma-4-12b-it-qat, and chooses from a code-built menu:
+
+- escalate;
+- monitor a task;
+- rerun a task and its gold models;
+- rebuild a silver table from a surviving snapshot.
+
+It runs once on `tune2` and once on `heldout2`, with the frozen primary detector. It is compared
+with the rule planner and with always-escalate on the same faults. If the `tune2` run shows a defect
+in the prompt or the menu, the fix is recorded here and `heldout2` is run only after it. The prompt
+is not changed after `heldout2`.

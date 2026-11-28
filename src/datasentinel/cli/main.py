@@ -213,8 +213,17 @@ def _evaluate_agents(args: argparse.Namespace) -> int:
 def _evaluate_recovery(args: argparse.Namespace) -> int:
     from datasentinel.evaluation.recovery_eval import evaluate_recovery_decisions  # noqa: PLC0415
 
+    client = None
+    if args.planner == "llm":
+        from datasentinel.agents.llm import OpenAICompatibleClient  # noqa: PLC0415
+
+        client = OpenAICompatibleClient(base_url=args.base_url, model=args.model)
     result = evaluate_recovery_decisions(
-        Path(args.data_dir), Path(args.truth), calibration_days=args.calibration_days
+        Path(args.data_dir),
+        Path(args.truth),
+        calibration_days=args.calibration_days,
+        planner=args.planner,
+        client=client,
     )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
@@ -290,10 +299,13 @@ def _add_scoring_parsers(sub: Any) -> None:
         scoring.add_argument("--data-dir", required=True)
         scoring.add_argument("--truth", required=True)
         scoring.add_argument("--out", required=True)
-        if name == "evaluate-agents":
+        if name in ("evaluate-agents", "evaluate-recovery"):
             scoring.add_argument("--base-url", default="http://127.0.0.1:1235/v1")
             scoring.add_argument("--model", default="gemma-4-12b-it-qat")
+        if name == "evaluate-agents":
             scoring.add_argument("--limit", type=int)
+        if name == "evaluate-recovery":
+            scoring.add_argument("--planner", choices=("rule", "llm"), default="rule")
         scoring.add_argument("--calibration-days", type=int, default=14)
         if name == "evaluate":
             scoring.add_argument(
