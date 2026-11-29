@@ -364,3 +364,27 @@ evidence weight as a task with its own latency alerts, and its topic loses the h
 and rule-planner recovery. The targets are unchanged: recall ≥ 0.90, alert precision ≥ 0.85,
 top-3 root cause ≥ 0.90. The LLM planner and LLM diagnosis are not rerun now. They need the model
 loaded, and those runs go overnight.
+
+### Trial 14: multiplier selection (2026-11-29, before `heldout3` was scored)
+
+`tune3` finished (26 faults, none combined) and was scored with the code on `improve/round-3`
+(`docs/benchmarks/results/tune3.json`). The rule, run by `scripts/select_multiplier.py` on
+`tune2r.json` and `tune3.json`:
+
+| Multiplier | Recall `tune2r` / `tune3` | Mean alert precision | Eligible |
+|---|---|---|---|
+| 1.00 | 0.92 / 1.00 | 0.571 | yes |
+| 1.25 | 0.92 / 0.92 | 0.706 | yes |
+| **1.50** | **0.92 / 0.92** | **0.771** | **yes, chosen** |
+| 1.75 | 0.92 / 0.88 | 0.794 | no |
+| 2.00 | 0.92 / 0.88 | 0.817 | no |
+| 2.50 | 0.81 / 0.88 | 0.822 | no |
+| 3.00 | 0.81 / 0.85 | 0.836 | no |
+
+- **`PRIMARY_THRESHOLD_MULTIPLIER = 1.5`**, committed with both tune result files before
+  `heldout3` was opened.
+- 1.75 missed the gate on `tune3` by one incident (23 of 26 found against the 24 needed).
+- The chosen setting averages 0.77 alert precision on the tune sets, below the 0.85 target. So the
+  precision target is not expected to be met on `heldout3` by this change alone.
+- Also on `tune3`, for the record: `rolling_budget_0.25` scored recall 0.885 and alert precision
+  0.82. Budgets were not candidates under the rule.
