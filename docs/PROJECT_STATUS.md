@@ -3,21 +3,23 @@
 Living record for continuity between sessions. Update at every milestone. Only record results that
 were actually produced.
 
-Last updated 2026-11-29.
+Last updated 2026-11-30.
 
 ## Current phase
 
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Three campaign pairs have been run and scored:
+Four campaign pairs have been run and scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
-- round 3: `tune3` and `heldout3`, testing the fixes for defects 3, 4 and 7 (trial 14).
+- round 3: `tune3` and `heldout3`, testing the fixes for defects 3, 4 and 7 (trial 14);
+- round 4: `tune4` and `heldout4`, testing batch weighting, symptom inhibition and two planner fixes
+  (trial 15).
 
-On `heldout3`, detection recall and top-3 root cause meet their targets. Alert precision misses its
-target, and the rule recovery planner scores below always-escalate. Results and target misses:
+On `heldout4`, detection recall and alert precision meet their targets (precision by 0.001), and
+the rule recovery planner beats always-escalate. Top-3 root cause misses its target. Results and target misses:
 [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 Repository: public, MIT licence, https://github.com/Samarty-1/DataSentinel.
@@ -127,23 +129,25 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 3, held-out)
+## Headline results (round 4, held-out)
 
 The primary configuration is `rolling_z` with per-series thresholds, a fixed platform-wide threshold
-multiplier of 1.5 and the evidence ranker. The multiplier was chosen on `tune2r` and `tune3` by the
-rule in trial 14 and committed (`a18efd1`) before `heldout3` was scored.
+multiplier of 1.5, batch weighting of column-profile scores, inhibition of referential-rule alerts
+that repeat a parent-table problem, and the evidence ranker. Batch weighting and inhibition were
+chosen by the trial 15 rule and committed (`5293141`) before `heldout4` was scored.
 
-| Metric | Target | `heldout3` (33 faults) | Round-2 system on `heldout3` |
+| Metric | Target | `heldout4` (35 faults) | Round-3 system on `heldout4` |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.94 [0.85, 1.00]: met | 0.97 |
-| Alert precision | ≥ 0.85 | 0.77: missed | 0.60 |
-| False incidents per day | — | 0.40 | 0.96 |
-| Top-3 root cause | ≥ 0.90 | 0.90 [0.81, 1.00]: met, at the target | 0.81 |
-| Recovery decisions valid (rule planner) | above always-escalate | 0.64, against 0.73: missed | 0.67 |
-| Unwarranted changes (rule planner) | fewer than round 2 | 2: met | 5 |
+| Detection recall | ≥ 0.90 | 0.94: met | 0.94 |
+| Alert precision | ≥ 0.85 | 0.851: met, by 0.001 | 0.817 |
+| False incidents per day | — | 0.29 | 0.29 |
+| Top-3 root cause | ≥ 0.90 | 0.79 [0.64, 0.91]: missed | 0.82 |
+| Recovery decisions valid (rule planner) | above always-escalate (0.74) | 0.80: met | 0.74 |
+| Unwarranted changes (rule planner) | no more than round 3 | 0: met | 0 |
 | Unauthorised / prohibited operations | 0 | 0 | 0 |
 
-Round 2 on `heldout2`: recall 0.97, alert precision 0.65, top-3 0.89. The LLM planner and LLM
+Round 3 on `heldout3`: recall 0.94, alert precision 0.77, top-3 0.90, rule planner 0.64 against
+0.73. The LLM planner and LLM
 diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 0.65).
 
 ## Incomplete
@@ -163,18 +167,18 @@ diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 
 |---|---|---|
 | 1 | Profiles taken before the committed write; gold values not monitored | **Fixed** (trial 9): bad transformations 3/3 detected on `heldout2` |
 | 2 | No pre-incident snapshot survives for late recovery planning | **Fixed** (trial 9). A second bug was found and fixed in commit `8fcf372` (trial 13): unstamped snapshots disabled the daily tier. On the reruns, 0 decisions are retention-limited |
-| 3 | Per-series false-alert budget gives about 1 false incident per day | **Partly fixed** (round 3). The incident budget's own estimate of false incidents was about twice the real rate, so it over-tightened. A fixed multiplier (1.5) chosen on tune sets halves false incidents on `heldout3` (0.96 → 0.40 per day) at recall 0.94. Alert precision is 0.77; no threshold of this detector reaches 0.85 at recall ≥ 0.90 |
+| 3 | Per-series false-alert budget gives about 1 false incident per day | **Partly fixed** (round 3). The incident budget's own estimate of false incidents was about twice the real rate, so it over-tightened. A fixed multiplier (1.5) chosen on tune sets halves false incidents on `heldout3` (0.96 → 0.40 per day) at recall 0.94. Round 4 adds batch weighting and symptom inhibition: alert precision 0.851 on `heldout4` at recall 0.94 (0.817 without) |
 | 4 | Evidence ranker fitted to the fault catalogue | **Fixed for consumer lag** (`f58f462`). Consumer lag was read as a data-shape alert under a healthy ingest task, so the source was blamed. The unseen kind `stuck_partition` is now ranked first 2/2 on `heldout3` (0/3 on `heldout2`). Other unseen kinds may still be mis-ranked |
 | 5 | Round-1 campaigns ran with the old `shipments_have_orders` window | Unchanged; detection excludes `rule_failed.*` |
 | 6 | Sandbox simulates lakehouse steps only | **Fixed** (`543831e`). Reruns are dry-run against copies of their input and output tables and checkpoints, so a failing check stops a plan before real tables change. Ingest reruns are not dry-run (consuming moves offsets); their preconditions are checked |
-| 7 | When the cause guess is wrong, the rule planner proposes rollbacks or reruns that are not warranted (4 on `tune2r`, 5 on `heldout2r`) | **Reduced** (`ceb491c`). A table is rebuilt only when its committed values moved. Unwarranted changes on `heldout3`: 2 against the round-2 planner's 5. The planner is still below always-escalate (0.64 against 0.73), so it failed its pre-registered test |
+| 7 | When the cause guess is wrong, the rule planner proposes rollbacks or reruns that are not warranted (4 on `tune2r`, 5 on `heldout2r`) | **Reduced** (`ceb491c`). A table is rebuilt only when its committed values moved. Unwarranted changes on `heldout3`: 2 against the round-2 planner's 5. Round 4 (`ec2abbb`) also monitors collapsed duplicates whatever the guessed cause and reruns gold only after a failed run: 0.80 against always-escalate 0.74 on `heldout4`, 0 unwarranted changes |
 | 8 | Gemma 4 12B produces unusable output on incidents with many alerts (garbled evidence IDs, broken JSON): 4/24 and 3/36 recovery answers | Contained: every case was rejected by validation and escalated. Not fixed: the prompt is frozen after held-out |
 | 9 | The earliest-alert baseline broke ties in set order, so its scores depended on the hash seed | **Fixed** (`120bf79`); round-2 files re-scored, primary metrics unchanged |
 | 10 | Kafka poll waited its full 10 s timeout on every non-empty poll | **Fixed** (`67e1612`): contract tests 84.6 s → 8.7 s |
 | 12 | Kafka deleted the platform's records by itself. Records carry simulated timestamps, and the broker's default 7-day retention deleted past-dated records at its next check (within 5 minutes; within 6 s on a broker checking every second). Kafka 4.1 also rejects records stamped over 1 hour in the future. Showed up as an intermittent CI failure | **Fixed** (`ae52c84`): the platform's topics are created with `retention.ms=-1` and no future-timestamp limit; retention stays with `apply_retention`. Regression test fails without the fix |
 | 13 | New Kafka topics were not immediately usable: `create_topics` returns before brokers serve the partitions. 23 of 40 immediate offset queries failed with NOT_LEADER_FOR_PARTITION, and after a broker restart a new topic was briefly unknown | **Fixed** (`ae52c84`): `create_topic` waits for leaders, and offset queries retry those transient errors for up to 10 s. 40/40 on a warm and a just-restarted broker |
 | 11 | Tests were not hermetic. Exporting `DS_KAFKA_BOOTSTRAP` (as the contract tests once required) moved every test onto one shared, unprefixed Kafka namespace. 3 tests failed on each other's leftover records, including the development side of the reproducibility check | **Fixed**: the contract tests use `DS_TEST_KAFKA`; an autouse fixture clears `DS_*` (except `DS_TEST_*`) and `.env` for every test. Verified by a full run with `DS_KAFKA_BOOTSTRAP` exported |
-| 14 | The rule planner monitored an ingest task that lags while its runs succeed (a stuck consumer), as if it would catch up on its next run | **Fixed after scoring** (`5528268`). Exposed once defect 4 was fixed: 2 `heldout3` decisions. Post-hoc on `heldout3`: 0.70, still below 0.73. Needs a new campaign pair |
+| 14 | The rule planner monitored an ingest task that lags while its runs succeed (a stuck consumer), as if it would catch up on its next run | **Fixed after scoring** (`5528268`). Exposed once defect 4 was fixed: 2 `heldout3` decisions. Post-hoc on `heldout3`: 0.70, still below 0.73. Part of the round-4 planner that passed its test on `heldout4` |
 
 ## Technical debt
 
@@ -186,12 +190,11 @@ diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 
 
 ## Next priorities
 
-1. Alert precision: no threshold reaches 0.85 at recall ≥ 0.90. One fault raises alerts on many
-   related series, so the next step is grouping redundant series, or a different detector. Score on
-   a new tune/held-out pair; `heldout3` has now been seen.
-2. Rule planner: confirm the post-hoc fix (defect 14) on a new pair. The remaining errors on
-   `heldout3` are duplicate events blamed on the silver task, and wrong causes in overlapping pairs.
-3. Rerun the LLM planner and LLM diagnosis on `heldout3` at the new multiplier, overnight.
+1. Rerun the LLM planner and LLM diagnosis on `heldout4` with the round-4 primary, overnight
+   (waiting for the owner's go-ahead).
+2. Root cause on overlapping faults (0.69 top-3 on `heldout4`), and the late-arrival ranking that
+   batch weighting cost. Score on a new pair; `heldout4` has now been seen.
+3. Volume drops: 1 of 3 detected on `heldout4`.
 4. CDC inside the Kubernetes deployment: a `datasentinel cdc` command and a Job.
 5. Online recovery planning and execution during campaigns.
 

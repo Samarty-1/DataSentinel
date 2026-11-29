@@ -1,33 +1,96 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), on 2026-11-28 and 2026-11-29. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-11-30. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Three rounds of campaigns were run:
+Four rounds of campaigns were run:
 
-- **Round 3** (`tune3`, `heldout3`) is current. It tests the fixes for defects 3, 4 and 7.
+- **Round 4** (`tune4`, `heldout4`) is current. It tests batch weighting, symptom inhibition and
+  two rule-planner fixes (trial 15).
+- **Round 3** (`tune3`, `heldout3`) tested the fixes for defects 3, 4 and 7.
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 and 2 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 3 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 3):**
+**In short (round 4):**
 
-- **Detection:** recall meets its target (0.94). Alert precision does not (0.77, up from 0.60 with
-  the round-2 setting on the same faults); false incidents fell from about one per day to 0.4.
-- **Root cause:** top-3 accuracy meets the 0.90 target, at exactly 0.90. The new fault kind is now
-  ranked first (2 of 2, from 0).
-- **Recovery:** the rule planner makes fewer unwarranted changes (2 against 5) but is still right
-  less often than always escalating to a person (0.64 against 0.73).
+- **Detection:** recall (0.94) and alert precision (0.851, from 0.817 with the round-3 system on
+  the same faults) both meet their targets; precision only just. 0.29 false incidents per day.
+- **Root cause:** top-3 accuracy misses the 0.90 target (0.79; the round-3 system scores 0.82 on the
+  same faults, which include more overlapping pairs).
+- **Recovery:** the rule planner beats always escalating to a person for the first time (0.80
+  against 0.74), with no unwarranted changes.
 - **LLM diagnosis and planning:** not rerun this round. In round 2 neither beat the non-LLM
   baselines.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 3 (`tune3`, `heldout3`): current
+# Round 4 (`tune4`, `heldout4`): current
+
+Round 4 tests the trial 15 changes, frozen before `heldout4` was scored:
+
+1. **Batch weighting.** Column-profile scores from small batches are scaled down. Overnight batches
+   of about 29 rows, against a typical 150, raised many false alerts.
+2. **Symptom inhibition.** A referential-rule alert (for example, payments without an order) is
+   dropped when its parent table alerted within the rule's look-back.
+3. **Rule planner.** It monitors any incident made only of collapsed repeated keys, and reruns a
+   gold model only when one of its runs failed.
+
+Both campaigns were generated from the round-3 code (`d9b43c5`), in a pinned worktree, before any
+change was written.
+
+## Data
+
+| Campaign | Faults scored | Shape |
+|---|---|---|
+| `tune4` | 26 (2 per kind × 13 kinds) | One fault at a time |
+| `heldout4` | 35 (21 single, 14 in overlapping pairs) | Includes 2 `stuck_partition` |
+
+## Selection
+
+The rule (`scripts/select_trial15.py`), written before `tune4` was scored: among the four
+combinations of changes 1 and 2 at multipliers 1.0 to 2.5, take the highest mean alert precision
+over `tune2r`, `tune3`, `heldout3` and `tune4`, with recall ≥ 0.90 on each. It chose both changes
+at × 1.5 (mean alert precision 0.845, against 0.785 with neither). On `tune4` alone: recall 0.92,
+alert precision 0.86, top-3 0.96.
+
+## Targets (heldout4)
+
+| Metric | Target | Round-4 system | Round-3 system on the same campaign | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.94 | 0.94 | Yes |
+| Alert precision | ≥ 0.85 | 0.851 | 0.817 | Yes, by 0.001 |
+| False incidents per day | — | 0.29 | 0.29 | |
+| Top-3 root cause | ≥ 0.90 | 0.79 [0.64, 0.91] | 0.82 [0.70, 0.94] | **No** |
+| Top-1 root cause | — | 0.48 [0.30, 0.67] | 0.52 [0.36, 0.70] | |
+| `stuck_partition` ranked first | — | 1 of 2 | 1 of 2 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.74) | 0.80 | 0.74 | Yes |
+| Unwarranted changes (rule planner) | no more than round 3 | 0 | 0 | Yes |
+| Prohibited plans | 0 | 0 | 0 | Yes |
+
+- **Alert precision reaches its target on a held-out set for the first time,** but only just
+  (0.851). The round-3 system scores 0.817 on the same faults.
+- **The rule planner beats always-escalate for the first time,** 0.80 against 0.74, with no
+  unwarranted changes. The round-3 planner only ties it on this campaign.
+- **Top-3 root cause misses the target, for both systems.** This campaign has more overlapping
+  faults (14 against 10), which score 0.69. Single faults score 0.85 (round 4) and 0.90 (round 3).
+- **Batch weighting and inhibition cost one root-cause ranking:** a late arrival on the orders
+  topic drops out of the top 3 (a post-hoc check). This is likely because late data arrives in
+  small batches, which batch weighting quiets. It was not changed after scoring.
+- Not rerun: the LLM planner and LLM diagnosis.
+
+## Negative results (round 4)
+
+1. Top-3 root cause is 0.79, below the 0.90 target, and below the round-3 system (0.82) on the same
+   faults. The difference is one fault.
+2. The precision target is met by a margin of 0.001, within any reasonable noise.
+3. Volume drops: 1 of 3 detected.
+
+# Round 3 (`tune3`, `heldout3`): superseded
 
 Round 3 tests the three changes made after round 2, frozen before `heldout3` was scored (trial 14):
 

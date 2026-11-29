@@ -582,3 +582,37 @@ On `tune4` alone (fresh), it scores recall 0.92, alert precision 0.86, false inc
 The rule planner, unchanged, on `tune4` with the frozen primary scores 0.73 valid decisions,
 against 0.69 for always-escalate, with 0 unwarranted changes
 (`docs/benchmarks/results/recovery-tune4.json`).
+
+### Trial 15: `heldout4` results (2026-11-30, scored once)
+
+Scored once after commit `5293141`. The round-3 system is from the pinned worktree at `d9b43c5`
+(`heldout4-round3.json`, `recovery-heldout4-round3.json`). 35 faults: 21 single and 14 in
+overlapping pairs, including 2 `stuck_partition`.
+
+| Metric | Target | Trial 15 primary | Round-3 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.94 (33 of 35) | 0.94 | Yes |
+| Alert precision | ≥ 0.85 | 0.851 | 0.817 | Yes, just |
+| False incidents per day | — | 0.29 | 0.29 | |
+| Top-3 root cause | ≥ 0.90 | 0.79 [0.64, 0.91] | 0.82 [0.70, 0.94] | **No** |
+| Top-1 root cause | — | 0.48 [0.30, 0.67] | 0.52 [0.36, 0.70] | |
+| `stuck_partition` ranked first | — | 1 of 2 | 1 of 2 | |
+| Valid recovery decisions (rule planner) | above always-escalate (0.74) | 0.80 | 0.74 | Yes |
+| Unwarranted changes | no more than round 3 (0) | 0 | 0 | Yes |
+| Prohibited plans | 0 | 0 | 0 | Yes |
+
+- **Alert precision meets its target, by a margin of 0.001.** The rise from 0.82 is about the size
+  the development sets predicted (0.785 to 0.845 on average). False incidents per day are
+  unchanged, so the gain comes from fewer redundant alerts inside real incidents and on the edges of
+  them.
+- **The planner passes its pre-registered test for the first time:** 28 of 35 valid, against 26 for
+  always-escalate and for the round-3 planner, with no unwarranted changes.
+- **Top-3 root cause misses the target, for both systems.** `heldout4` has more overlapping faults
+  (14, against 10 on `heldout3`), and overlapping pairs score 0.69 for both. Single faults: 0.85
+  (trial 15) and 0.90 (round 3).
+- **The trial 15 changes cost one root-cause ranking.** A post-hoc check (not part of the protocol)
+  found exactly one fault that changed: a `late_arrival` on `topic:orders`. Round 3 ranks it first;
+  trial 15 ranks it outside the top 3, behind `task:silver_payments`. It is likely that late
+  arrival makes batches small, so batch weighting quiets the orders profile alerts that pointed at
+  the source. This was not verified further, and nothing was changed after scoring.
+- Volume drops are still the weakest kind: 1 of 3 detected by both systems.
