@@ -352,6 +352,28 @@ def test_duplicates_absorbed_by_the_merge_are_monitored(
     assert [s.op for s in plan.steps] == [op]
 
 
+@pytest.mark.parametrize(
+    ("failing", "op"),
+    [
+        # Runs succeed and records still pile up unread: the next run will not clear them.
+        (False, "escalate"),
+        # The task crashed: it resumes from its checkpoint and works the backlog off.
+        (True, "none"),
+    ],
+)
+def test_an_ingest_task_that_lags_while_running_is_escalated(
+    idle: Simulation, failing: bool, op: str
+) -> None:
+    dag = idle.pipelines.dag
+    bronze = dag.task("ingest_inventory").outputs[0]
+    alerts = [alert(bronze, "consumer_lag", 5000, 0), alert(bronze, "records_polled", 10, 900, 2)]
+    if failing:
+        alerts.append(alert("task:ingest_inventory", "failed", 1, 0, 3))
+    suspect = Hypothesis("task:ingest_inventory", 1.0, 0.6, ("own consumer lag",))
+    plan = plan_recovery(incident(*alerts), [suspect], idle.declared_lineage(), idle.lakehouse, dag, idle.now)
+    assert [s.op for s in plan.steps] == [op]
+
+
 def test_a_rerun_is_dry_run_so_its_checks_fail_before_real_tables_change(tmp_path: Path) -> None:
     sim = simulation(tmp_path, faulty=False)
     try:

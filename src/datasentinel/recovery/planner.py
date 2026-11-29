@@ -6,6 +6,7 @@ whose effect it can verify; everything else is escalated with the evidence.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 
 import pyarrow.compute as pc
@@ -28,6 +29,10 @@ VALUE_SHAPE_PREFIX = "profile."
 INPUT_REJECTED = frozenset({"rows_quarantined", "quarantine_rate"})
 # A falling distinct ratio on bronze means repeated keys, which the silver merge collapses.
 REPEATED_KEYS_PREFIX = "profile.distinct_ratio."
+# Records an ingest task left unread on its topic (recorded on the bronze table it writes).
+CONSUMER_LAG = "consumer_lag"
+# A task's own run outcomes (recorded on ``task:<id>``).
+RUN_FAILED = frozenset({"failed", "attempts"})
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -223,6 +228,18 @@ def duplicates_absorbed(incident: DetectedIncident) -> bool:
     )
 
 
+def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequence[str]) -> bool:
+    """The task's records pile up unread on its topic while its runs do not fail.
+
+    After a crash the task resumes from its checkpoint and works the backlog off. A task that runs
+    and still leaves records unread (a stuck partition, a consumer that skips work) is already doing
+    what its next run would do, so the backlog does not clear by itself.
+    """
+    lagging = any(a.metric == CONSUMER_LAG and a.entity in outputs for a in incident.alerts)
+    failing = any(a.entity == f"task:{task_id}" and a.metric in RUN_FAILED for a in incident.alerts)
+    return lagging and not failing
+
+
 def plan_recovery(
     incident: DetectedIncident,
     hypotheses: list[Hypothesis],
@@ -270,6 +287,13 @@ def plan_recovery(
             now,
             evidence,
             f"{task_id} failed during the incident: recompute the dates it missed",
+        )
+    if lags_while_running(incident, task_id, task.outputs):
+        return _escalate(
+            incident,
+            f"{task_id} runs but leaves records on its topic unread: the backlog will not clear on "
+            f"its next run",
+            evidence,
         )
     # Ingest and silver tasks resume from their checkpoints on the next run: nothing to repair.
     return monitor_plan(incident, task_id, evidence)
