@@ -107,6 +107,35 @@ def test_incident_budget_raises_thresholds_across_all_series() -> None:
         early.fit(early_scores)
 
 
+def test_fixed_multiplier_keeps_only_the_stronger_alerts_and_survives_a_save() -> None:
+    rng = np.random.default_rng(5)
+    many = [make_series(seasonal(seed=i) * rng.uniform(0.8, 1.2), metric=f"m{i}") for i in range(20)]
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    loose = AlertEngine(("rolling_z",), calibration_end=cutoff)
+    strict = AlertEngine(("rolling_z",), calibration_end=cutoff, threshold_multiplier=1.5)
+    scored = loose.score(many)
+    loose.fit(scored)
+    strict.fit(scored)
+    assert strict.multiplier == 1.5
+    assert strict.budget_curve == {}
+    # Same calibration, so the stricter engine keeps exactly the alerts over 1.5x, rescaled.
+    expected = {a.alert_id: a.score / 1.5 for a in loose.alerts(scored) if a.score > 1.5}
+    got = {a.alert_id: a.score for a in strict.alerts(scored)}
+    assert got.keys() == expected.keys()
+    assert all(abs(got[k] - expected[k]) < 1e-9 for k in got)
+    restored = AlertEngine.from_state(strict.state())
+    assert restored.threshold_multiplier == 1.5
+    assert [a.alert_id for a in restored.alerts(scored)] == [a.alert_id for a in strict.alerts(scored)]
+    # A model saved before the option existed loads with none.
+    old = strict.state()
+    old.pop("threshold_multiplier")
+    assert AlertEngine.from_state(old).threshold_multiplier == 1.0
+    with pytest.raises(ValueError, match="not both"):
+        AlertEngine(("rolling_z",), calibration_end=cutoff, incidents_per_day=0.5, threshold_multiplier=2.0)
+    with pytest.raises(ValueError, match="positive"):
+        AlertEngine(("rolling_z",), calibration_end=cutoff, threshold_multiplier=0.0)
+
+
 def test_engine_requires_fit_and_valid_votes() -> None:
     with pytest.raises(ValueError, match="min_votes"):
         AlertEngine(("robust_z",), calibration_end=T0, min_votes=2)
@@ -178,6 +207,23 @@ def test_rca_blames_a_failing_task_over_its_source() -> None:
     top = rank_root_causes(incident, LINEAGE, "evidence")[0]
     assert top.node == "task:silver_orders"
     assert any("own failures" in e for e in top.evidence)
+
+
+def test_rca_blames_the_consumer_when_its_topic_lags() -> None:
+    # A stuck partition: fewer rows land in bronze while records pile up unread on the topic.
+    incident = group_alerts(
+        [
+            alert("bronze.orders_raw", "consumer_lag", 1, 9),
+            alert("bronze.orders_raw", "records_polled", 1),
+            alert("silver.orders", "rows_valid", 2),
+        ],
+        LINEAGE,
+    )[0]
+    ranked = rank_root_causes(incident, LINEAGE, "evidence")
+    assert ranked[0].node == "task:ingest_orders"
+    assert any("consumer lag" in e for e in ranked[0].evidence)
+    topic = next(h for h in ranked if h.node == "topic:orders")
+    assert not any("healthy ingest" in e for e in topic.evidence)
 
 
 def test_rca_blames_compute_when_many_tasks_slow_down() -> None:

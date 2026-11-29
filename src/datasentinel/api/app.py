@@ -24,7 +24,13 @@ from datasentinel.api.security import Caller, KeyRing, RateLimiter, Role, requir
 from datasentinel.core.clock import SystemClock
 from datasentinel.core.config import Settings
 from datasentinel.core.metrics import Telemetry
-from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
+from datasentinel.detection import (
+    PRIMARY_DETECTORS,
+    PRIMARY_INCIDENTS_PER_DAY,
+    PRIMARY_THRESHOLD_MULTIPLIER,
+    AlertEngine,
+    load_series,
+)
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
@@ -74,7 +80,10 @@ class Platform:
             }
         calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
         engine = AlertEngine(
-            PRIMARY_DETECTORS, calibration_end=calibration_end, incidents_per_day=PRIMARY_INCIDENTS_PER_DAY
+            PRIMARY_DETECTORS,
+            calibration_end=calibration_end,
+            incidents_per_day=PRIMARY_INCIDENTS_PER_DAY,
+            threshold_multiplier=PRIMARY_THRESHOLD_MULTIPLIER,
         )
         engine.fit(engine.score(series))
         return engine, {"source": "fitted on request", "version": None, "fingerprint": None}

@@ -203,11 +203,20 @@ def _evaluate_agents(args: argparse.Namespace) -> int:
         client,
         limit=args.limit,
         calibration_days=args.calibration_days,
+        threshold_multiplier=_multiplier(args),
     )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
     return 0
+
+
+def _multiplier(args: argparse.Namespace) -> float:
+    """The threshold multiplier given on the command line, else the frozen primary's."""
+    from datasentinel.detection import PRIMARY_THRESHOLD_MULTIPLIER  # noqa: PLC0415
+
+    value = getattr(args, "threshold_multiplier", None)
+    return PRIMARY_THRESHOLD_MULTIPLIER if value is None else float(value)
 
 
 def _evaluate_recovery(args: argparse.Namespace) -> int:
@@ -224,6 +233,7 @@ def _evaluate_recovery(args: argparse.Namespace) -> int:
         calibration_days=args.calibration_days,
         planner=args.planner,
         client=client,
+        threshold_multiplier=_multiplier(args),
     )
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
@@ -306,6 +316,12 @@ def _add_scoring_parsers(sub: Any) -> None:
             scoring.add_argument("--limit", type=int)
         if name == "evaluate-recovery":
             scoring.add_argument("--planner", choices=("rule", "llm"), default="rule")
+        if name in ("evaluate-agents", "evaluate-recovery"):
+            scoring.add_argument(
+                "--threshold-multiplier",
+                type=float,
+                help="fixed platform-wide threshold multiplier (default: the frozen primary's)",
+            )
         scoring.add_argument("--calibration-days", type=int, default=14)
         if name == "evaluate":
             scoring.add_argument(

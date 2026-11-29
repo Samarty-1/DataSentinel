@@ -15,6 +15,11 @@ the calibration window within that budget. The estimate is leave-one-day-out: ea
 day is judged against thresholds fitted on the other days, so it is out of sample. Incidents are
 approximated as time clusters of alerts (gap at most ``incident_gap``); grouping by lineage splits
 some clusters, so the estimate is a lower bound on what grouping would produce.
+
+On the tune campaigns that estimate came out about twice the false-incident rate measured after the
+warm-up (trial 14): the warm-up is noisier than what follows, and three weeks hold too few false
+incidents to estimate a rate of a few per week. ``threshold_multiplier`` instead fixes the
+platform-wide multiplier, chosen on labelled tune campaigns like the detector itself.
 """
 
 from __future__ import annotations
@@ -42,6 +47,8 @@ PRIMARY_DETECTORS: tuple[str, ...] = ("rolling_z",)
 # Platform-wide false-incident budget of the primary configuration (None: per-series budget only).
 # No budgeted config reached the 0.90 recall gate on tune2, so the primary has none.
 PRIMARY_INCIDENTS_PER_DAY: float | None = None
+# Fixed platform-wide threshold multiplier of the primary configuration (1.0: none).
+PRIMARY_THRESHOLD_MULTIPLIER: float = 1.0
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
 
@@ -111,10 +118,15 @@ class AlertEngine:
         min_votes: int = 1,
         incidents_per_day: float | None = None,
         incident_gap: timedelta = timedelta(hours=3),
+        threshold_multiplier: float = 1.0,
     ) -> None:
         unknown = set(detectors) - set(DETECTORS)
         if unknown:
             raise ValueError(f"unknown detectors {sorted(unknown)}")
+        if threshold_multiplier <= 0:
+            raise ValueError("threshold_multiplier must be positive")
+        if incidents_per_day is not None and threshold_multiplier != 1.0:
+            raise ValueError("set an incident budget or a fixed threshold multiplier, not both")
         if not 1 <= min_votes <= len(detectors):
             raise ValueError("min_votes must be between 1 and the number of detectors")
         self.detectors = list(detectors)
@@ -124,6 +136,7 @@ class AlertEngine:
         self.per_series = per_series
         self.min_votes = min_votes
         self.incidents_per_day = incidents_per_day
+        self.threshold_multiplier = threshold_multiplier
         self.incident_gap_hours = int(incident_gap.total_seconds() // 3600)
         self.calibrations: dict[str, Calibration] = {}
         # Scale floor per series, from its calibration window; kept so a saved model scores the same.
@@ -147,7 +160,7 @@ class AlertEngine:
     def fit(self, scored: Sequence[ScoredSeries]) -> None:
         cutoff = pd.Timestamp(self.calibration_end)
         self.calibrations = self._calibrate(scored, lambda item: np.asarray(item.series.index < cutoff))
-        self.multiplier = 1.0
+        self.multiplier = self.threshold_multiplier
         self.budget_curve = {}
         if self.incidents_per_day is not None:
             self.multiplier = self._incident_multiplier(scored, cutoff, self.incidents_per_day)
@@ -164,6 +177,7 @@ class AlertEngine:
             "per_series": self.per_series,
             "false_alerts_per_series_day": self.false_alerts_per_series_day,
             "incidents_per_day": self.incidents_per_day,
+            "threshold_multiplier": self.threshold_multiplier,
             "incident_gap_hours": self.incident_gap_hours,
             "calibration_end": self.calibration_end.isoformat(),
             "multiplier": self.multiplier,
@@ -188,6 +202,8 @@ class AlertEngine:
             min_votes=state["min_votes"],
             incidents_per_day=state["incidents_per_day"],
             incident_gap=timedelta(hours=state["incident_gap_hours"]),
+            # Models saved before the option existed had none.
+            threshold_multiplier=float(state.get("threshold_multiplier", 1.0)),
         )
         engine.multiplier = float(state["multiplier"])
         engine.floors = {(e, m): float(v) for e, m, v in state["floors"]}

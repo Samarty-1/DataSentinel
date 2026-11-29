@@ -23,6 +23,7 @@ from datasentinel.core.config import Settings
 from datasentinel.detection import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
+    PRIMARY_THRESHOLD_MULTIPLIER,
     AlertEngine,
     Series,
     load_series,
@@ -60,7 +61,9 @@ class Loaded:
     calibration_end: Any
 
 
-def _load(ref: CampaignRef, detectors: tuple[str, ...], incidents_per_day: float | None) -> Loaded:
+def _load(
+    ref: CampaignRef, detectors: tuple[str, ...], incidents_per_day: float | None, multiplier: float
+) -> Loaded:
     settings = Settings(data_dir=ref.data_dir)
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(ref.truth)
@@ -70,7 +73,12 @@ def _load(ref: CampaignRef, detectors: tuple[str, ...], incidents_per_day: float
         calibration_end = index[0].to_pydatetime() + timedelta(days=ref.calibration_days)
         eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
         lineage = observed_lineage(store.runs(), CONSUMERS)
-        engine = AlertEngine(detectors, calibration_end=calibration_end, incidents_per_day=incidents_per_day)
+        engine = AlertEngine(
+            detectors,
+            calibration_end=calibration_end,
+            incidents_per_day=incidents_per_day,
+            threshold_multiplier=multiplier,
+        )
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)
@@ -178,14 +186,16 @@ def evaluate_research(
     *,
     detectors: tuple[str, ...] = PRIMARY_DETECTORS,
     incidents_per_day: float | None = PRIMARY_INCIDENTS_PER_DAY,
+    threshold_multiplier: float = PRIMARY_THRESHOLD_MULTIPLIER,
 ) -> dict[str, Any]:
-    loaded_train = [_load(r, detectors, incidents_per_day) for r in train]
-    loaded_test = _load(test, detectors, incidents_per_day)
+    loaded_train = [_load(r, detectors, incidents_per_day, threshold_multiplier) for r in train]
+    loaded_test = _load(test, detectors, incidents_per_day, threshold_multiplier)
     return {
         "train": [str(r.data_dir) for r in train],
         "test": str(test.data_dir),
         "detectors": list(detectors),
         "incidents_per_day": incidents_per_day,
+        "threshold_multiplier": threshold_multiplier,
         "learned_rca": _learned_rca(loaded_train, loaded_test),
         "failure_prediction": _failure(loaded_train, loaded_test),
         "causal_discovery": {str(c.ref.data_dir): _causal(c) for c in [*loaded_train, loaded_test]},

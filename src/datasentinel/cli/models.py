@@ -20,6 +20,11 @@ def add_parser(sub: Any) -> None:
     fit.add_argument("--calibration-days", type=int, default=14)
     fit.add_argument("--detectors", help="comma-separated (default: the frozen primary)")
     fit.add_argument("--incidents-per-day", type=float, help="platform-wide false-incident budget")
+    fit.add_argument(
+        "--threshold-multiplier",
+        type=float,
+        help="fixed platform-wide threshold multiplier (default: the frozen primary's, without a budget)",
+    )
     fit.add_argument("--description", default="")
 
     listing = actions.add_parser("list", help="list versions, stages and transitions")
@@ -92,7 +97,12 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: Any, name: str) -> int:
-    from datasentinel.detection import PRIMARY_DETECTORS, AlertEngine, load_series  # noqa: PLC0415
+    from datasentinel.detection import (  # noqa: PLC0415
+        PRIMARY_DETECTORS,
+        PRIMARY_THRESHOLD_MULTIPLIER,
+        AlertEngine,
+        load_series,
+    )
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
 
     detectors = tuple(args.detectors.split(",")) if args.detectors else PRIMARY_DETECTORS
@@ -105,15 +115,22 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
         print("no metrics recorded yet")
         return 1
     calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=args.calibration_days)
+    multiplier = args.threshold_multiplier
+    if multiplier is None:
+        multiplier = 1.0 if args.incidents_per_day is not None else PRIMARY_THRESHOLD_MULTIPLIER
     params = {
         "detectors": list(detectors),
         "calibration_days": args.calibration_days,
         "incidents_per_day": args.incidents_per_day,
+        "threshold_multiplier": multiplier,
     }
     data = {"data_dir": str(settings.data_dir), "series": len(series), "calibration_end": calibration_end}
     with tracker.run("detector-fit", ",".join(detectors), params, data) as tracked:
         engine = AlertEngine(
-            detectors, calibration_end=calibration_end, incidents_per_day=args.incidents_per_day
+            detectors,
+            calibration_end=calibration_end,
+            incidents_per_day=args.incidents_per_day,
+            threshold_multiplier=multiplier,
         )
         engine.fit(engine.score(series))
         tracked.log_metrics(multiplier=engine.multiplier, budget_curve=engine.budget_curve)
