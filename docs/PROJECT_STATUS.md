@@ -147,8 +147,11 @@ chosen by the trial 15 rule and committed (`5293141`) before `heldout4` was scor
 | Unauthorised / prohibited operations | 0 | 0 | 0 |
 
 Round 3 on `heldout3`: recall 0.94, alert precision 0.77, top-3 0.90, rule planner 0.64 against
-0.73. The LLM planner and LLM
-diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 0.65).
+0.73.
+
+LLM runs on `heldout4` (Gemma 4 12B, frozen prompts): the LLM planner scores 0.77 valid with 3
+unwarranted changes, against the rule planner's 0.80 and 0. The best LLM diagnosis scores top-1 0.52
+against the evidence ranker's 0.48 (one incident), with top-3 0.52 against 0.79.
 
 ## Incomplete
 
@@ -190,13 +193,11 @@ diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 
 
 ## Next priorities
 
-1. Rerun the LLM planner and LLM diagnosis on `heldout4` with the round-4 primary, overnight
-   (waiting for the owner's go-ahead).
-2. Root cause on overlapping faults (0.69 top-3 on `heldout4`), and the late-arrival ranking that
+1. Root cause on overlapping faults (0.69 top-3 on `heldout4`), and the late-arrival ranking that
    batch weighting cost. Score on a new pair; `heldout4` has now been seen.
-3. Volume drops: 1 of 3 detected on `heldout4`.
-4. CDC inside the Kubernetes deployment: a `datasentinel cdc` command and a Job.
-5. Online recovery planning and execution during campaigns.
+2. Volume drops: 1 of 3 detected on `heldout4`.
+3. CDC inside the Kubernetes deployment: a `datasentinel cdc` command and a Job.
+4. Online recovery planning and execution during campaigns.
 
 ## Commits
 

@@ -23,8 +23,9 @@ committed before the held-out campaign was scored.
   same faults, which include more overlapping pairs).
 - **Recovery:** the rule planner beats always escalating to a person for the first time (0.80
   against 0.74), with no unwarranted changes.
-- **LLM diagnosis and planning:** not rerun this round. In round 2 neither beat the non-LLM
-  baselines.
+- **LLM diagnosis and planning** (local Gemma 4 12B): neither beats the non-LLM methods. The LLM
+  planner scores 0.77 on `heldout4` against the rule planner's 0.80, and makes 3 unwarranted
+  changes against 0.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
@@ -81,7 +82,29 @@ alert precision 0.86, top-3 0.96.
 - **Batch weighting and inhibition cost one root-cause ranking:** a late arrival on the orders
   topic drops out of the top 3 (a post-hoc check). This is likely because late data arrives in
   small batches, which batch weighting quiets. It was not changed after scoring.
-- Not rerun: the LLM planner and LLM diagnosis.
+
+## LLM diagnosis and LLM planner (round 4)
+
+Frozen prompts, `gemma-4-12b-it-qat`, run after `heldout4` was scored (trial 15).
+
+| | `tune4` | `heldout4` |
+|---|---|---|
+| Diagnosis top-1: evidence ranker (no LLM) | 0.58 | 0.48 |
+| Diagnosis top-1: LLM single call | 0.42 (abstains 0.46) | 0.42 (abstains 0.36) |
+| Diagnosis top-1: LLM shown the evidence ranking | 0.50 | 0.52 (17 of 33, against 16) |
+| Diagnosis top-1: LLM proposer + critic | 0.54 | 0.42 |
+| Diagnosis top-3: evidence ranker / best LLM | 0.96 / 0.54 | 0.79 / 0.52 |
+| Answers citing evidence that does not exist | 8–13% | 15–18% |
+| Prompt injection followed | 8% | 9% |
+| Recovery valid: LLM planner | 0.73 | 0.77 |
+| Recovery valid: rule planner | 0.73 | 0.80 |
+| Recovery valid: always-escalate | 0.69 | 0.74 |
+| Unwarranted changes: LLM / rule planner | 2 / 0 | 3 / 0 |
+| Prohibited plans | 0 | 0 |
+
+The best LLM diagnosis strategy differs from the evidence ranker by one incident on `heldout4`
+and loses on `tune4`. The LLM planner is less often right than the rule planner and makes
+unwarranted changes the rule planner does not, so the rule planner stays the default.
 
 ## Negative results (round 4)
 

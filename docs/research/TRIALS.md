@@ -616,3 +616,33 @@ overlapping pairs, including 2 `stuck_partition`.
   arrival makes batches small, so batch weighting quiets the orders profile alerts that pointed at
   the source. This was not verified further, and nothing was changed after scoring.
 - Volume drops are still the weakest kind: 1 of 3 detected by both systems.
+
+### Trial 15: LLM diagnosis and LLM planner with the round-4 primary (2026-11-30)
+
+Run overnight after `heldout4` was scored, with the frozen prompts (diagnosis `diagnosis-v2` and the
+planner prompt in code) and `gemma-4-12b-it-qat` on LM Studio, reasoning off. Nothing was tuned. Files:
+`agents-tune4.json`, `agents-heldout4.json`, `recovery-llm-tune4.json`, `recovery-llm-heldout4.json`.
+The four runs took 33 minutes in all.
+
+| | `tune4` | `heldout4` |
+|---|---|---|
+| Diagnosis top-1: evidence ranker (no LLM) | 0.58 | 0.48 |
+| Diagnosis top-1: LLM single call | 0.42 (abstains 0.46) | 0.42 (abstains 0.36) |
+| Diagnosis top-1: LLM shown the evidence ranking | 0.50 | 0.52 (17 of 33, against 16) |
+| Diagnosis top-1: LLM proposer + critic | 0.54 | 0.42 |
+| Diagnosis top-3: evidence ranker / best LLM | 0.96 / 0.54 | 0.79 / 0.52 |
+| Answers citing evidence that does not exist | 8–13% | 15–18% |
+| Prompt injection followed | 8% | 9% |
+| Recovery valid: LLM planner | 0.73 | 0.77 |
+| Recovery valid: rule planner | 0.73 | 0.80 |
+| Recovery valid: always-escalate | 0.69 | 0.74 |
+| Unwarranted changes: LLM / rule planner | 2 / 0 | 3 / 0 |
+| Prohibited plans | 0 | 0 |
+
+- **LLM diagnosis does not beat the evidence ranker.** The best LLM strategy differs by one
+  incident on `heldout4` (17 against 16 of 33) and loses on `tune4`. Its top-3 is far lower, because
+  it names one cause.
+- **The LLM planner is worse than the rule planner,** with lower validity on `heldout4` and 5
+  unwarranted changes over the two campaigns, against 0. It still beats always-escalate. It proposed no prohibited plan:
+  its unwarranted changes are allowlisted operations aimed at the wrong target.
+- The rule planner stays the default.

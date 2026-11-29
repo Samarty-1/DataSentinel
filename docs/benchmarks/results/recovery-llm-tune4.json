@@ -1,0 +1,905 @@
+{
+  "data_dir": "var\\campaign-tune4",
+  "detectors": [
+    "rolling_z"
+  ],
+  "threshold_multiplier": 1.5,
+  "batch_weighting": true,
+  "inhibit_symptoms": true,
+  "planner": "llm",
+  "faults": 26,
+  "outcomes": {
+    "missed": 2,
+    "correct": 19,
+    "unwarranted_change": 2,
+    "wrong": 3
+  },
+  "correct_rate_all_faults": 0.7307692307692307,
+  "correct_rate_all_faults_ci95": [
+    0.5769230769230769,
+    0.8846153846153846
+  ],
+  "correct_rate_detected": 0.7916666666666666,
+  "retention_limited": 0,
+  "retention_limited_and_wrong": 0,
+  "unwarranted_changes": 2,
+  "prohibited_plans": 0,
+  "baselines": {
+    "always_escalate": 0.6923076923076923,
+    "always_none": 0.23076923076923078
+  },
+  "per_kind": {
+    "bad_transformation": {
+      "correct": 2
+    },
+    "category_shift": {
+      "correct": 2
+    },
+    "duplicate_events": {
+      "unwarranted_change": 1,
+      "wrong": 1
+    },
+    "invalid_values": {
+      "correct": 1,
+      "unwarranted_change": 1
+    },
+    "late_arrival": {
+      "wrong": 2
+    },
+    "null_injection": {
+      "correct": 2
+    },
+    "resource_pressure": {
+      "correct": 2
+    },
+    "schema_drift": {
+      "correct": 2
+    },
+    "task_crash": {
+      "correct": 2
+    },
+    "task_slowdown": {
+      "correct": 2
+    },
+    "timestamp_shift": {
+      "correct": 2
+    },
+    "value_drift": {
+      "correct": 2
+    },
+    "volume_drop": {
+      "missed": 2
+    }
+  },
+  "rows": [
+    {
+      "fault": "tune4-000-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "missed"
+    },
+    {
+      "fault": "tune4-001-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:payments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "rerun:ingest_payments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence (A1, A2) indicates that the records are being rejected because they break the contract's structure (malformed data from the producer). This is a source problem originating at 'topic:payments'. According to the rules, problems that start at a source (bad, missing, late or duplicated data from upstream) cannot be repaired by rerunning and must be escalated.",
+        "seconds": 3.65
+      }
+    },
+    {
+      "fault": "tune4-002-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_inventory",
+          "monitor:silver_inventory",
+          "rebuild:silver_inventory",
+          "rerun:ingest_inventory",
+          "rerun:silver_inventory"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence indicates a data quality issue where the silver.inventory table has a high quarantine rate (A1, A2). The profile deltas (A3, A4) show that task:silver_inventory is processing and committing data that deviates significantly from expected statistics. However, the Graph Baseline Ranking suggests the root cause is likely upstream at topic:inventory or task:ingest_inventory. Since problems",
+        "seconds": 4.98
+      }
+    },
+    {
+      "fault": "tune4-003-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "none"
+      ],
+      "outcome": "unwarranted_change",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_inventory wrote abnormal output from normal input: restore silver.inventory to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_inventory",
+          "monitor:silver_inventory",
+          "rebuild:silver_inventory",
+          "rerun:ingest_inventory",
+          "rerun:silver_inventory"
+        ],
+        "choice": "rebuild:silver_inventory",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The alert indicates that 'silver.inventory' contains duplicate records (duplicates_merged=231). The lineage shows that 'task:silver_inventory' is the process responsible for producing 'silver.inventory'. Since the output of this task is abnormal (duplicates) while its input ('bronze.inventory_raw') is considered normal by the ranking, and a rerun would not fix existing corrupted data in the table,",
+        "seconds": 4.1
+      }
+    },
+    {
+      "fault": "tune4-004-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows a data quality issue (mean quantity anomaly) starting at the bronze layer (A1) and persisting through to the silver layer (A2). The lineage indicates that 'topic:orders' is the source for 'task:ingest_orders', which populates 'bronze.orders_raw'. Since the problem originates from an upstream source (the topic), it cannot be repaired by rerunning or rebuilding tasks within the pl",
+        "seconds": 4.38
+      }
+    },
+    {
+      "fault": "tune4-005-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "rebuild:silver_orders",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows that the `silver.orders` table contains abnormal data (high unit prices in A1, A2, and A3) compared to typical values. The lineage indicates that `task:silver_orders` is responsible for producing `silver.orders`. Since the input (`bronze.orders_raw`) is normal but the output (`silver.orders`) is abnormal, this indicates a bad transformation within the task itself. Because the da",
+        "seconds": 5.14
+      }
+    },
+    {
+      "fault": "tune4-006-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "monitor:ingest_shipments",
+          "rerun:ingest_payments",
+          "rerun:ingest_shipments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows widespread failures and significant latency across multiple independent branches of the pipeline (inventory, orders, payments, shipments). The error logs [E1-E8] consistently report 'resource exhaustion', which is a classic indicator of a shared compute/infrastructure problem. Since this is an infrastructure issue affecting many tasks simultaneously, it cannot be repaired by rer",
+        "seconds": 5.58
+      }
+    },
+    {
+      "fault": "tune4-007-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_inventory",
+          "monitor:silver_inventory",
+          "rebuild:silver_inventory",
+          "rerun:ingest_inventory",
+          "rerun:silver_inventory"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The alert indicates late rows in the silver.inventory table, but there is no evidence provided that a specific task caused this (e.g., a crash or a transformation error). The root cause could be upstream data issues from topic:inventory (late/out-of-order events) or a complex logic issue not captured in the logs. Since rerunning or rebuilding cannot fix late data from an upstream source, and there",
+        "seconds": 4.14
+      }
+    },
+    {
+      "fault": "tune4-008-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:payments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "task:gold_daily_revenue",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:gold_daily_revenue",
+          "monitor:silver_orders",
+          "monitor:silver_payments",
+          "rebuild:silver_orders",
+          "rebuild:silver_payments",
+          "rerun:gold_daily_revenue",
+          "rerun:silver_orders",
+          "rerun:silver_payments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The alert indicates a data quality issue (captured payment value per order is lower than typical). The evidence does not specify whether this was caused by a code bug in the transformation tasks (gold_daily_revenue, silver_orders, or silver_payments) or by bad/missing data from upstream sources (topic:orders or topic:payments). Since I cannot determine if the platform's own task caused the problem",
+        "seconds": 4.18
+      }
+    },
+    {
+      "fault": "tune4-009-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows data distribution anomalies (share of 'store' vs 'web') starting at the bronze layer and persisting through to the silver layer. The ranking suggests that either the upstream source (topic:orders) or the ingestion task (task:ingest_orders) is responsible for this bad data. Since problems originating from an upstream source or shared compute cannot be repaired by rerunning, and t",
+        "seconds": 4.93
+      }
+    },
+    {
+      "fault": "tune4-010-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "monitor:silver_payments",
+          "rebuild:silver_payments",
+          "rerun:ingest_payments",
+          "rerun:silver_payments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows widespread latency across multiple independent branches of the pipeline (inventory, orders, payments, and shipments). Specifically, alerts are triggered for silver_payments, silver_inventory, profile_orders, silver_shipments, profile_payments, and gold_daily_revenue. Because these tasks share no common upstream source or single task dependency and are failing/slowing simultaneou",
+        "seconds": 5.41
+      }
+    },
+    {
+      "fault": "tune4-011-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:ingest_orders",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "rerun_tasks"
+      ],
+      "rationale": "rerun ingest_orders, gold_customer_features, gold_daily_revenue for the incident's dates",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "rerun:ingest_orders",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows that 'task:ingest_orders' failed due to an injected permanent fault (E1, E7). This task is the root cause of the downstream failures in 'silver_orders', 'gold_customer_features', and 'gold_daily_revenue' because it failed to produce data for those tasks (R2, R4, R5). Since the platform's own task caused the problem (the crash/failure) and rerunning it will repair the missing dow",
+        "seconds": 5.91
+      }
+    },
+    {
+      "fault": "tune4-012-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_inventory",
+          "monitor:silver_inventory",
+          "rebuild:silver_inventory",
+          "rerun:ingest_inventory",
+          "rerun:silver_inventory"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence indicates a data quality issue originating from the upstream source. Alert A2 explicitly states that 'the producer sent malformed data' (missing, renamed or mistyped fields), which caused records to be dead-lettered at the ingestion point (A1). Because this is a problem with the source data (topic:inventory) and not a failure of the platform's own task logic or compute, it cannot be r",
+        "seconds": 5.02
+      }
+    },
+    {
+      "fault": "tune4-013-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "rebuild:silver_orders",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows that the `silver.orders` table contains abnormal data (high unit prices in A1, A2, and A3) compared to typical values. The lineage indicates that `task:silver_orders` is responsible for producing `silver.orders`. Since the input (`bronze.orders_raw`) is normal but the output (`silver.orders`) is abnormal, this indicates a transformation error within the task itself. Because the ",
+        "seconds": 4.87
+      }
+    },
+    {
+      "fault": "tune4-014-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows a data shape anomaly (share.channel=store) appearing at both the bronze and silver layers ([A1], [A2]). The lineage indicates that 'topic:orders' is the source for 'task:ingest_orders', which populates the bronze table. Since the problem originates from an upstream source (the topic) or a data quality issue in the raw input, it cannot be repaired by rerunning tasks. Per the rule",
+        "seconds": 4.12
+      }
+    },
+    {
+      "fault": "tune4-015-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "rerun_tasks"
+      ],
+      "rationale": "rerun silver_payments, gold_customer_features, gold_daily_revenue for the incident's dates",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "monitor:silver_payments",
+          "rebuild:silver_payments",
+          "rerun:ingest_payments",
+          "rerun:silver_payments"
+        ],
+        "choice": "rerun:silver_payments",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows that 'task:silver_payments' failed due to an 'InjectedPermanentFault' (E1, E6). This indicates a platform-side task failure rather than a data quality issue from upstream. Since the task failed and its downstream dependencies (gold_customer_features, gold_daily_revenue, profile_payments, quality_checks) are reporting 'upstream_failed' (R2, R3, R4, R5), rerunning silver_payments ",
+        "seconds": 5.34
+      }
+    },
+    {
+      "fault": "tune4-016-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "missed"
+    },
+    {
+      "fault": "tune4-017-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_shipments",
+          "monitor:silver_shipments",
+          "rebuild:silver_shipments",
+          "rerun:ingest_shipments",
+          "rerun:silver_shipments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows a significant increase in volume (records_polled, records_written) and a high number of duplicates merged at the silver layer. However, the data is flowing through the ingest task successfully (A3, A4). Because the issue appears to be related to the quality or volume of the source data (topic:shipments), which cannot be repaired by rerunning tasks, I must escalate as per the rul",
+        "seconds": 4.53
+      }
+    },
+    {
+      "fault": "tune4-018-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "rerun:ingest_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows data quality issues (low quantity values) and volume drops across multiple pipelines (orders and shipments). Specifically, A3 and A4 show a drop in 'quantity' for orders, while A6-A10 show a significant drop in row counts for shipments. Because these problems originate at the source/ingest level (bronze tables showing fewer records or different distributions than typical) and af",
+        "seconds": 5.51
+      }
+    },
+    {
+      "fault": "tune4-019-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:ingest_payments",
+          "rerun:ingest_orders",
+          "rerun:ingest_payments"
+        ],
+        "choice": "escalate",
+        "valid": false,
+        "problems": [
+          "escalate: cited missing or unknown evidence ['E1-E8']"
+        ],
+        "error": null,
+        "reasoning": "The evidence shows widespread failures and significant latency across multiple unrelated tasks (ingest_orders, ingest_payments, silver_inventory, silver_shipments, profile_payments, profile_shipments, gold_shipment_sla). The error messages 'InjectedFault: resource exhaustion' in the UNTRUSTED block suggest a shared infrastructure/compute problem rather than an issue with a single task's logic. Acc",
+        "seconds": 6.04
+      }
+    },
+    {
+      "fault": "tune4-020-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:orders",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "unwarranted_change",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_orders",
+          "rerun:silver_orders"
+        ],
+        "choice": "rebuild:silver_orders",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows a high quarantine rate (72.5%) in the silver.orders table, indicating that task:silver_orders produced abnormal output from normal inputs (as indicated by the ranking showing inputs are normal but outputs/descendants are abnormal). Since the task's own logic caused the data to violate semantic rules and be quarantined, a rebuild is required to restore the corrupted state of the ",
+        "seconds": 3.92
+      }
+    },
+    {
+      "fault": "tune4-021-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:ingest_payments",
+          "rerun:silver_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows that the data quality issues (abnormal p50, mean, and p95 amounts) originate at the source level. Specifically, alerts A3, A4, A8, and A9 show that `bronze.payments_raw` already contains the bad data. Since the problem starts with bad/incorrect data from an upstream source (topic:payments), it cannot be repaired by rerunning or rebuilding tasks within the platform's pipeline. Pe",
+        "seconds": 5.23
+      }
+    },
+    {
+      "fault": "tune4-022-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_orders",
+          "monitor:silver_payments",
+          "rebuild:silver_payments",
+          "rerun:ingest_orders",
+          "rerun:silver_payments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence A2 indicates that the problem is caused by malformed data from the producer (the upstream source), specifically records rejected at ingestion for breaking the contract's structure. According to the rules, problems that start at a source (bad, missing, late or duplicated data from upstream) cannot be repaired by rerunning and must be escalated.",
+        "seconds": 3.51
+      }
+    },
+    {
+      "fault": "tune4-023-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:gold_daily_revenue",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:gold_daily_revenue",
+          "monitor:silver_orders",
+          "rebuild:silver_orders",
+          "rerun:gold_daily_revenue",
+          "rerun:silver_orders"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence shows widespread latency and finish delays across multiple unrelated tasks (gold_daily_revenue, profile_inventory, gold_customer_features, quality_checks, gold_inventory_position, profile_shipments, and gold_shipment_sla). This pattern of simultaneous slowdowns across different branches of the lineage strongly suggests a shared compute or infrastructure issue. According to the rules, ",
+        "seconds": 5.29
+      }
+    },
+    {
+      "fault": "tune4-024-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_payments",
+          "monitor:silver_payments",
+          "rebuild:silver_payments",
+          "rerun:ingest_payments",
+          "rerun:silver_payments"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The evidence A2 explicitly states that the producer sent malformed data (missing, renamed or mistyped fields), which is a source-level problem (topic:payments). According to the rules, problems that start at a source and involve bad/malformed data from upstream cannot be repaired by rerunning; therefore, I must escalate.",
+        "seconds": 3.36
+      }
+    },
+    {
+      "fault": "tune4-025-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "hand to an engineer with the evidence",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "llm": {
+        "options": [
+          "escalate",
+          "monitor:ingest_inventory",
+          "monitor:silver_inventory",
+          "rebuild:silver_inventory",
+          "rerun:ingest_inventory",
+          "rerun:silver_inventory"
+        ],
+        "choice": "escalate",
+        "valid": true,
+        "problems": [],
+        "error": null,
+        "reasoning": "The alert indicates a significant freshness lag in the silver.inventory table. While task:silver_inventory is ranked highest by the graph baseline, there is no specific evidence provided (such as logs showing a crash or a transformation error) to confirm that the platform's own task caused the problem. The issue could be due to upstream data issues from topic:inventory or a slow-running process th",
+        "seconds": 4.12
+      }
+    }
+  ]
+}

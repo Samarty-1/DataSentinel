@@ -50,7 +50,8 @@ Held-out results, with bootstrap 95% intervals:
 | Unseen fault kind ranked first | — | 1 of 2 | |
 | Recovery decision valid | above "always escalate" | rule planner 0.80, "always escalate" 0.74 | met |
 | Unauthorised recovery operations | 0 | 0 | met |
-| LLM diagnosis (Gemma 4 12B, local; round 2) | — | top-1 0.36–0.47 vs 0.44 for the evidence ranker | no gain |
+| LLM diagnosis (Gemma 4 12B, local) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
+| LLM recovery planner | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
 
 Negative results are reported alongside the positive ones:
