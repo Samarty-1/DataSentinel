@@ -59,21 +59,31 @@ def pair(tmp_path: Path) -> Iterator[tuple[Simulation, Simulation]]:
     broken.close()
 
 
-def incident() -> DetectedIncident:
-    ts = FAULT[0] + timedelta(hours=1)
-    alert = Alert(
-        alert_id="a1",
-        entity="gold.daily_revenue",
-        metric="rows_written",
-        ts=ts,
-        value=1,
-        expected=1,
+def alert(entity: str, metric: str, value: float = 1.0, expected: float = 1.0, n: int = 1) -> Alert:
+    return Alert(
+        alert_id=f"a{n}",
+        entity=entity,
+        metric=metric,
+        ts=FAULT[0] + timedelta(hours=1),
+        value=value,
+        expected=expected,
         score=9,
         detector="t",
         severity=Severity.CRITICAL,
         message="",
     )
-    return DetectedIncident("inc-1", (alert,))
+
+
+def incident(*alerts: Alert) -> DetectedIncident:
+    """Defaults to what a bad transformation of silver.orders leaves: its committed prices moved."""
+    return DetectedIncident(
+        "inc-1",
+        alerts
+        or (
+            alert("silver.orders", "profile.mean.unit_price", 450.0, 45.0),
+            alert("gold.daily_revenue", "revenue_per_unit", 400.0, 40.0, n=2),
+        ),
+    )
 
 
 def test_closed_loop_restores_gold_to_the_fault_free_result(pair: tuple[Simulation, Simulation]) -> None:
@@ -243,3 +253,91 @@ def test_emergency_stop_halts_and_lease_blocks_concurrent_plans(tmp_path: Path) 
         assert "emergency stop" in (stopped.error or "")
     finally:
         sim.close()
+
+
+@pytest.fixture
+def idle(tmp_path: Path) -> Iterator[Simulation]:
+    sim = simulation(tmp_path, faulty=False)
+    yield sim
+    sim.close()
+
+
+SILVER_SUSPECT = Hypothesis(
+    "task:silver_orders", 1.0, 0.8, ("inputs normal, outputs or descendants abnormal",)
+)
+
+
+@pytest.mark.parametrize(
+    ("alerts", "reason"),
+    [
+        # Invalid source values: silver's validation rejected them before anything was written.
+        (
+            (
+                alert("silver.orders", "rows_quarantined", 1000, 0),
+                alert("silver.orders", "quarantine_rate", 0.4, 0, 2),
+            ),
+            "quarantined rows",
+        ),
+        (
+            (
+                alert("silver.orders", "quarantine_rate", 0.4, 0),
+                alert("silver.orders", "profile.mean.unit_price", 9, 45, 2),
+            ),
+            "quarantined rows",
+        ),
+        # Shifted timestamps: the rows are late, not wrong, and a rebuild writes them again unchanged.
+        (
+            (
+                alert("silver.orders", "rule.orders_fresh", 0, 1),
+                alert("silver.orders", "late_rows", 90, 0, 2),
+            ),
+            "did not change",
+        ),
+        # The table's values never moved; only a descendant did.
+        ((alert("gold.daily_revenue", "revenue_per_unit", 400, 40),), "did not change"),
+    ],
+)
+def test_no_rebuild_without_moved_values(idle: Simulation, alerts: tuple[Alert, ...], reason: str) -> None:
+    plan = plan_recovery(
+        incident(*alerts),
+        [SILVER_SUSPECT],
+        idle.declared_lineage(),
+        idle.lakehouse,
+        idle.pipelines.dag,
+        idle.now,
+    )
+    assert [s.op for s in plan.steps] == ["escalate"]
+    assert reason in plan.rationale
+
+
+@pytest.mark.parametrize(
+    ("alerts", "op"),
+    [
+        (
+            (
+                alert("silver.payments", "duplicates_merged", 1200, 0),
+                alert("bronze.payments_raw", "profile.distinct_ratio.order_id", 0.5, 0.99, 2),
+            ),
+            "none",
+        ),
+        ((alert("bronze.payments_raw", "profile.distinct_ratio.order_id", 0.5, 0.99),), "none"),
+        # More distinct keys is not duplication.
+        ((alert("bronze.payments_raw", "profile.distinct_ratio.order_id", 1.0, 0.6),), "escalate"),
+        # Something past the merge moved: the duplicates were not fully absorbed.
+        (
+            (
+                alert("silver.payments", "duplicates_merged", 1200, 0),
+                alert("gold.daily_revenue", "gross_revenue_sgd", 2e5, 1e5, 2),
+            ),
+            "escalate",
+        ),
+    ],
+)
+def test_duplicates_absorbed_by_the_merge_are_monitored(
+    idle: Simulation, alerts: tuple[Alert, ...], op: str
+) -> None:
+    source = Hypothesis("topic:payments", 1.0, 0.5, ("data-shape alerts directly below the source",))
+    plan = plan_recovery(
+        incident(*alerts), [source], idle.declared_lineage(), idle.lakehouse, idle.pipelines.dag, idle.now
+    )
+    assert [s.op for s in plan.steps] == [op]

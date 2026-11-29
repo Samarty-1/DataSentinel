@@ -294,3 +294,61 @@ evidence ranker on both campaigns. The critic's +0.03 top-1 on `heldout2` is one
   - Granger: precision 0.05–0.13 on every campaign.
 - **`mlp_forecast` detector:** recall 0.95, alert precision 0.28, evidence top-3 0.43, worse than
   every univariate detector.
+
+## Trial 14: round 3, protocol (2026-11-29)
+
+Written while `tune3` and `heldout3` were still being generated. Neither has been scored or opened.
+
+**Campaigns.** Both were started from commit `b92c795`, in a worktree pinned to that commit, before
+either change below was written:
+
+- `tune3`: seed 505, 21-day warm-up, 26 incidents (2 per default kind), no overlaps.
+- `heldout3`: seed 606, 21-day warm-up, 28 incidents over the 13 default kinds plus
+  `stuck_partition`, combined rate 0.35.
+- Both are scored with `--calibration-days 21`.
+
+**Change 1: rule planner evidence gate (defect 7).** Developed on `tune2r` only:
+
+- A silver task is rolled back and rebuilt only when the column profiles of the table it committed
+  moved (`profile.*` alerts on that table). If the table quarantined rows, the input broke the
+  contract and a rebuild would read the same input, so the planner escalates. With only freshness,
+  late-row or referential alerts, a rebuild rewrites the same rows, so it escalates too.
+- When every alert is a repeated key (a falling distinct ratio on bronze, or the silver merge
+  collapsing duplicates), the merge has already absorbed them: monitor.
+- Development numbers on `tune2r`, which was inspected and so is not evidence: valid decisions
+  0.58 → 0.81, unwarranted changes 4 → 0, always-escalate 0.69. On old `tune`, 0.69 before and
+  after (no rollback points survived there).
+- **Frozen now.** On `heldout3` it is scored against always-escalate and against the round-2
+  planner (run from the pinned worktree). It succeeds if its valid-decision rate is above
+  always-escalate and it makes fewer unwarranted changes than the round-2 planner.
+
+**Change 2: fixed platform-wide threshold multiplier (defect 3).** Findings on the tune sets, from
+re-thresholding the frozen `rolling_z` alerts:
+
+| Multiplier | `tune2r` recall / alert precision / false incidents per day | old `tune` |
+|---|---|---|
+| 1.00 | 0.92 / 0.59 / 1.11 | 0.96 / 0.65 / 0.79 |
+| 1.50 | 0.92 / 0.78 / 0.28 | 0.96 / 0.83 / 0.33 |
+| 1.75 | 0.92 / 0.80 / 0.21 | 0.92 / 0.85 / 0.25 |
+| 2.00 | 0.92 / 0.83 / 0.18 | 0.88 / 0.86 / 0.22 |
+| 2.50 | 0.81 / 0.82 / 0.18 | 0.85 / 0.89 / 0.17 |
+
+- The incident budget's own estimate of false incidents per day, taken on the fault-free warm-up,
+  is about twice the rate actually measured after it: at 1.5×, 0.67 against 0.28 on `tune2r` and
+  0.71 against 0.33 on old `tune`. The bias is not the leave-one-day-out procedure: in-sample counts
+  are the same. The warm-up is noisier than the period after it, with start-up spikes on its first
+  days, and 21 days are too few to estimate a rate of a few events per week. So the budget
+  over-tightens and loses recall. That is why no budgeted configuration passed the recall gate on
+  `tune2`.
+- A fixed multiplier is chosen on labelled tune sets instead, like the detector itself.
+- **Selection rule, fixed now:** the candidates are `rolling_z` at multipliers 1.0, 1.25, 1.5,
+  1.75, 2.0, 2.5 and 3.0. A candidate is eligible if its recall is at least 0.90 on `tune2r` *and*
+  on `tune3`. Among eligible candidates, the one with the highest mean alert precision over the two
+  campaigns is chosen; ties go to the lower multiplier. If none is eligible, 1.0 is kept.
+- The choice is frozen in code (`PRIMARY_THRESHOLD_MULTIPLIER`) and committed before `heldout3` is
+  scored.
+
+**`heldout3` is scored once**, with both changes: detection (every configuration is reported), RCA
+and rule-planner recovery. The targets are unchanged: recall ≥ 0.90, alert precision ≥ 0.85,
+top-3 root cause ≥ 0.90. The LLM planner and LLM diagnosis are not rerun now. They need the model
+loaded, and those runs go overnight.

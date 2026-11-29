@@ -22,6 +22,12 @@ from datasentinel.recovery.plan import Check, PlanStep, RecoveryPlan
 
 NUMERIC_CHECK_COLUMNS = {"silver.orders": ("unit_price", "quantity"), "silver.payments": ("amount",)}
 CONFIDENCE_FLOOR = 0.15
+# Column profiles of what a task committed: the only alerts a broken transformation must leave.
+VALUE_SHAPE_PREFIX = "profile."
+# Silver validates rows before writing them, so quarantined rows broke the contract on the way in.
+INPUT_REJECTED = frozenset({"rows_quarantined", "quarantine_rate"})
+# A falling distinct ratio on bronze means repeated keys, which the silver merge collapses.
+REPEATED_KEYS_PREFIX = "profile.distinct_ratio."
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -173,14 +179,47 @@ def monitor_plan(
     task_id: str,
     evidence: tuple[str, ...],
     proposed_by: str = "rule-planner",
+    rationale: str | None = None,
 ) -> RecoveryPlan:
     return RecoveryPlan(
         plan_id=stable_id("plan", incident.incident_id, "none", task_id)[:32],
         incident_id=incident.incident_id,
         proposed_by=proposed_by,
-        rationale=f"{task_id} resumes from its checkpoint on the next run; monitor that the backlog clears",
+        rationale=rationale
+        or f"{task_id} resumes from its checkpoint on the next run; monitor that the backlog clears",
         evidence=evidence,
         steps=(PlanStep(op="none"),),
+    )
+
+
+def rebuild_objection(incident: DetectedIncident, table: str) -> str | None:
+    """Why rebuilding ``table`` from bronze would not repair this incident; ``None`` if it could.
+
+    A rebuild re-reads the same bronze rows, so it only helps when the transformation itself wrote
+    wrong values. That leaves one signature: the column profiles of what the task committed moved.
+    Quarantined rows say the input broke the contract instead, and timing or referential alerts
+    alone (freshness, late rows) do not change when the same rows are written again.
+    """
+    metrics = {a.metric for a in incident.alerts if a.entity == table}
+    if metrics & INPUT_REJECTED:
+        return f"{table} quarantined rows: its input broke the contract, and a rebuild reads the same input"
+    if not any(m.startswith(VALUE_SHAPE_PREFIX) for m in metrics):
+        return f"the values committed to {table} did not change: a rebuild from bronze rewrites the same rows"
+    return None
+
+
+def duplicates_absorbed(incident: DetectedIncident) -> bool:
+    """Every alert is a repeated key: a falling distinct ratio on bronze, or the silver merge
+    collapsing versions of a key. Nothing past the merge moved, so there is nothing to repair."""
+    return all(
+        (a.entity.startswith("silver.") and a.metric == "duplicates_merged")
+        or (
+            a.entity.startswith("bronze.")
+            and a.metric.startswith(REPEATED_KEYS_PREFIX)
+            and a.expected is not None
+            and a.value < a.expected
+        )
+        for a in incident.alerts
     )
 
 
@@ -201,6 +240,14 @@ def plan_recovery(
     top = hypotheses[0]
     evidence = (f"top hypothesis {top.node} ({top.confidence:.0%})", *top.evidence)
     kind = node_kind(top.node)
+    if kind is NodeKind.TOPIC and duplicates_absorbed(incident):
+        return monitor_plan(
+            incident,
+            top.node,
+            evidence,
+            rationale=f"repeated records from {top.node} were collapsed by the silver merge and nothing "
+            f"downstream changed: monitor",
+        )
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"
         return _escalate(incident, f"{what} at {top.node}: needs a fix outside the platform", evidence)
@@ -208,6 +255,9 @@ def plan_recovery(
     task = dag.task(task_id)
     if task_id.startswith("silver_") and any("outputs or descendants abnormal" in e for e in top.evidence):
         table = next(o for o in task.outputs if not o.endswith("_quarantine"))
+        objection = rebuild_objection(incident, table)
+        if objection is not None:
+            return _escalate(incident, f"not rebuilding {table}: {objection}", evidence)
         plan = rebuild_plan(incident, task_id, lineage, lakehouse, dag, now, evidence)
         if plan is None:
             return _escalate(incident, f"no snapshot of {table} from before the incident", evidence)
