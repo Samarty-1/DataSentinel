@@ -388,3 +388,68 @@ loaded, and those runs go overnight.
   precision target is not expected to be met on `heldout3` by this change alone.
 - Also on `tune3`, for the record: `rolling_budget_0.25` scored recall 0.885 and alert precision
   0.82. Budgets were not candidates under the rule.
+
+### Trial 14: `heldout3` results (2026-11-29, scored once)
+
+33 faults after the warm-up: 23 single, 10 in 5 overlapping pairs, 2 of them `stuck_partition`.
+Raw files: `heldout3.json` (round-3 code), `heldout3-round2.json` (`b92c795`, the round-2 system),
+`recovery-heldout3.json` (round-3 system), `recovery-heldout3-x1.json` (round-3 planner at
+multiplier 1.0), `recovery-heldout3-round2.json` (round-2 planner and system).
+
+**Detection and root cause, primary (`rolling_z` × 1.5, evidence ranker):**
+
+| Metric | Target | Round-3 system | Round-2 system, same campaign |
+|---|---|---|---|
+| Recall | ≥ 0.90 | **0.94 [0.85, 1.00]**: met | 0.97 [0.91, 1.00] |
+| Alert precision | ≥ 0.85 | **0.77**: missed | 0.60 |
+| False incidents per day | — | 0.40 | 0.96 |
+| Incident precision | — | 0.51 | 0.32 |
+| Top-1 root cause | — | 0.61 [0.45, 0.77] | 0.56 [0.38, 0.72] |
+| Top-3 root cause | ≥ 0.90 | **0.90 [0.81, 1.00]**: met, at the target (28 of 31) | 0.81 [0.66, 0.94] |
+| Top-3, single / overlapping | — | 1.00 / 0.70 | 0.91 / 0.60 |
+| `stuck_partition` ranked first | — | **2 of 2** | 0 of 2 |
+
+- The tune sets predicted the multiplier's effect well: 0.92 recall and 0.77 alert precision on
+  average there, 0.94 and 0.77 here.
+- The multiplier lost one `volume_drop`. The missed `late_arrival` is missed at 1.0 too.
+- Change 3 does what it was designed to do: both stuck partitions are ranked first. At multiplier
+  1.0 it raises top-1 from 0.56 to 0.63 and leaves top-3 at 0.81. The top-3 gain comes with the
+  multiplier, whose incidents carry fewer unrelated alerts. The intervals overlap, so the top-3 gain
+  is not established statistically.
+- **No setting of this detector reaches the precision target at the recall gate on `heldout3`.**
+  At × 2.0: 0.91 recall, 0.82 precision. At × 2.5: 0.88 recall, 0.86 precision. Every other
+  detector is below 0.85 precision too, except `iqr` (0.88), whose recall is 0.76. Closing the gap
+  needs fewer redundant alerts per fault or a different detector, not a threshold.
+
+**Recovery, rule planner (change 1).** The pre-registered test was a valid-decision rate above
+always-escalate *and* fewer unwarranted changes than the round-2 planner.
+
+| | Valid decisions | Unwarranted changes | Prohibited plans |
+|---|---|---|---|
+| Round-3 system (planner, × 1.5, ranker) | 0.64 [0.48, 0.79] | 2 | 0 |
+| Round-3 planner at × 1.0 | 0.67 | 1 | 0 |
+| Round-2 planner and system | 0.67 | 5 | 0 |
+| Always escalate | 0.73 | 0 | 0 |
+
+- **Change 1 fails its pre-registered test.** It cuts unwarranted changes from 5 to 2, but its
+  valid-decision rate stays below always-escalate.
+- With the multiplier held at 1.0, the planner change alone gives the same valid rate as round 2
+  (0.67), with 1 unwarranted change instead of 5. Its rollbacks became escalations.
+- **An interaction cost 2 decisions.** Change 3 now names the ingest task for both stuck
+  partitions. The planner's rule for an ingest task is to monitor it, because it resumes from its
+  checkpoint on the next run. That is wrong for a consumer that runs and still leaves records unread.
+  Round 2 escalated these cases under the wrong cause, which happened to be valid.
+
+**After scoring (post-hoc, not evidence).** An ingest task with consumer lag and no failed runs is
+now escalated (`5528268`). The fault labels allow retry or escalate. Rescored on `heldout3`
+(`recovery-heldout3-posthoc.json`): 0.70 [0.55, 0.85], with 2 unwarranted changes. That is still
+below always-escalate. It must be confirmed on a new campaign pair. The remaining wrong decisions:
+
+- 2 duplicate-event faults escalated where "do nothing" was right. Their top hypothesis is the silver
+  task, not the topic, so the duplicates rule does not apply.
+- 2 bad transformations with the wrong cause in overlapping pairs.
+- 1 task crash blamed on shared compute.
+- 1 late arrival escalated.
+- 2 unwarranted gold reruns: an invalid-values fault and a slowdown.
+
+The LLM planner and LLM diagnosis were not rerun on `heldout3`.

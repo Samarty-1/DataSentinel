@@ -4,29 +4,110 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), on 2026-11-28 and 2026-11-29. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Two rounds of campaigns were run:
+Three rounds of campaigns were run:
 
-- **Round 2** (`tune2`, `heldout2`) is current. It came after the fixes for known defects 1–4.
-- **Round 1** (`tune`, `heldout`) is kept below as history.
+- **Round 3** (`tune3`, `heldout3`) is current. It tests the fixes for defects 3, 4 and 7.
+- **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
+- **Round 1** (`tune`, `heldout`) is the first.
 
-In both rounds the primary configuration was frozen and committed before the held-out campaign was
-scored.
+Rounds 1 and 2 are kept below as history. In every round the primary configuration was frozen and
+committed before the held-out campaign was scored.
 
-**In short (round 2):**
+**In short (round 3):**
 
-- **Detection:** recall meets its target on held-out faults (0.97). Alert precision does not
-  (0.65): about one false incident per day across 286 series.
-- **Root cause:** top-3 accuracy just misses (0.89 against 0.90). It is 0.95 for single faults and
-  0.82 when two faults overlap.
-- **Recovery:** the rule-based recovery planner scores below a policy that always escalates to a
-  human. The LLM planner (Gemma 4 12B) about ties always-escalate, because it escalates most of the
-  time.
-- **LLM diagnosis:** it does not beat the evidence ranker.
-- **Phase 12 research methods:** none gives a significant improvement.
+- **Detection:** recall meets its target (0.94). Alert precision does not (0.77, up from 0.60 with
+  the round-2 setting on the same faults); false incidents fell from about one per day to 0.4.
+- **Root cause:** top-3 accuracy meets the 0.90 target, at exactly 0.90. The new fault kind is now
+  ranked first (2 of 2, from 0).
+- **Recovery:** the rule planner makes fewer unwarranted changes (2 against 5) but is still right
+  less often than always escalating to a person (0.64 against 0.73).
+- **LLM diagnosis and planning:** not rerun this round. In round 2 neither beat the non-LLM
+  baselines.
+- **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 2 (`tune2`, `heldout2`): current
+# Round 3 (`tune3`, `heldout3`): current
+
+Round 3 tests the three changes made after round 2, frozen before `heldout3` was scored (trial 14):
+
+1. The rule planner rebuilds a table only when its committed values moved (defect 7).
+2. A fixed platform-wide threshold multiplier, chosen on `tune2r` and `tune3` (defect 3).
+3. Consumer lag counts as evidence against the ingest task, not the source (defect 4).
+
+Both campaigns were generated from the round-2 code (`b92c795`) before any change was written.
+
+## Data
+
+| Campaign | Seed | Faults scored | Shape |
+|---|---|---|---|
+| `tune3` | 505 | 26 (2 per kind × 13 kinds) | One fault at a time |
+| `heldout3` | 606 | 33 (23 single, 10 in overlapping pairs) | Includes 2 `stuck_partition`, the kind only held-out sets contain |
+
+## Selection
+
+The rule, written before `tune3` was scored, takes the highest mean alert precision among
+multipliers with recall ≥ 0.90 on both tune campaigns (`scripts/select_multiplier.py`):
+
+| Multiplier | Recall `tune2r` / `tune3` | Mean alert precision | |
+|---|---|---|---|
+| 1.00 | 0.92 / 1.00 | 0.57 | eligible |
+| 1.25 | 0.92 / 0.92 | 0.71 | eligible |
+| **1.50** | **0.92 / 0.92** | **0.77** | **chosen** |
+| 1.75 | 0.92 / 0.88 | 0.79 | fails the gate on `tune3` by one fault |
+| 2.00 | 0.92 / 0.88 | 0.82 | fails the gate |
+
+## Targets (heldout3)
+
+| Metric | Target | Round-3 system | Round-2 system on the same campaign | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.94 [0.85, 1.00] | 0.97 [0.91, 1.00] | Yes |
+| Alert precision | ≥ 0.85 | 0.77 | 0.60 | **No** |
+| False incidents per day | — | 0.40 | 0.96 | |
+| Top-3 root cause | ≥ 0.90 | 0.90 [0.81, 1.00] | 0.81 [0.66, 0.94] | Yes, at the target |
+| Top-1 root cause | — | 0.61 [0.45, 0.77] | 0.56 [0.38, 0.72] | |
+| `stuck_partition` ranked first | — | 2 of 2 | 0 of 2 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.73) | 0.64 [0.48, 0.79] | 0.67 | **No** |
+| Unwarranted changes (rule planner) | fewer than round 2 | 2 | 5 | Yes |
+| Prohibited plans | 0 | 0 | 0 | Yes |
+
+- **False incidents fell by more than half,** from 0.96 to 0.40 per day, for one fault fewer
+  detected (a volume drop). The tune sets predicted this closely: 0.77 alert precision there and here.
+- **Root cause meets its top-3 target for the first time on a held-out set,** at exactly 0.90.
+  Single faults: 21 of 21. Overlapping pairs: 7 of 10. The intervals overlap with round 2, so this is
+  not yet a statistically established gain.
+- **The fault kind outside the design catalogue is now ranked first, 2 of 2** (0 of 3 on `heldout2`,
+  0 of 2 on `heldout3` with the round-2 ranker).
+- **The precision target is out of reach by thresholding.** On `heldout3` no multiplier gives both
+  recall ≥ 0.90 and precision ≥ 0.85: 0.91 / 0.82 at × 2, 0.88 / 0.86 at × 2.5. One fault raises
+  alerts on many related series; fixing that needs grouping or a different detector.
+- **The planner change fails its pre-registered test.** It changes data without cause less often
+  (2 times against 5), but it is still right less often than a policy that always hands the incident
+  to a person. Two of its losses came from an interaction: with the ingest task now correctly
+  named, the planner monitored a stuck consumer, which does not recover by itself.
+- **Post-hoc fix (not evidence):** escalating an ingest task that lags while its runs succeed raises
+  the rule planner to 0.70 on `heldout3`, still below 0.73 (trial 14). It needs a new campaign pair.
+- Not rerun on `heldout3`: the LLM planner and LLM diagnosis (overnight jobs).
+
+## Other changes this round
+
+- **Reruns are dry-run in the sandbox before they execute** (defect 6). Inputs, outputs and
+  checkpoints are copied, and the tasks run against the copies. A failing check now stops the plan
+  before any real table changes. Ingest reruns are not dry-run, because consuming would move offsets.
+- **The model registry and experiment store live in PostgreSQL in the standard profile,** so they
+  survive a pod restart. Append-only transitions are enforced by a trigger on both databases. Tested
+  live against PostgreSQL.
+
+## Negative results (round 3)
+
+1. Alert precision 0.77 still misses 0.85, and no threshold of the primary detector meets it at the
+   recall gate.
+2. The rule planner still scores below always-escalate, so its pre-registered test fails.
+3. A correct root-cause change made two recovery decisions worse until the planner was fixed after
+   scoring.
+4. The top-3 gain over round 2 is within the bootstrap intervals.
+
+# Round 2 (`tune2`, `heldout2`): superseded
 
 ## Data
 

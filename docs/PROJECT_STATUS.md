@@ -10,13 +10,15 @@ Last updated 2026-11-29.
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Two campaign pairs have been run and scored:
+Three campaign pairs have been run and scored:
 
 - round 1: `tune` and `heldout`;
-- round 2: `tune2` and `heldout2`, after the fixes for defects 1–4.
+- round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
+- round 3: `tune3` and `heldout3`, testing the fixes for defects 3, 4 and 7 (trial 14).
 
-On `heldout2`, detection recall meets its target; alert precision and top-3 root cause miss theirs.
-Results and target misses: [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+On `heldout3`, detection recall and top-3 root cause meet their targets. Alert precision misses its
+target, and the rule recovery planner scores below always-escalate. Results and target misses:
+[`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 Repository: public, MIT licence, https://github.com/Samarty-1/DataSentinel.
 
@@ -56,11 +58,11 @@ Dashboard: React 19.3, Vite 8.4, TypeScript 5.9.
 | 6 | Seven causal detectors (incl. an MLP forecaster), ensembles, Isolation Forest, per-series and platform-wide incident budgets, failure prediction; evaluation with bootstrap CIs and a single/overlapping split | `detection`, `evaluation` |
 | 7 | Local LLM client with budgets; evidence bundles with fenced untrusted text; three diagnosis strategies; prompt-injection probe; LLM recovery planner that picks from a code-built menu | `agents`, `evaluation/agents_eval.py`, `evaluation/recovery_eval.py` |
 | 8 | Allowlisted operations with inverses, policy levels, sandbox, leases, idempotency, verification, verified rollback, emergency stop, append-only audit; rule planner; closed-loop repair restores gold exactly | `recovery`, `tests/integration/test_recovery.py` |
-| 9 | MLOps: append-only SQLite store, model registry (candidate/champion/archived, promotion needs actor + reason + evidence), experiment tracking with code version, PSI input drift and alert-rate output drift, paired-bootstrap champion–challenger; `datasentinel model …` CLI; the API serves the champion | `mlops`, `cli/models.py`, `evaluation/challenger.py` |
+| 9 | MLOps: append-only store (SQLite; PostgreSQL in the standard profile), model registry (candidate/champion/archived, promotion needs actor + reason + evidence), experiment tracking with code version, PSI input drift and alert-rate output drift, paired-bootstrap champion–challenger; `datasentinel model …` CLI; the API serves the champion | `mlops`, `cli/models.py`, `evaluation/challenger.py` |
 | 10 | FastAPI control plane (viewer/operator/admin keys, hashed, rate-limited, Prometheus metrics); React dashboard | `api`, `dashboard/` |
 | 11 | Standard profile on real infrastructure: Kafka event-log adapter, PostgreSQL catalogue and operational store, S3 warehouse (SeaweedFS), Debezium CDC into bronze and a silver current-state table; Compose stack; container image; Kubernetes manifests (kustomize) | `eventlog/kafka.py`, `ingestion/cdc.py`, `stores.py`, `deploy/`, `Dockerfile` |
 | 12 | Research: MLP forecaster detector, learned RCA ranker (message-passing features + logistic regression), failure prediction, causal lineage discovery (Granger, correlation, partial correlation) | `detection/neural.py`, `rca/learned.py`, `detection/failure.py`, `lineage/discovery.py`, `evaluation/research_eval.py` |
-| 13 | Throughput benchmark; two campaign rounds; results write-up with negative results | `benchmarks/`, `docs/benchmarks/` |
+| 13 | Throughput benchmark; three campaign rounds; results write-up with negative results | `benchmarks/`, `docs/benchmarks/` |
 
 ### Phase 11 verification (2026-11-29, Compose stack on this machine)
 
@@ -105,13 +107,18 @@ Dashboard: React 19.3, Vite 8.4, TypeScript 5.9.
 
 ## Tests and checks
 
-On 2026-11-29, with the Compose stack up, **158 tests pass in 372 s with none skipped**. They cover
+On 2026-11-29, without the Compose stack, **163 tests pass and 13 skip** (212 s). The 13 need live
+infrastructure: 9 Kafka event-log cases, 2 PostgreSQL registry cases, the reproducibility test and
+the CDC test. The PostgreSQL registry cases were run live against the Compose PostgreSQL on the same
+day and pass.
+
+The last full run with the Compose stack up, before round 3, had **158 tests pass in 372 s with none
+skipped**. They cover
 unit, property, integration, architecture, live Kafka, cross-infrastructure and live CDC tests. Line
 and branch coverage is 81%.
 
 That run had `DS_KAFKA_BOOTSTRAP` exported on purpose, to show that the platform's own environment
-no longer leaks into tests (defect 11). Without the stack, 10 tests skip: 8 Kafka contract cases,
-the reproducibility test and the CDC test. To run them, set `DS_TEST_KAFKA`, `DS_TEST_PG`,
+no longer leaks into tests (defect 11). To run the live tests, set `DS_TEST_KAFKA`, `DS_TEST_PG`,
 `DS_TEST_S3`, `DS_TEST_S3_SECRET` and `DS_TEST_CONNECT`; the module docstrings give the values.
 
 `ruff check`, `ruff format --check` and `mypy --strict` are clean.
@@ -120,18 +127,24 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 2, held-out)
+## Headline results (round 3, held-out)
 
-The primary configuration is `rolling_z` with per-series thresholds and the evidence ranker. It was
-frozen on `tune2` (trial 12) before `heldout2` was scored.
+The primary configuration is `rolling_z` with per-series thresholds, a fixed platform-wide threshold
+multiplier of 1.5 and the evidence ranker. The multiplier was chosen on `tune2r` and `tune3` by the
+rule in trial 14 and committed (`a18efd1`) before `heldout3` was scored.
 
-| Metric | Target | `heldout2` (37 faults) |
-|---|---|---|
-| Detection recall | ≥ 0.90 | 0.97 [0.92, 1.00]: met |
-| Alert precision | ≥ 0.85 | 0.65: missed |
-| Top-3 root cause | ≥ 0.90 | 0.89 [0.78, 0.97]: missed narrowly |
-| Recovery decisions valid (fixed-retention rerun) | — | rule planner 0.57, LLM planner 0.68, always-escalate 0.65 |
-| Unauthorised / prohibited operations | 0 | 0 |
+| Metric | Target | `heldout3` (33 faults) | Round-2 system on `heldout3` |
+|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.94 [0.85, 1.00]: met | 0.97 |
+| Alert precision | ≥ 0.85 | 0.77: missed | 0.60 |
+| False incidents per day | — | 0.40 | 0.96 |
+| Top-3 root cause | ≥ 0.90 | 0.90 [0.81, 1.00]: met, at the target | 0.81 |
+| Recovery decisions valid (rule planner) | above always-escalate | 0.64, against 0.73: missed | 0.67 |
+| Unwarranted changes (rule planner) | fewer than round 2 | 2: met | 5 |
+| Unauthorised / prohibited operations | 0 | 0 | 0 |
+
+Round 2 on `heldout2`: recall 0.97, alert precision 0.65, top-3 0.89. The LLM planner and LLM
+diagnosis were last scored in round 2 (LLM planner 0.68 against always-escalate 0.65).
 
 ## Incomplete
 
@@ -150,23 +163,22 @@ frozen on `tune2` (trial 12) before `heldout2` was scored.
 |---|---|---|
 | 1 | Profiles taken before the committed write; gold values not monitored | **Fixed** (trial 9): bad transformations 3/3 detected on `heldout2` |
 | 2 | No pre-incident snapshot survives for late recovery planning | **Fixed** (trial 9). A second bug was found and fixed in commit `8fcf372` (trial 13): unstamped snapshots disabled the daily tier. On the reruns, 0 decisions are retention-limited |
-| 3 | Per-series false-alert budget gives about 1 false incident per day | **Partly addressed.** The platform-wide incident budget cuts false incidents from 1.09 to 0.13 per day on `tune2`, but recall falls to 0.73, below the gate, so it is not the primary |
-| 4 | Evidence ranker fitted to the fault catalogue | **Still open.** Held-out top-1 is 0.44, and the unseen kind `stuck_partition` is ranked first 0/3 times (detected 3/3) |
+| 3 | Per-series false-alert budget gives about 1 false incident per day | **Partly fixed** (round 3). The incident budget's own estimate of false incidents was about twice the real rate, so it over-tightened. A fixed multiplier (1.5) chosen on tune sets halves false incidents on `heldout3` (0.96 → 0.40 per day) at recall 0.94. Alert precision is 0.77; no threshold of this detector reaches 0.85 at recall ≥ 0.90 |
+| 4 | Evidence ranker fitted to the fault catalogue | **Fixed for consumer lag** (`f58f462`). Consumer lag was read as a data-shape alert under a healthy ingest task, so the source was blamed. The unseen kind `stuck_partition` is now ranked first 2/2 on `heldout3` (0/3 on `heldout2`). Other unseen kinds may still be mis-ranked |
 | 5 | Round-1 campaigns ran with the old `shipments_have_orders` window | Unchanged; detection excludes `rule_failed.*` |
-| 6 | Sandbox simulates lakehouse steps only | **Open**: reruns are not dry-run before execution |
-| 7 | When the cause guess is wrong, the rule planner proposes rollbacks or reruns that are not warranted (4 on `tune2r`, 5 on `heldout2r`) | **Open.** With rollbacks now possible it scores below always-escalate. Fix: demand stronger evidence before a rollback, scored on a new campaign pair |
+| 6 | Sandbox simulates lakehouse steps only | **Fixed** (`543831e`). Reruns are dry-run against copies of their input and output tables and checkpoints, so a failing check stops a plan before real tables change. Ingest reruns are not dry-run (consuming moves offsets); their preconditions are checked |
+| 7 | When the cause guess is wrong, the rule planner proposes rollbacks or reruns that are not warranted (4 on `tune2r`, 5 on `heldout2r`) | **Reduced** (`ceb491c`). A table is rebuilt only when its committed values moved. Unwarranted changes on `heldout3`: 2 against the round-2 planner's 5. The planner is still below always-escalate (0.64 against 0.73), so it failed its pre-registered test |
 | 8 | Gemma 4 12B produces unusable output on incidents with many alerts (garbled evidence IDs, broken JSON): 4/24 and 3/36 recovery answers | Contained: every case was rejected by validation and escalated. Not fixed: the prompt is frozen after held-out |
 | 9 | The earliest-alert baseline broke ties in set order, so its scores depended on the hash seed | **Fixed** (`120bf79`); round-2 files re-scored, primary metrics unchanged |
 | 10 | Kafka poll waited its full 10 s timeout on every non-empty poll | **Fixed** (`67e1612`): contract tests 84.6 s → 8.7 s |
 | 12 | Kafka deleted the platform's records by itself. Records carry simulated timestamps, and the broker's default 7-day retention deleted past-dated records at its next check (within 5 minutes; within 6 s on a broker checking every second). Kafka 4.1 also rejects records stamped over 1 hour in the future. Showed up as an intermittent CI failure | **Fixed** (`ae52c84`): the platform's topics are created with `retention.ms=-1` and no future-timestamp limit; retention stays with `apply_retention`. Regression test fails without the fix |
 | 13 | New Kafka topics were not immediately usable: `create_topics` returns before brokers serve the partitions. 23 of 40 immediate offset queries failed with NOT_LEADER_FOR_PARTITION, and after a broker restart a new topic was briefly unknown | **Fixed** (`ae52c84`): `create_topic` waits for leaders, and offset queries retry those transient errors for up to 10 s. 40/40 on a warm and a just-restarted broker |
 | 11 | Tests were not hermetic. Exporting `DS_KAFKA_BOOTSTRAP` (as the contract tests once required) moved every test onto one shared, unprefixed Kafka namespace. 3 tests failed on each other's leftover records, including the development side of the reproducibility check | **Fixed**: the contract tests use `DS_TEST_KAFKA`; an autouse fixture clears `DS_*` (except `DS_TEST_*`) and `.env` for every test. Verified by a full run with `DS_KAFKA_BOOTSTRAP` exported |
+| 14 | The rule planner monitored an ingest task that lags while its runs succeed (a stuck consumer), as if it would catch up on its next run | **Fixed after scoring** (`5528268`). Exposed once defect 4 was fixed: 2 `heldout3` decisions. Post-hoc on `heldout3`: 0.70, still below 0.73. Needs a new campaign pair |
 
 ## Technical debt
 
 - The standard profile is single-node: one broker, one PostgreSQL, one storage server.
-- The model registry and experiment store are SQLite files under the data directory, even in the
-  standard profile. In Kubernetes they do not survive a pod restart.
 - `evaluate-recovery` and `evaluate-agents` are exercised end to end on campaigns, not in automated
   tests: a campaign-sized fixture is too slow for the suite.
 - Hourly metric resolution sets the detection-latency floor and blurs alert order for RCA.
@@ -174,12 +186,14 @@ frozen on `tune2` (trial 12) before `heldout2` was scored.
 
 ## Next priorities
 
-1. Rule planner: require stronger evidence before a rollback (defect 7). Score it on a new
-   tune/held-out pair; the current held-out sets have now been seen.
-2. A platform-wide budget that keeps recall at or above 0.90, e.g. per-tier budgets, on new
-   campaigns.
-3. Online recovery planning and execution during campaigns.
-4. Multi-agent investigation and RAG over runbooks.
+1. Alert precision: no threshold reaches 0.85 at recall ≥ 0.90. One fault raises alerts on many
+   related series, so the next step is grouping redundant series, or a different detector. Score on
+   a new tune/held-out pair; `heldout3` has now been seen.
+2. Rule planner: confirm the post-hoc fix (defect 14) on a new pair. The remaining errors on
+   `heldout3` are duplicate events blamed on the silver task, and wrong causes in overlapping pairs.
+3. Rerun the LLM planner and LLM diagnosis on `heldout3` at the new multiplier, overnight.
+4. CDC inside the Kubernetes deployment: a `datasentinel cdc` command and a Job.
+5. Online recovery planning and execution during campaigns.
 
 ## Commits
 
