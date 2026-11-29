@@ -529,3 +529,32 @@ incidents per day / top-3:
 **`heldout4` is scored once:** detection (every configuration), RCA and rule-planner recovery,
 against the round-3 system from the pinned worktree. The targets are unchanged: recall ≥ 0.90,
 alert precision ≥ 0.85, top-3 root cause ≥ 0.90. The LLM runs wait for the owner's go-ahead.
+
+### Trial 15: rule planner changes (frozen before `heldout4` is scored)
+
+Developed on the seen campaigns, from the remaining errors of the round-3 planner:
+
+- **Repeated keys, whatever the guessed cause.** When every alert is a repeated key (merged
+  duplicates on silver, or a falling distinct ratio on bronze), the planner monitors, even when the
+  top hypothesis is the silver task. Before, the rule needed a topic hypothesis, so duplicate faults
+  ranked on the silver task were escalated (1 on `tune3`, 2 on `heldout3`).
+- **A gold model is rerun only when a run failed.** A rerun needs the task's own `failed` alert. A
+  gold task that only ran late or needed retries is monitored, and anything else escalates. Before,
+  every gold hypothesis was rerun, including a slowdown on `heldout3`.
+
+**Considered and rejected:**
+
+- *Late rows are a late arrival, so monitor.* A timestamp shift leaves the same single `late_rows`
+  alert, and the valid action there is to quarantine or escalate. On `heldout3` this rule would turn
+  2 valid decisions into errors to fix 1.
+- *A compute-wide hypothesis whose failed tasks all sit below one task is that task's crash, so
+  retry it.* A resource-pressure fault on `tune3` failed exactly the same tasks as the task crash on
+  `heldout3`. The rule would fix 2 decisions, break 1, and add unwarranted changes.
+
+Development numbers (seen campaigns, not evidence), valid decisions against always-escalate:
+
+| | `tune2r` | `tune3` | `heldout3` |
+|---|---|---|---|
+| Round-3 planner, round-3 primary | 0.85 / 0.69 | 0.77 / 0.69 | 0.70 / 0.73 (post-hoc fix included) |
+| Trial 15 planner, round-3 primary | 0.85 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
+| Trial 15 planner, batch weighting + inhibition, × 1.5 | 0.88 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
