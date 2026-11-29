@@ -558,3 +558,27 @@ Development numbers (seen campaigns, not evidence), valid decisions against alwa
 | Round-3 planner, round-3 primary | 0.85 / 0.69 | 0.77 / 0.69 | 0.70 / 0.73 (post-hoc fix included) |
 | Trial 15 planner, round-3 primary | 0.85 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
 | Trial 15 planner, batch weighting + inhibition, × 1.5 | 0.88 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
+
+### Trial 15: selection (2026-11-30, before `heldout4` was scored)
+
+`tune4` was scored once, for every candidate (`docs/benchmarks/results/tune4.json`). The seen-set
+evaluations are `tune2r-trial15.json`, `tune3-trial15.json` and `heldout3-trial15.json`.
+`scripts/select_trial15.py` was then run on all four:
+
+| Candidate (× 1.5) | Recall (tune2r / tune3 / heldout3 / tune4) | Mean alert precision | Mean top-3 |
+|---|---|---|---|
+| neither change | 0.92 / 0.92 / 0.94 / 0.92 | 0.785 | 0.913 |
+| A | 0.92 / 0.92 / 0.94 / 0.92 | 0.810 | 0.905 |
+| B | 0.92 / 0.92 / 0.94 / 0.92 | 0.820 | 0.924 |
+| A + B | 0.92 / 0.92 / 0.94 / 0.92 | **0.845** | 0.916 |
+
+Every candidate at × 1.75 or above loses recall on at least one campaign (0.88), so it is not
+eligible. **Selected: `rolling_z_bwi_x1.5`**: batch weighting and inhibition on, multiplier 1.5.
+It is frozen in `detection/engine.py`.
+
+On `tune4` alone (fresh), it scores recall 0.92, alert precision 0.86, false incidents per day
+0.60 and top-3 0.96.
+
+The rule planner, unchanged, on `tune4` with the frozen primary scores 0.73 valid decisions,
+against 0.69 for always-escalate, with 0 unwarranted changes
+(`docs/benchmarks/results/recovery-tune4.json`).

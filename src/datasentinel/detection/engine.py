@@ -57,9 +57,11 @@ PRIMARY_INCIDENTS_PER_DAY: float | None = None
 # Fixed platform-wide threshold multiplier of the primary configuration, chosen by the trial 14 rule
 # on tune2r and tune3 (docs/research/TRIALS.md) before heldout3 was scored.
 PRIMARY_THRESHOLD_MULTIPLIER: float = 1.5
-# Batch-size weighting of column-profile scores and symptom inhibition in the primary (trial 15).
-PRIMARY_BATCH_WEIGHTING: bool = False
-PRIMARY_INHIBIT_SYMPTOMS: bool = False
+# Batch-size weighting of column-profile scores and symptom inhibition in the primary, both chosen
+# by the trial 15 rule (scripts/select_trial15.py) on tune2r, tune3, heldout3 and tune4 before
+# heldout4 was scored: rolling_z_bwi_x1.5.
+PRIMARY_BATCH_WEIGHTING: bool = True
+PRIMARY_INHIBIT_SYMPTOMS: bool = True
 # Column profiles are statistics of a batch; this series holds the batch's row count.
 BATCH_ROWS_METRIC = "profile.rows"
 BATCH_STATISTIC_PREFIX = "profile."
