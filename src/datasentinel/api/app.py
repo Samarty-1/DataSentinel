@@ -65,7 +65,7 @@ class Platform:
     def registry(self) -> ModelRegistry:
         with self._lock:
             if self._mlops is None:
-                self._mlops = MLOpsStore(self.settings.mlops_db_path)
+                self._mlops = MLOpsStore(self.settings.mlops_target)
             return ModelRegistry(self._mlops)
 
     def detector(self, series: list[Any], calibration_days: int) -> tuple[AlertEngine, dict[str, Any]]:

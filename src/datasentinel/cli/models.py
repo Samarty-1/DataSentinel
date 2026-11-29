@@ -54,7 +54,7 @@ def run(args: argparse.Namespace) -> int:
     from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, Tracker  # noqa: PLC0415
 
     settings = Settings(data_dir=Path(args.data_dir))
-    store = MLOpsStore(settings.mlops_db_path)
+    store = MLOpsStore(settings.mlops_target)
     registry = ModelRegistry(store)
     try:
         if args.action == "fit":
