@@ -20,6 +20,12 @@ On the tune campaigns that estimate came out about twice the false-incident rate
 warm-up (trial 14): the warm-up is noisier than what follows, and three weeks hold too few false
 incidents to estimate a rate of a few per week. ``threshold_multiplier`` instead fixes the
 platform-wide multiplier, chosen on labelled tune campaigns like the detector itself.
+
+A column profile is a statistic of one batch, and a statistic of fewer rows varies more: its noise
+grows about as one over the square root of the row count. Hourly batches shrink about fivefold
+overnight, so with ``batch_weighting`` the score of a column profile is multiplied by
+``sqrt(rows / typical rows)`` when its batch is smaller than the typical calibration batch, and left
+alone otherwise. ``inhibitions`` drop alerts that only repeat another alert (``inhibition``).
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ from datasentinel.contracts import Alert, Severity
 from datasentinel.core.clock import ensure_utc
 from datasentinel.core.ids import stable_id
 from datasentinel.detection.detectors import DETECTORS, scale_floor, transform_for
+from datasentinel.detection.inhibition import Inhibition, default_inhibitions, inhibit
 from datasentinel.storage import OperationalStore
 
 # Metrics that describe the platform's own bookkeeping rather than data or pipeline health.
@@ -50,6 +57,14 @@ PRIMARY_INCIDENTS_PER_DAY: float | None = None
 # Fixed platform-wide threshold multiplier of the primary configuration, chosen by the trial 14 rule
 # on tune2r and tune3 (docs/research/TRIALS.md) before heldout3 was scored.
 PRIMARY_THRESHOLD_MULTIPLIER: float = 1.5
+# Batch-size weighting of column-profile scores and symptom inhibition in the primary, both chosen
+# by the trial 15 rule (scripts/select_trial15.py) on tune2r, tune3, heldout3 and tune4 before
+# heldout4 was scored: rolling_z_bwi_x1.5.
+PRIMARY_BATCH_WEIGHTING: bool = True
+PRIMARY_INHIBIT_SYMPTOMS: bool = True
+# Column profiles are statistics of a batch; this series holds the batch's row count.
+BATCH_ROWS_METRIC = "profile.rows"
+BATCH_STATISTIC_PREFIX = "profile."
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
 
@@ -120,6 +135,8 @@ class AlertEngine:
         incidents_per_day: float | None = None,
         incident_gap: timedelta = timedelta(hours=3),
         threshold_multiplier: float = 1.0,
+        batch_weighting: bool = False,
+        inhibitions: Sequence[Inhibition] = (),
     ) -> None:
         unknown = set(detectors) - set(DETECTORS)
         if unknown:
@@ -138,6 +155,10 @@ class AlertEngine:
         self.min_votes = min_votes
         self.incidents_per_day = incidents_per_day
         self.threshold_multiplier = threshold_multiplier
+        self.batch_weighting = batch_weighting
+        self.inhibitions = tuple(inhibitions)
+        # Typical batch size per entity (median rows over the calibration window).
+        self.batch_refs: dict[str, float] = {}
         self.incident_gap_hours = int(incident_gap.total_seconds() // 3600)
         self.calibrations: dict[str, Calibration] = {}
         # Scale floor per series, from its calibration window; kept so a saved model scores the same.
@@ -147,16 +168,40 @@ class AlertEngine:
         self.budget_curve: dict[float, float] = {}
 
     def score(self, series: Sequence[Series]) -> list[ScoredSeries]:
+        cutoff = pd.Timestamp(self.calibration_end)
+        rows = {s.entity: s for s in series if s.metric == BATCH_ROWS_METRIC}
         out = []
         for s in series:
             x = transform_for(s.metric)(s.values)
             floor = self.floors.get(s.key)
             if floor is None:
-                floor = scale_floor(x[s.index < pd.Timestamp(self.calibration_end)])
+                floor = scale_floor(x[s.index < cutoff])
                 self.floors[s.key] = floor
-            n_train = int(np.sum(s.index < pd.Timestamp(self.calibration_end)))
-            out.append(ScoredSeries(s, {d: DETECTORS[d](x, floor, n_train) for d in self.detectors}))
+            n_train = int(np.sum(s.index < cutoff))
+            scores = {d: DETECTORS[d](x, floor, n_train) for d in self.detectors}
+            weight = self._batch_weight(s, rows.get(s.entity), cutoff)
+            if weight is not None:
+                scores = {d: v * weight for d, v in scores.items()}
+            out.append(ScoredSeries(s, scores))
         return out
+
+    def _batch_weight(self, s: Series, rows: Series | None, cutoff: pd.Timestamp) -> np.ndarray | None:
+        """Per hour, ``min(1, sqrt(rows / typical rows))`` for a column profile; ``None`` otherwise."""
+        if not self.batch_weighting or rows is None or s.metric == BATCH_ROWS_METRIC:
+            return None
+        if not s.metric.startswith(BATCH_STATISTIC_PREFIX) or len(rows.values) != len(s.values):
+            return None
+        ref = self.batch_refs.get(s.entity)
+        if ref is None:
+            calibration = rows.values[rows.index < cutoff]
+            calibration = calibration[np.isfinite(calibration)]
+            ref = float(np.median(calibration)) if len(calibration) else float("nan")
+            self.batch_refs[s.entity] = ref
+        if not np.isfinite(ref) or ref <= 0:
+            return None
+        with np.errstate(invalid="ignore"):
+            weight = np.sqrt(np.clip(rows.values, 0.0, None) / ref)
+        return np.asarray(np.where(np.isfinite(weight), np.minimum(weight, 1.0), 1.0), dtype=float)
 
     def fit(self, scored: Sequence[ScoredSeries]) -> None:
         cutoff = pd.Timestamp(self.calibration_end)
@@ -179,6 +224,11 @@ class AlertEngine:
             "false_alerts_per_series_day": self.false_alerts_per_series_day,
             "incidents_per_day": self.incidents_per_day,
             "threshold_multiplier": self.threshold_multiplier,
+            "batch_weighting": self.batch_weighting,
+            "batch_refs": sorted([e, v] for e, v in self.batch_refs.items()),
+            "inhibitions": [
+                [i.entity, i.metric, i.source, i.window.total_seconds() / 3600] for i in self.inhibitions
+            ],
             "incident_gap_hours": self.incident_gap_hours,
             "calibration_end": self.calibration_end.isoformat(),
             "multiplier": self.multiplier,
@@ -205,7 +255,13 @@ class AlertEngine:
             incident_gap=timedelta(hours=state["incident_gap_hours"]),
             # Models saved before the option existed had none.
             threshold_multiplier=float(state.get("threshold_multiplier", 1.0)),
+            batch_weighting=bool(state.get("batch_weighting", False)),
+            inhibitions=tuple(
+                Inhibition(e, m, src, timedelta(hours=float(h)))
+                for e, m, src, h in state.get("inhibitions", [])
+            ),
         )
+        engine.batch_refs = {e: float(v) for e, v in state.get("batch_refs", [])}
         engine.multiplier = float(state["multiplier"])
         engine.floors = {(e, m): float(v) for e, m, v in state["floors"]}
         engine.calibrations = {
@@ -313,7 +369,7 @@ class AlertEngine:
                     )
                 )
         out.sort(key=lambda a: (a.ts, -a.score))
-        return out
+        return inhibit(out, self.inhibitions)
 
 
 def _expected(values: np.ndarray, i: int, days: int = 7) -> float | None:
@@ -321,6 +377,11 @@ def _expected(values: np.ndarray, i: int, days: int = 7) -> float | None:
     past = values[lags] if lags else np.array([])
     past = past[np.isfinite(past)]
     return float(np.median(past)) if len(past) else None
+
+
+def primary_inhibitions() -> tuple[Inhibition, ...]:
+    """The primary configuration's inhibitions: the packaged referential rules, if enabled."""
+    return default_inhibitions() if PRIMARY_INHIBIT_SYMPTOMS else ()
 
 
 def hours(n: int) -> timedelta:

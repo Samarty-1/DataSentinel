@@ -342,12 +342,41 @@ def test_no_rebuild_without_moved_values(idle: Simulation, alerts: tuple[Alert, 
         ),
     ],
 )
+@pytest.mark.parametrize(
+    "suspect",
+    [
+        Hypothesis("topic:payments", 1.0, 0.5, ("data-shape alerts directly below the source",)),
+        # The evidence decides, not the guessed cause: a silver suspect with only merged duplicates.
+        Hypothesis("task:silver_payments", 1.0, 0.5, ("inputs normal, outputs or descendants abnormal",)),
+    ],
+)
 def test_duplicates_absorbed_by_the_merge_are_monitored(
-    idle: Simulation, alerts: tuple[Alert, ...], op: str
+    idle: Simulation, alerts: tuple[Alert, ...], op: str, suspect: Hypothesis
 ) -> None:
-    source = Hypothesis("topic:payments", 1.0, 0.5, ("data-shape alerts directly below the source",))
     plan = plan_recovery(
-        incident(*alerts), [source], idle.declared_lineage(), idle.lakehouse, idle.pipelines.dag, idle.now
+        incident(*alerts), [suspect], idle.declared_lineage(), idle.lakehouse, idle.pipelines.dag, idle.now
+    )
+    assert [s.op for s in plan.steps] == [op]
+
+
+@pytest.mark.parametrize(
+    ("own", "op"),
+    [
+        # Its final attempt failed: the interval's output is missing, so recompute it.
+        (("failed", "duration_s"), "rerun_tasks"),
+        # It ran late, or needed retries, but finished: nothing is missing.
+        (("duration_s", "finish_delay_s"), "none"),
+        (("attempts",), "none"),
+        # No run problem at all: a rerun is not known to repair whatever moved.
+        ((), "escalate"),
+    ],
+)
+def test_a_gold_task_is_rerun_only_when_a_run_failed(idle: Simulation, own: tuple[str, ...], op: str) -> None:
+    alerts = [alert("task:gold_daily_revenue", m, 1, 0, n) for n, m in enumerate(own, start=2)]
+    alerts.append(alert("gold.daily_revenue", "revenue_per_unit", 400, 40))
+    suspect = Hypothesis("task:gold_daily_revenue", 1.0, 0.6, ())
+    plan = plan_recovery(
+        incident(*alerts), [suspect], idle.declared_lineage(), idle.lakehouse, idle.pipelines.dag, idle.now
     )
     assert [s.op for s in plan.steps] == [op]
 

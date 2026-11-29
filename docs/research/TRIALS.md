@@ -453,3 +453,166 @@ below always-escalate. It must be confirmed on a new campaign pair. The remainin
 - 2 unwarranted gold reruns: an invalid-values fault and a slowdown.
 
 The LLM planner and LLM diagnosis were not rerun on `heldout3`.
+
+## Trial 15: round 4, protocol (2026-11-30)
+
+Written while `tune4` and `heldout4` were still being generated. Neither has been scored or opened.
+
+**Campaigns.** Both were started from `d9b43c5` (main after round 3), in a worktree pinned to that
+commit, before any change below was written:
+
+- `tune4`: seed 707, 21-day warm-up, 26 incidents, no overlaps;
+- `heldout4`: seed 808, 21-day warm-up, 28 incidents over the 13 default kinds plus
+  `stuck_partition`, combined rate 0.35;
+- both are scored with `--calibration-days 21`.
+
+**Where the false alerts come from.** Analysis of the round-3 primary (× 1.5) on the seen campaigns
+`tune3` and `heldout3`. That is 98 and 121 false alerts:
+
+- **Small batches.** Hourly batches shrink from about 150 rows to about 29 at 19:00–21:00 UTC.
+  False column-profile alerts sit at a median 0.33 × the typical batch size, true ones at 0.77 ×.
+  On small batches, column profiles and freshness rules gave 41 false and 1 true alert on `tune3`,
+  and 54 false and 16 true on `heldout3`.
+- **Orphan checks repeating a parent problem.** `rule.payments_have_orders` and
+  `rule.shipments_have_orders` gave 18 false and 4 true alerts on `tune3`, and 40 false and 2 true on
+  `heldout3`. They fire mostly while a fault on orders is active. The ground truth marks a fault's
+  affected nodes by lineage, and a referential rule reads its parent outside lineage, so those
+  alerts count as false.
+- **Late finishes downstream.** `finish_delay_s` on tasks gave 30 and 12 false alerts.
+
+**Change A: batch-size weighting.** A column profile is a statistic of one batch, and its noise grows
+about as `1/sqrt(rows)`. The score of every `profile.*` series except `profile.rows` is multiplied
+by `min(1, sqrt(rows / typical rows))`. Typical rows means the entity's median over the calibration
+window. Scores are never raised.
+
+**Change B: referential inhibition.** A referential-rule alert is dropped when its parent table
+raised any alert within the rule's own look-back before it (2 days for both rules, from
+`rules.yaml`). The window is the rule's definition, not a tuned value.
+
+**Considered and rejected (development data):**
+
+- Inhibiting `finish_delay_s` when an upstream node alerts would remove 47–60 true alerts for every
+  5–15 false ones.
+- Not done: widening the ground truth's affected nodes to referential dependants. Changing labels
+  after seeing results would move the target.
+
+**Development numbers** (seen campaigns, not evidence). Each cell is recall / alert precision / false
+incidents per day / top-3:
+
+| Config | `tune2r` | `tune3` | `heldout3` |
+|---|---|---|---|
+| round-3 primary (× 1.5) | 0.92 / 0.78 / 0.28 / 0.88 | 0.92 / 0.76 / 0.37 / 0.92 | 0.94 / 0.77 / 0.40 / 0.90 |
+| A, × 1.5 | 0.92 / 0.80 / 0.29 / 0.88 | 0.92 / 0.80 / 0.29 / 0.92 | 0.94 / 0.79 / 0.43 / 0.87 |
+| B, × 1.5 | 0.92 / 0.82 / 0.28 / 0.88 | 0.92 / 0.79 / 0.35 / 0.96 | 0.94 / 0.83 / 0.39 / 0.90 |
+| A + B, × 1.5 | 0.92 / 0.84 / 0.29 / 0.88 | 0.92 / 0.83 / 0.29 / 0.96 | 0.94 / 0.85 / 0.43 / 0.87 |
+| A + B, × 1.75 | 0.92 / 0.85 / 0.23 / 0.88 | 0.88 / 0.85 / 0.22 / 0.96 | 0.94 / 0.87 / 0.28 / 0.87 |
+
+**Selection rule, fixed now** (`scripts/select_trial15.py`):
+
+- Candidates: `rolling_z` with neither change, A, B or A + B, each at multipliers 1.0, 1.25, 1.5,
+  1.75, 2.0 and 2.5.
+- Selection campaigns: `tune2r`, `tune3`, `heldout3` (all seen) and `tune4` (fresh).
+- A candidate is eligible if its recall is at least 0.90 on each of the four.
+- Among eligible candidates, the one with the highest mean alert precision (to 3 decimals) is
+  chosen. Ties go to the lower multiplier, then to fewer changes. If none is eligible, the round-3
+  primary is kept.
+- The choice is frozen in code (`PRIMARY_BATCH_WEIGHTING`, `PRIMARY_INHIBIT_SYMPTOMS`,
+  `PRIMARY_THRESHOLD_MULTIPLIER`) and committed before `heldout4` is scored.
+
+**Rule planner.** Changes are developed on the seen campaigns and on `tune4`, and frozen before
+`heldout4` is scored. On `heldout4` the planner succeeds if both hold:
+
+- its valid-decision rate is above always-escalate;
+- it makes no more unwarranted changes than the round-3 planner and system, run from the pinned
+  worktree.
+
+**`heldout4` is scored once:** detection (every configuration), RCA and rule-planner recovery,
+against the round-3 system from the pinned worktree. The targets are unchanged: recall ≥ 0.90,
+alert precision ≥ 0.85, top-3 root cause ≥ 0.90. The LLM runs wait for the owner's go-ahead.
+
+### Trial 15: rule planner changes (frozen before `heldout4` is scored)
+
+Developed on the seen campaigns, from the remaining errors of the round-3 planner:
+
+- **Repeated keys, whatever the guessed cause.** When every alert is a repeated key (merged
+  duplicates on silver, or a falling distinct ratio on bronze), the planner monitors, even when the
+  top hypothesis is the silver task. Before, the rule needed a topic hypothesis, so duplicate faults
+  ranked on the silver task were escalated (1 on `tune3`, 2 on `heldout3`).
+- **A gold model is rerun only when a run failed.** A rerun needs the task's own `failed` alert. A
+  gold task that only ran late or needed retries is monitored, and anything else escalates. Before,
+  every gold hypothesis was rerun, including a slowdown on `heldout3`.
+
+**Considered and rejected:**
+
+- *Late rows are a late arrival, so monitor.* A timestamp shift leaves the same single `late_rows`
+  alert, and the valid action there is to quarantine or escalate. On `heldout3` this rule would turn
+  2 valid decisions into errors to fix 1.
+- *A compute-wide hypothesis whose failed tasks all sit below one task is that task's crash, so
+  retry it.* A resource-pressure fault on `tune3` failed exactly the same tasks as the task crash on
+  `heldout3`. The rule would fix 2 decisions, break 1, and add unwarranted changes.
+
+Development numbers (seen campaigns, not evidence), valid decisions against always-escalate:
+
+| | `tune2r` | `tune3` | `heldout3` |
+|---|---|---|---|
+| Round-3 planner, round-3 primary | 0.85 / 0.69 | 0.77 / 0.69 | 0.70 / 0.73 (post-hoc fix included) |
+| Trial 15 planner, round-3 primary | 0.85 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
+| Trial 15 planner, batch weighting + inhibition, × 1.5 | 0.88 / 0.69 | 0.81 / 0.69 | 0.79 / 0.73 |
+
+### Trial 15: selection (2026-11-30, before `heldout4` was scored)
+
+`tune4` was scored once, for every candidate (`docs/benchmarks/results/tune4.json`). The seen-set
+evaluations are `tune2r-trial15.json`, `tune3-trial15.json` and `heldout3-trial15.json`.
+`scripts/select_trial15.py` was then run on all four:
+
+| Candidate (× 1.5) | Recall (tune2r / tune3 / heldout3 / tune4) | Mean alert precision | Mean top-3 |
+|---|---|---|---|
+| neither change | 0.92 / 0.92 / 0.94 / 0.92 | 0.785 | 0.913 |
+| A | 0.92 / 0.92 / 0.94 / 0.92 | 0.810 | 0.905 |
+| B | 0.92 / 0.92 / 0.94 / 0.92 | 0.820 | 0.924 |
+| A + B | 0.92 / 0.92 / 0.94 / 0.92 | **0.845** | 0.916 |
+
+Every candidate at × 1.75 or above loses recall on at least one campaign (0.88), so it is not
+eligible. **Selected: `rolling_z_bwi_x1.5`**: batch weighting and inhibition on, multiplier 1.5.
+It is frozen in `detection/engine.py`.
+
+On `tune4` alone (fresh), it scores recall 0.92, alert precision 0.86, false incidents per day
+0.60 and top-3 0.96.
+
+The rule planner, unchanged, on `tune4` with the frozen primary scores 0.73 valid decisions,
+against 0.69 for always-escalate, with 0 unwarranted changes
+(`docs/benchmarks/results/recovery-tune4.json`).
+
+### Trial 15: `heldout4` results (2026-11-30, scored once)
+
+Scored once after commit `5293141`. The round-3 system is from the pinned worktree at `d9b43c5`
+(`heldout4-round3.json`, `recovery-heldout4-round3.json`). 35 faults: 21 single and 14 in
+overlapping pairs, including 2 `stuck_partition`.
+
+| Metric | Target | Trial 15 primary | Round-3 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.94 (33 of 35) | 0.94 | Yes |
+| Alert precision | ≥ 0.85 | 0.851 | 0.817 | Yes, just |
+| False incidents per day | — | 0.29 | 0.29 | |
+| Top-3 root cause | ≥ 0.90 | 0.79 [0.64, 0.91] | 0.82 [0.70, 0.94] | **No** |
+| Top-1 root cause | — | 0.48 [0.30, 0.67] | 0.52 [0.36, 0.70] | |
+| `stuck_partition` ranked first | — | 1 of 2 | 1 of 2 | |
+| Valid recovery decisions (rule planner) | above always-escalate (0.74) | 0.80 | 0.74 | Yes |
+| Unwarranted changes | no more than round 3 (0) | 0 | 0 | Yes |
+| Prohibited plans | 0 | 0 | 0 | Yes |
+
+- **Alert precision meets its target, by a margin of 0.001.** The rise from 0.82 is about the size
+  the development sets predicted (0.785 to 0.845 on average). False incidents per day are
+  unchanged, so the gain comes from fewer redundant alerts inside real incidents and on the edges of
+  them.
+- **The planner passes its pre-registered test for the first time:** 28 of 35 valid, against 26 for
+  always-escalate and for the round-3 planner, with no unwarranted changes.
+- **Top-3 root cause misses the target, for both systems.** `heldout4` has more overlapping faults
+  (14, against 10 on `heldout3`), and overlapping pairs score 0.69 for both. Single faults: 0.85
+  (trial 15) and 0.90 (round 3).
+- **The trial 15 changes cost one root-cause ranking.** A post-hoc check (not part of the protocol)
+  found exactly one fault that changed: a `late_arrival` on `topic:orders`. Round 3 ranks it first;
+  trial 15 ranks it outside the top 3, behind `task:silver_payments`. It is likely that late
+  arrival makes batches small, so batch weighting quiets the orders profile alerts that pointed at
+  the source. This was not verified further, and nothing was changed after scoring.
+- Volume drops are still the weakest kind: 1 of 3 detected by both systems.

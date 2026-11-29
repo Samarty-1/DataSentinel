@@ -33,6 +33,10 @@ REPEATED_KEYS_PREFIX = "profile.distinct_ratio."
 CONSUMER_LAG = "consumer_lag"
 # A task's own run outcomes (recorded on ``task:<id>``).
 RUN_FAILED = frozenset({"failed", "attempts"})
+# Its final attempt failed, so the interval's output is missing.
+FINAL_ATTEMPT_FAILED = "failed"
+# It ran (possibly after retries) but late.
+RAN_LATE = frozenset({"duration_s", "finish_delay_s", "attempts"})
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -240,6 +244,10 @@ def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequen
     return lagging and not failing
 
 
+def _own(incident: DetectedIncident, task_id: str) -> set[str]:
+    return {a.metric for a in incident.alerts if a.entity == f"task:{task_id}"}
+
+
 def plan_recovery(
     incident: DetectedIncident,
     hypotheses: list[Hypothesis],
@@ -257,13 +265,15 @@ def plan_recovery(
     top = hypotheses[0]
     evidence = (f"top hypothesis {top.node} ({top.confidence:.0%})", *top.evidence)
     kind = node_kind(top.node)
-    if kind is NodeKind.TOPIC and duplicates_absorbed(incident):
+    # Whatever the guessed cause, these alerts show no damage: only repeated keys, which the merge
+    # collapsed before anything downstream read them.
+    if duplicates_absorbed(incident):
         return monitor_plan(
             incident,
             top.node,
             evidence,
-            rationale=f"repeated records from {top.node} were collapsed by the silver merge and nothing "
-            f"downstream changed: monitor",
+            rationale="every alert is a repeated key that the silver merge collapsed, and nothing downstream "
+            "changed: monitor",
         )
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"
@@ -280,13 +290,23 @@ def plan_recovery(
             return _escalate(incident, f"no snapshot of {table} from before the incident", evidence)
         return plan
     if task_id.startswith("gold_"):
-        return rerun_plan(
-            incident,
-            [task_id],
-            dag,
-            now,
-            evidence,
-            f"{task_id} failed during the incident: recompute the dates it missed",
+        # A gold model recomputes whole intervals: rerun only what a failed run left missing.
+        own = _own(incident, task_id)
+        if FINAL_ATTEMPT_FAILED in own:
+            return rerun_plan(
+                incident,
+                [task_id],
+                dag,
+                now,
+                evidence,
+                f"{task_id} failed during the incident: recompute the dates it missed",
+            )
+        if own & RAN_LATE:
+            return monitor_plan(
+                incident, task_id, evidence, rationale=f"{task_id} ran late but finished: monitor"
+            )
+        return _escalate(
+            incident, f"{task_id} did not fail: recomputing it is not known to repair this", evidence
         )
     if lags_while_running(incident, task_id, task.outputs):
         return _escalate(

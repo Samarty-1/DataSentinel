@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from datasentinel.core.config import Settings
-from datasentinel.detection import AlertEngine, load_series
+from datasentinel.detection import AlertEngine, default_inhibitions, load_series
 from datasentinel.detection.multivariate import isolation_forest_alerts
 from datasentinel.evaluation.scoring import DetectionReport, bootstrap_ci, score
 from datasentinel.incidents import group_alerts
@@ -31,7 +31,12 @@ class DetectorConfig:
     incidents_per_day: float | None = None
     # Fixed platform-wide threshold multiplier (trial 14), the alternative to a budget.
     threshold_multiplier: float = 1.0
+    # Trial 15: batch-size weighting of column-profile scores; referential symptom inhibition.
+    batch_weighting: bool = False
+    inhibit_symptoms: bool = False
 
+
+TRIAL15_MULTIPLIERS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
 
 DEFAULT_CONFIGS = (
     DetectorConfig("rolling_z", ("rolling_z",)),
@@ -53,6 +58,18 @@ DEFAULT_CONFIGS = (
     *(
         DetectorConfig(f"rolling_z_x{m:g}", ("rolling_z",), threshold_multiplier=m)
         for m in (1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+    ),
+    # Trial 15 candidates: batch weighting (bw), inhibition (inh), both (bwi), at each multiplier.
+    *(
+        DetectorConfig(
+            f"rolling_z_{tag}_x{m:g}",
+            ("rolling_z",),
+            threshold_multiplier=m,
+            batch_weighting=bw,
+            inhibit_symptoms=inh,
+        )
+        for tag, bw, inh in (("bw", True, False), ("inh", False, True), ("bwi", True, True))
+        for m in TRIAL15_MULTIPLIERS
     ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
     DetectorConfig("mlp_forecast", ("mlp_forecast",)),
@@ -159,7 +176,8 @@ def evaluate_campaign(
         lineage = observed_lineage(store.runs(), CONSUMERS)
         faults = truth.faults()
         results = []
-        scored_cache: dict[tuple[str, ...], Any] = {}
+        scored_cache: dict[tuple[tuple[str, ...], bool], Any] = {}
+        inhibitions = default_inhibitions()
         for config in configs:
             started = time.perf_counter()
             engine = AlertEngine(
@@ -170,6 +188,8 @@ def evaluate_campaign(
                 min_votes=config.min_votes,
                 incidents_per_day=config.incidents_per_day,
                 threshold_multiplier=config.threshold_multiplier,
+                batch_weighting=config.batch_weighting,
+                inhibitions=inhibitions if config.inhibit_symptoms else (),
             )
             if config.detectors == ("isolation_forest",):
                 alerts = isolation_forest_alerts(
@@ -178,9 +198,10 @@ def evaluate_campaign(
                     false_alerts_per_entity_day=config.false_alerts_per_series_day,
                 )
             else:
-                if config.detectors not in scored_cache:
-                    scored_cache[config.detectors] = engine.score(series)
-                scored = scored_cache[config.detectors]
+                key = (config.detectors, config.batch_weighting)
+                if key not in scored_cache:
+                    scored_cache[key] = engine.score(series)
+                scored = scored_cache[key]
                 engine.fit(scored)
                 alerts = engine.alerts(scored)
             incidents = group_alerts(alerts, lineage)
@@ -197,6 +218,8 @@ def evaluate_campaign(
             entry = _report_dict(config, report, time.perf_counter() - started)
             entry["incidents_per_day_budget"] = config.incidents_per_day
             entry["threshold_multiplier"] = engine.multiplier
+            entry["batch_weighting"] = config.batch_weighting
+            entry["inhibit_symptoms"] = config.inhibit_symptoms
             results.append(entry)
         return {
             "data_dir": str(data_dir),
