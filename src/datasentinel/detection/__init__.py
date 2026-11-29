@@ -8,6 +8,7 @@ from datasentinel.detection.detectors import (
 from datasentinel.detection.engine import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
+    PRIMARY_THRESHOLD_MULTIPLIER,
     AlertEngine,
     Calibration,
     Series,
@@ -18,6 +19,7 @@ __all__ = [
     "DETECTORS",
     "PRIMARY_DETECTORS",
     "PRIMARY_INCIDENTS_PER_DAY",
+    "PRIMARY_THRESHOLD_MULTIPLIER",
     "AlertEngine",
     "Calibration",
     "Detector",

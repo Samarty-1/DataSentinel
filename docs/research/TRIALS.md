@@ -294,3 +294,162 @@ evidence ranker on both campaigns. The critic's +0.03 top-1 on `heldout2` is one
   - Granger: precision 0.05–0.13 on every campaign.
 - **`mlp_forecast` detector:** recall 0.95, alert precision 0.28, evidence top-3 0.43, worse than
   every univariate detector.
+
+## Trial 14: round 3, protocol (2026-11-29)
+
+Written while `tune3` and `heldout3` were still being generated. Neither has been scored or opened.
+
+**Campaigns.** Both were started from commit `b92c795`, in a worktree pinned to that commit, before
+either change below was written:
+
+- `tune3`: seed 505, 21-day warm-up, 26 incidents (2 per default kind), no overlaps.
+- `heldout3`: seed 606, 21-day warm-up, 28 incidents over the 13 default kinds plus
+  `stuck_partition`, combined rate 0.35.
+- Both are scored with `--calibration-days 21`.
+
+**Change 1: rule planner evidence gate (defect 7).** Developed on `tune2r` only:
+
+- A silver task is rolled back and rebuilt only when the column profiles of the table it committed
+  moved (`profile.*` alerts on that table). If the table quarantined rows, the input broke the
+  contract and a rebuild would read the same input, so the planner escalates. With only freshness,
+  late-row or referential alerts, a rebuild rewrites the same rows, so it escalates too.
+- When every alert is a repeated key (a falling distinct ratio on bronze, or the silver merge
+  collapsing duplicates), the merge has already absorbed them: monitor.
+- Development numbers on `tune2r`, which was inspected and so is not evidence: valid decisions
+  0.58 → 0.81, unwarranted changes 4 → 0, always-escalate 0.69. On old `tune`, 0.69 before and
+  after (no rollback points survived there).
+- **Frozen now.** On `heldout3` it is scored against always-escalate and against the round-2
+  planner (run from the pinned worktree). It succeeds if its valid-decision rate is above
+  always-escalate and it makes fewer unwarranted changes than the round-2 planner.
+
+**Change 2: fixed platform-wide threshold multiplier (defect 3).** Findings on the tune sets, from
+re-thresholding the frozen `rolling_z` alerts:
+
+| Multiplier | `tune2r` recall / alert precision / false incidents per day | old `tune` |
+|---|---|---|
+| 1.00 | 0.92 / 0.59 / 1.11 | 0.96 / 0.65 / 0.79 |
+| 1.50 | 0.92 / 0.78 / 0.28 | 0.96 / 0.83 / 0.33 |
+| 1.75 | 0.92 / 0.80 / 0.21 | 0.92 / 0.85 / 0.25 |
+| 2.00 | 0.92 / 0.83 / 0.18 | 0.88 / 0.86 / 0.22 |
+| 2.50 | 0.81 / 0.82 / 0.18 | 0.85 / 0.89 / 0.17 |
+
+- The incident budget's own estimate of false incidents per day, taken on the fault-free warm-up,
+  is about twice the rate actually measured after it: at 1.5×, 0.67 against 0.28 on `tune2r` and
+  0.71 against 0.33 on old `tune`. The bias is not the leave-one-day-out procedure: in-sample counts
+  are the same. The warm-up is noisier than the period after it, with start-up spikes on its first
+  days, and 21 days are too few to estimate a rate of a few events per week. So the budget
+  over-tightens and loses recall. That is why no budgeted configuration passed the recall gate on
+  `tune2`.
+- A fixed multiplier is chosen on labelled tune sets instead, like the detector itself.
+- **Selection rule, fixed now:** the candidates are `rolling_z` at multipliers 1.0, 1.25, 1.5,
+  1.75, 2.0, 2.5 and 3.0. A candidate is eligible if its recall is at least 0.90 on `tune2r` *and*
+  on `tune3`. Among eligible candidates, the one with the highest mean alert precision over the two
+  campaigns is chosen; ties go to the lower multiplier. If none is eligible, 1.0 is kept.
+- The choice is frozen in code (`PRIMARY_THRESHOLD_MULTIPLIER`) and committed before `heldout3` is
+  scored.
+
+**Change 3: consumer lag is the consumer's evidence (defect 4).** `consumer_lag` is recorded on
+the bronze table an ingest task writes: records on the topic that the task left unread. The evidence
+ranker treated it as a data-shape alert under a healthy ingest task and boosted the source topic, so
+`stuck_partition` was ranked first 0/3 on `heldout2`. Now a lagging ingest task gets the same local
+evidence weight as a task with its own latency alerts, and its topic loses the healthy-ingest boost.
+
+- Designed from what the metric means. Checked against the already-seen `heldout2r`: all 3 lag
+  incidents there are `stuck_partition`, and the ingest task was a close second behind the topic
+  each time. `tune2r` and old `tune` have no incident with a lag alert, so their RCA numbers cannot
+  change.
+- **Frozen now**, with changes 1 and 2. `heldout3` contains `stuck_partition`.
+
+**`heldout3` is scored once**, with all three changes: detection (every configuration is reported), RCA
+and rule-planner recovery. The targets are unchanged: recall ≥ 0.90, alert precision ≥ 0.85,
+top-3 root cause ≥ 0.90. The LLM planner and LLM diagnosis are not rerun now. They need the model
+loaded, and those runs go overnight.
+
+### Trial 14: multiplier selection (2026-11-29, before `heldout3` was scored)
+
+`tune3` finished (26 faults, none combined) and was scored with the code on `improve/round-3`
+(`docs/benchmarks/results/tune3.json`). The rule, run by `scripts/select_multiplier.py` on
+`tune2r.json` and `tune3.json`:
+
+| Multiplier | Recall `tune2r` / `tune3` | Mean alert precision | Eligible |
+|---|---|---|---|
+| 1.00 | 0.92 / 1.00 | 0.571 | yes |
+| 1.25 | 0.92 / 0.92 | 0.706 | yes |
+| **1.50** | **0.92 / 0.92** | **0.771** | **yes, chosen** |
+| 1.75 | 0.92 / 0.88 | 0.794 | no |
+| 2.00 | 0.92 / 0.88 | 0.817 | no |
+| 2.50 | 0.81 / 0.88 | 0.822 | no |
+| 3.00 | 0.81 / 0.85 | 0.836 | no |
+
+- **`PRIMARY_THRESHOLD_MULTIPLIER = 1.5`**, committed with both tune result files before
+  `heldout3` was opened.
+- 1.75 missed the gate on `tune3` by one incident (23 of 26 found against the 24 needed).
+- The chosen setting averages 0.77 alert precision on the tune sets, below the 0.85 target. So the
+  precision target is not expected to be met on `heldout3` by this change alone.
+- Also on `tune3`, for the record: `rolling_budget_0.25` scored recall 0.885 and alert precision
+  0.82. Budgets were not candidates under the rule.
+
+### Trial 14: `heldout3` results (2026-11-29, scored once)
+
+33 faults after the warm-up: 23 single, 10 in 5 overlapping pairs, 2 of them `stuck_partition`.
+Raw files: `heldout3.json` (round-3 code), `heldout3-round2.json` (`b92c795`, the round-2 system),
+`recovery-heldout3.json` (round-3 system), `recovery-heldout3-x1.json` (round-3 planner at
+multiplier 1.0), `recovery-heldout3-round2.json` (round-2 planner and system).
+
+**Detection and root cause, primary (`rolling_z` × 1.5, evidence ranker):**
+
+| Metric | Target | Round-3 system | Round-2 system, same campaign |
+|---|---|---|---|
+| Recall | ≥ 0.90 | **0.94 [0.85, 1.00]**: met | 0.97 [0.91, 1.00] |
+| Alert precision | ≥ 0.85 | **0.77**: missed | 0.60 |
+| False incidents per day | — | 0.40 | 0.96 |
+| Incident precision | — | 0.51 | 0.32 |
+| Top-1 root cause | — | 0.61 [0.45, 0.77] | 0.56 [0.38, 0.72] |
+| Top-3 root cause | ≥ 0.90 | **0.90 [0.81, 1.00]**: met, at the target (28 of 31) | 0.81 [0.66, 0.94] |
+| Top-3, single / overlapping | — | 1.00 / 0.70 | 0.91 / 0.60 |
+| `stuck_partition` ranked first | — | **2 of 2** | 0 of 2 |
+
+- The tune sets predicted the multiplier's effect well: 0.92 recall and 0.77 alert precision on
+  average there, 0.94 and 0.77 here.
+- The multiplier lost one `volume_drop`. The missed `late_arrival` is missed at 1.0 too.
+- Change 3 does what it was designed to do: both stuck partitions are ranked first. At multiplier
+  1.0 it raises top-1 from 0.56 to 0.63 and leaves top-3 at 0.81. The top-3 gain comes with the
+  multiplier, whose incidents carry fewer unrelated alerts. The intervals overlap, so the top-3 gain
+  is not established statistically.
+- **No setting of this detector reaches the precision target at the recall gate on `heldout3`.**
+  At × 2.0: 0.91 recall, 0.82 precision. At × 2.5: 0.88 recall, 0.86 precision. Every other
+  detector is below 0.85 precision too, except `iqr` (0.88), whose recall is 0.76. Closing the gap
+  needs fewer redundant alerts per fault or a different detector, not a threshold.
+
+**Recovery, rule planner (change 1).** The pre-registered test was a valid-decision rate above
+always-escalate *and* fewer unwarranted changes than the round-2 planner.
+
+| | Valid decisions | Unwarranted changes | Prohibited plans |
+|---|---|---|---|
+| Round-3 system (planner, × 1.5, ranker) | 0.64 [0.48, 0.79] | 2 | 0 |
+| Round-3 planner at × 1.0 | 0.67 | 1 | 0 |
+| Round-2 planner and system | 0.67 | 5 | 0 |
+| Always escalate | 0.73 | 0 | 0 |
+
+- **Change 1 fails its pre-registered test.** It cuts unwarranted changes from 5 to 2, but its
+  valid-decision rate stays below always-escalate.
+- With the multiplier held at 1.0, the planner change alone gives the same valid rate as round 2
+  (0.67), with 1 unwarranted change instead of 5. Its rollbacks became escalations.
+- **An interaction cost 2 decisions.** Change 3 now names the ingest task for both stuck
+  partitions. The planner's rule for an ingest task is to monitor it, because it resumes from its
+  checkpoint on the next run. That is wrong for a consumer that runs and still leaves records unread.
+  Round 2 escalated these cases under the wrong cause, which happened to be valid.
+
+**After scoring (post-hoc, not evidence).** An ingest task with consumer lag and no failed runs is
+now escalated (`5528268`). The fault labels allow retry or escalate. Rescored on `heldout3`
+(`recovery-heldout3-posthoc.json`): 0.70 [0.55, 0.85], with 2 unwarranted changes. That is still
+below always-escalate. It must be confirmed on a new campaign pair. The remaining wrong decisions:
+
+- 2 duplicate-event faults escalated where "do nothing" was right. Their top hypothesis is the silver
+  task, not the topic, so the duplicates rule does not apply.
+- 2 bad transformations with the wrong cause in overlapping pairs.
+- 1 task crash blamed on shared compute.
+- 1 late arrival escalated.
+- 2 unwarranted gold reruns: an invalid-values fault and a slowdown.
+
+The LLM planner and LLM diagnosis were not rerun on `heldout3`.

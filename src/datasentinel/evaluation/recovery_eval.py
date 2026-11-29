@@ -23,7 +23,13 @@ from datasentinel.agents.llm import Budget, LLMClient
 from datasentinel.agents.recovery_planner import choose_recovery
 from datasentinel.core.clock import SimulatedClock
 from datasentinel.core.config import Settings
-from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
+from datasentinel.detection import (
+    PRIMARY_DETECTORS,
+    PRIMARY_INCIDENTS_PER_DAY,
+    PRIMARY_THRESHOLD_MULTIPLIER,
+    AlertEngine,
+    load_series,
+)
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
@@ -84,6 +90,7 @@ def evaluate_recovery_decisions(
     *,
     detectors: tuple[str, ...] = PRIMARY_DETECTORS,
     incidents_per_day: float | None = PRIMARY_INCIDENTS_PER_DAY,
+    threshold_multiplier: float = PRIMARY_THRESHOLD_MULTIPLIER,
     calibration_days: int = 14,
     grace: timedelta = timedelta(hours=12),
     planner: str = "rule",
@@ -104,7 +111,12 @@ def evaluate_recovery_decisions(
         index = series[0].index
         calibration_end = index[0].to_pydatetime() + timedelta(days=calibration_days)
         eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
-        engine = AlertEngine(detectors, calibration_end=calibration_end, incidents_per_day=incidents_per_day)
+        engine = AlertEngine(
+            detectors,
+            calibration_end=calibration_end,
+            incidents_per_day=incidents_per_day,
+            threshold_multiplier=threshold_multiplier,
+        )
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)
@@ -158,6 +170,7 @@ def evaluate_recovery_decisions(
         return {
             "data_dir": str(data_dir),
             "detectors": list(detectors),
+            "threshold_multiplier": threshold_multiplier,
             "planner": planner,
             "faults": len(rows),
             "outcomes": dict(Counter(outcomes)),

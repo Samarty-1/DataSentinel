@@ -24,7 +24,13 @@ from datasentinel.api.security import Caller, KeyRing, RateLimiter, Role, requir
 from datasentinel.core.clock import SystemClock
 from datasentinel.core.config import Settings
 from datasentinel.core.metrics import Telemetry
-from datasentinel.detection import PRIMARY_DETECTORS, PRIMARY_INCIDENTS_PER_DAY, AlertEngine, load_series
+from datasentinel.detection import (
+    PRIMARY_DETECTORS,
+    PRIMARY_INCIDENTS_PER_DAY,
+    PRIMARY_THRESHOLD_MULTIPLIER,
+    AlertEngine,
+    load_series,
+)
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
 from datasentinel.lakehouse import Lakehouse
@@ -32,7 +38,7 @@ from datasentinel.lineage.graph import observed_lineage
 from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, drift_report
 from datasentinel.observability import assess_health
 from datasentinel.orchestration import Orchestrator
-from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
+from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag, enterprise_dag
 from datasentinel.pipelines.silver import CONTRACTS_DIR
 from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.rca import rank_root_causes
@@ -59,7 +65,7 @@ class Platform:
     def registry(self) -> ModelRegistry:
         with self._lock:
             if self._mlops is None:
-                self._mlops = MLOpsStore(self.settings.mlops_db_path)
+                self._mlops = MLOpsStore(self.settings.mlops_target)
             return ModelRegistry(self._mlops)
 
     def detector(self, series: list[Any], calibration_days: int) -> tuple[AlertEngine, dict[str, Any]]:
@@ -74,7 +80,10 @@ class Platform:
             }
         calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
         engine = AlertEngine(
-            PRIMARY_DETECTORS, calibration_end=calibration_end, incidents_per_day=PRIMARY_INCIDENTS_PER_DAY
+            PRIMARY_DETECTORS,
+            calibration_end=calibration_end,
+            incidents_per_day=PRIMARY_INCIDENTS_PER_DAY,
+            threshold_multiplier=PRIMARY_THRESHOLD_MULTIPLIER,
         )
         engine.fit(engine.score(series))
         return engine, {"source": "fitted on request", "version": None, "fingerprint": None}
@@ -98,6 +107,7 @@ class Platform:
                     Orchestrator(self.store, clock),
                     pipelines.dag,
                     clock,
+                    sandbox_dag=enterprise_dag,
                 )
                 quality = QualityChecks(
                     self.lakehouse, QualityRules.load(CONTRACTS_DIR.parent / "rules.yaml")

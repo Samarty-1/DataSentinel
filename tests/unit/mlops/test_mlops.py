@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-import sqlite3
+import os
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import sqlalchemy as sa
 
 from datasentinel.detection import AlertEngine, Series
 from datasentinel.evaluation.challenger import paired_diff_ci
@@ -13,6 +16,8 @@ from datasentinel.mlops import MLOpsStore, ModelRegistry, Stage, Tracker, drift_
 from tests.conftest import T0
 
 INDEX = pd.date_range(T0, periods=24 * 28, freq="h", tz="UTC")
+# postgresql+psycopg://datasentinel:datasentinel-dev@localhost:55432 with the Compose stack up.
+PG = os.environ.get("DS_TEST_PG")
 
 
 def seasonal(seed: int, shift_from: int | None = None, factor: float = 1.0) -> np.ndarray:
@@ -30,11 +35,33 @@ def fitted(series: list[Series], **kwargs: object) -> AlertEngine:
     return engine
 
 
-@pytest.fixture
-def store(tmp_path: Path) -> MLOpsStore:
-    s = MLOpsStore(tmp_path / "mlops.db")
-    yield s  # type: ignore[misc]
-    s.close()
+@pytest.fixture(
+    params=[
+        "sqlite",
+        pytest.param(
+            "postgres", marks=pytest.mark.skipif(not PG, reason="set DS_TEST_PG to test PostgreSQL")
+        ),
+    ]
+)
+def store(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[MLOpsStore]:
+    if request.param == "sqlite":
+        s = MLOpsStore(tmp_path / "mlops.db")
+        yield s
+        s.close()
+        return
+    # A fresh database per test, so runs and model versions never leak between tests.
+    name = f"mlops_{uuid.uuid4().hex[:8]}"
+    admin = sa.create_engine(f"{PG}/datasentinel", isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(sa.text(f'CREATE DATABASE "{name}"'))
+    s = MLOpsStore(f"{PG}/{name}")
+    try:
+        yield s
+    finally:
+        s.close()
+        with admin.connect() as conn:
+            conn.execute(sa.text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+        admin.dispose()
 
 
 def test_saved_engine_alerts_exactly_like_the_original() -> None:
@@ -64,8 +91,16 @@ def test_registry_promotion_is_attributed_single_champion_and_reversible(store: 
     assert registry.champion("detector").version == 1  # type: ignore[union-attr]
     stages = [(h["version"], h["stage"], h["actor"]) for h in registry.history("detector")]
     assert stages[-2:] == [(2, "archived", "bo"), (1, "champion", "bo")]
-    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-        store._conn.execute("DELETE FROM transitions")
+    for sql in ("DELETE FROM transitions", "UPDATE transitions SET actor = 'mallory'"):
+        with pytest.raises(sa.exc.DBAPIError, match="append-only"), store.tx() as conn:
+            conn.execute(sql)
+    assert len(registry.history("detector")) == len(stages)
+    # Reopening the same database finds the same registry (a replaced API pod, in Kubernetes).
+    reopened = MLOpsStore(store.path if store.path is not None else store.url)
+    try:
+        assert ModelRegistry(reopened).champion("detector").version == 1  # type: ignore[union-attr]
+    finally:
+        reopened.close()
     with pytest.raises(KeyError):
         registry.get("detector", 9)
 

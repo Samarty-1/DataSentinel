@@ -32,36 +32,39 @@ repair actually restores the data.
 
 ## Results
 
-Two rounds of fault campaigns were run, each a tuning campaign and a held-out campaign. The
-configuration was frozen before held-out scoring in both rounds.
+Three rounds of fault campaigns were run, each a tuning campaign and a held-out campaign. The
+configuration was frozen before held-out scoring in every round.
 
-The current round has 26 tuning faults and 37 held-out faults:
+The current round has 26 tuning faults and 33 held-out faults:
 
-- 18 of the held-out faults overlap in pairs;
-- 3 are a fault kind that no earlier campaign contained.
+- 10 of the held-out faults overlap in pairs;
+- 2 are a fault kind that only held-out campaigns contain.
 
 Held-out results, with bootstrap 95% intervals:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.97 [0.92, 1.00] | met |
-| Alert precision | ≥ 0.85 | 0.65 (about 1 false incident per day) | missed |
-| Top-3 root cause | ≥ 0.90 | 0.89 [0.78, 0.97] (0.95 single faults, 0.82 overlapping) | missed narrowly |
-| Recovery decision valid | — | rule planner 0.57, LLM planner 0.68, "always escalate" 0.65 | no better than the trivial policy |
+| Detection recall | ≥ 0.90 | 0.94 [0.85, 1.00] | met |
+| Alert precision | ≥ 0.85 | 0.77 (0.4 false incidents per day, from about 1) | missed |
+| Top-3 root cause | ≥ 0.90 | 0.90 [0.81, 1.00] (1.00 single faults, 0.70 overlapping) | met, at the target |
+| Unseen fault kind ranked first | — | 2 of 2 (0 before this round) | |
+| Recovery decision valid | — | rule planner 0.64, "always escalate" 0.73 | below the trivial policy |
 | Unauthorised recovery operations | 0 | 0 | met |
-| LLM diagnosis (Gemma 4 12B, local) | — | top-1 0.36–0.47 vs 0.44 for the evidence ranker | no gain |
+| LLM diagnosis (Gemma 4 12B, local; round 2) | — | top-1 0.36–0.47 vs 0.44 for the evidence ranker | no gain |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
 
 Negative results are reported alongside the positive ones:
 
-- The new fault kind is always detected but never ranked first.
-- Fixing snapshot retention made the rule planner worse: it now rolls back the wrong table when its
-  cause guess is wrong.
-- A platform-wide incident budget cuts false incidents eightfold but costs too much recall.
+- No alert threshold of the primary detector reaches the precision target while keeping recall
+  at 0.90.
+- The rule recovery planner makes fewer unwarranted changes than before (2 against 5) but still
+  loses to always escalating, so its pre-registered test failed.
+- A correct root-cause fix made two recovery decisions worse until a planner rule was fixed after
+  scoring.
 - None of the research methods (MLP detector, learned ranker, causal discovery) is a significant
   improvement.
 
-Full results, per-kind tables, round 1 and threats to validity are in
+Full results, per-kind tables, earlier rounds and threats to validity are in
 [docs/benchmarks/RESULTS.md](docs/benchmarks/RESULTS.md). Every configuration tried is in
 [docs/research/TRIALS.md](docs/research/TRIALS.md), and raw JSON is in `docs/benchmarks/results/`.
 

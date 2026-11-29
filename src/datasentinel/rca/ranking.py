@@ -14,8 +14,9 @@ Methods (compared in ``evaluation``):
 ``pagerank``
     Personalised PageRank on the reversed lineage graph, seeded with alert weight.
 ``evidence``
-    Coverage x specificity, plus local evidence: a task's own failure/latency alerts, data-shape alerts
-    directly below a topic with a healthy ingest task, and slowdowns across many tasks for compute.
+    Coverage x specificity, plus local evidence: a task's own failure, latency or consumer-lag alerts,
+    data-shape alerts directly below a topic with a healthy ingest task, and slowdowns across many
+    tasks for compute.
 """
 
 from __future__ import annotations
@@ -32,6 +33,9 @@ from datasentinel.lineage import INFRA_NODE, LineageGraph, NodeKind, node_kind
 
 TASK_HEALTH_METRICS = ("failed", "attempts")
 TASK_LATENCY_METRICS = ("duration_s", "finish_delay_s")
+# Recorded on the bronze table an ingest task writes: records on its topic that it left unread.
+# The source delivered them, so a growing lag is the consumer's symptom, not the source's.
+CONSUMER_LAG_METRIC = "consumer_lag"
 
 
 @dataclass(frozen=True)
@@ -109,6 +113,10 @@ def _pagerank(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothe
     return _normalise(scores, {n: [f"pagerank {v:.3f}"] for n, v in scores.items()})
 
 
+def _lagging(task: str, lineage: LineageGraph, by_entity: dict[str, set[str]]) -> bool:
+    return any(CONSUMER_LAG_METRIC in by_entity.get(t, set()) for t in lineage.graph.successors(task))
+
+
 def _task_evidence(
     candidate: str, lineage: LineageGraph, by_entity: dict[str, set[str]], weights: dict[str, float]
 ) -> tuple[float, str | None]:
@@ -117,6 +125,8 @@ def _task_evidence(
         return 2.0, f"own failures/retries: {sorted(own & set(TASK_HEALTH_METRICS))}"
     if own & set(TASK_LATENCY_METRICS):
         return 1.5, f"own latency: {sorted(own & set(TASK_LATENCY_METRICS))}"
+    if _lagging(candidate, lineage, by_entity):
+        return 1.5, "own consumer lag: records on its topic left unread"
     inputs = set(lineage.graph.predecessors(candidate)) - {INFRA_NODE}
     descendants_abnormal = any(e in weights for e in lineage.downstream(candidate))
     if descendants_abnormal and not inputs & set(weights):
@@ -130,7 +140,9 @@ def _topic_evidence(
 ) -> tuple[float, str | None]:
     ingest = list(lineage.graph.successors(candidate))
     bronze = {b for t in ingest for b in lineage.graph.successors(t)}
-    ingest_failing = any(by_entity.get(t, set()) & set(TASK_HEALTH_METRICS) for t in ingest)
+    ingest_failing = any(
+        by_entity.get(t, set()) & set(TASK_HEALTH_METRICS) or _lagging(t, lineage, by_entity) for t in ingest
+    )
     if bronze & set(weights) and not ingest_failing:
         return 1.5, "data-shape alerts directly below the source with a healthy ingest task"
     return 1.0, None

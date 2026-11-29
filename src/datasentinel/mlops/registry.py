@@ -53,8 +53,8 @@ class ModelRegistry:
     ) -> ModelVersion:
         fp = fingerprint(state)
         with self.store.tx() as conn:
-            row = conn.execute("SELECT max(version) FROM models WHERE name = ?", (name,)).fetchone()
-            version = int(row[0] or 0) + 1
+            latest = conn.execute("SELECT max(version) FROM models WHERE name = ?", (name,)).scalar()
+            version = int(latest or 0) + 1
             conn.execute(
                 "INSERT INTO models VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (name, version, now_iso(), run_id, dumps(state), fp, description),

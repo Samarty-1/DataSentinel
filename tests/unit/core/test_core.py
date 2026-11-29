@@ -57,6 +57,14 @@ def test_settings_paths_live_under_data_dir(tmp_path: Path) -> None:
     assert "ground" not in " ".join(str(v) for v in settings.model_dump().values())
 
 
+def test_the_registry_lives_with_the_operational_database_in_the_standard_profile(tmp_path: Path) -> None:
+    assert Settings(data_dir=tmp_path).mlops_target == tmp_path.resolve() / "mlops" / "mlops.db"
+    pg = "postgresql+psycopg://u@db/ops"
+    assert Settings(data_dir=tmp_path, operational_db=pg).mlops_target == pg
+    own = "postgresql+psycopg://u@db/registry"
+    assert Settings(data_dir=tmp_path, operational_db=pg, mlops_db=own).mlops_target == own
+
+
 def test_contracts_reject_naive_and_extra_fields() -> None:
     with pytest.raises(ValueError, match="naive"):
         RawRecord(event_id="e", source="s", key="k", event_time=datetime(2026, 1, 1), payload={})  # noqa: DTZ001

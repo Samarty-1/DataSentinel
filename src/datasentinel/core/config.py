@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     kafka_bootstrap: str | None = Field(default=None, description="Kafka bootstrap servers")
     kafka_prefix: str = Field(default="", description="namespace for this platform's topics and groups")
     operational_db: str | None = Field(default=None, description="SQLAlchemy URL of the operational store")
+    mlops_db: str | None = Field(
+        default=None, description="SQLAlchemy URL of the model registry (default: the operational database)"
+    )
     catalog_db: str | None = Field(default=None, description="SQLAlchemy URL of the Iceberg SQL catalogue")
     warehouse: str | None = Field(default=None, description="Iceberg warehouse URI, e.g. s3://warehouse")
     s3_endpoint: str | None = None
@@ -78,6 +81,12 @@ class Settings(BaseSettings):
     @property
     def mlops_db_path(self) -> Path:
         return self.data_dir / "mlops" / "mlops.db"
+
+    @property
+    def mlops_target(self) -> Path | str:
+        """Where the registry lives: its own URL, else the operational database when that is set (the
+        standard profile, so the registry outlives any one pod), else a SQLite file in the data dir."""
+        return self.mlops_db or self.operational_db or self.mlops_db_path
 
     @property
     def operational_db_url(self) -> str:

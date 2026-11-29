@@ -25,6 +25,9 @@ from datasentinel.pipelines.silver import CHECKPOINT_PROPERTY, QUARANTINE_SCHEMA
 from datasentinel.recovery.plan import Level, PlanStep
 from datasentinel.storage import OperationalStore
 
+# Builds the pipeline DAG against other resources, so the sandbox can dry-run reruns on copies.
+DagFactory = Callable[[EventLog, Lakehouse, OperationalStore, Clock], DAG]
+
 
 @dataclass
 class RecoveryContext:
@@ -34,6 +37,8 @@ class RecoveryContext:
     orchestrator: Orchestrator
     dag: DAG
     clock: Clock
+    # Without one, the sandbox can only check a rerun's preconditions.
+    sandbox_dag: DagFactory | None = None
 
 
 class _Params(BaseModel):

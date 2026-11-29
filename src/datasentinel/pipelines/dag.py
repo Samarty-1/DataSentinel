@@ -70,6 +70,11 @@ def _ingest_task(job: BronzeIngestion) -> Callable[[TaskContext], TaskResult]:
     return run
 
 
+def enterprise_dag(event_log: EventLog, lakehouse: Lakehouse, store: OperationalStore, clock: Clock) -> DAG:
+    """The enterprise DAG on other resources: what the recovery sandbox dry-runs reruns against."""
+    return build_enterprise_dag(event_log, lakehouse, store, clock).dag
+
+
 def build_enterprise_dag(
     event_log: EventLog,
     lakehouse: Lakehouse,

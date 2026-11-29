@@ -29,6 +29,8 @@ class DetectorConfig:
     false_alerts_per_series_day: float = 0.05
     # Platform-wide false-incident budget per day; None keeps only the per-series budget.
     incidents_per_day: float | None = None
+    # Fixed platform-wide threshold multiplier (trial 14), the alternative to a budget.
+    threshold_multiplier: float = 1.0
 
 
 DEFAULT_CONFIGS = (
@@ -45,6 +47,13 @@ DEFAULT_CONFIGS = (
     DetectorConfig("seasonal_budget_0.5", ("seasonal_robust_z",), incidents_per_day=0.5),
     DetectorConfig("seasonal_budget_0.25", ("seasonal_robust_z",), incidents_per_day=0.25),
     DetectorConfig("seasonal_budget_0.1", ("seasonal_robust_z",), incidents_per_day=0.1),
+    DetectorConfig("rolling_budget_0.5", ("rolling_z",), incidents_per_day=0.5),
+    DetectorConfig("rolling_budget_0.25", ("rolling_z",), incidents_per_day=0.25),
+    # Trial 14 candidates for the fixed multiplier (rolling_z itself is the 1.0 candidate).
+    *(
+        DetectorConfig(f"rolling_z_x{m:g}", ("rolling_z",), threshold_multiplier=m)
+        for m in (1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
+    ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
     DetectorConfig("mlp_forecast", ("mlp_forecast",)),
 )
@@ -160,6 +169,7 @@ def evaluate_campaign(
                 per_series=config.per_series,
                 min_votes=config.min_votes,
                 incidents_per_day=config.incidents_per_day,
+                threshold_multiplier=config.threshold_multiplier,
             )
             if config.detectors == ("isolation_forest",):
                 alerts = isolation_forest_alerts(
