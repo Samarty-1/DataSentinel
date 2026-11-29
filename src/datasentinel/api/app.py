@@ -38,7 +38,7 @@ from datasentinel.lineage.graph import observed_lineage
 from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, drift_report
 from datasentinel.observability import assess_health
 from datasentinel.orchestration import Orchestrator
-from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
+from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag, enterprise_dag
 from datasentinel.pipelines.silver import CONTRACTS_DIR
 from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.rca import rank_root_causes
@@ -107,6 +107,7 @@ class Platform:
                     Orchestrator(self.store, clock),
                     pipelines.dag,
                     clock,
+                    sandbox_dag=enterprise_dag,
                 )
                 quality = QualityChecks(
                     self.lakehouse, QualityRules.load(CONTRACTS_DIR.parent / "rules.yaml")

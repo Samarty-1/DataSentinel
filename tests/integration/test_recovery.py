@@ -11,6 +11,7 @@ import pytest
 from datasentinel.contracts import Alert, Severity
 from datasentinel.core.config import Settings
 from datasentinel.incidents import DetectedIncident
+from datasentinel.pipelines.dag import enterprise_dag
 from datasentinel.quality import QualityChecks, QualityRules
 from datasentinel.rca import Hypothesis
 from datasentinel.recovery.executor import EMERGENCY_STOP
@@ -37,9 +38,15 @@ def simulation(tmp: Path, *, faulty: bool, seed: int = 21) -> Simulation:
     return sim
 
 
-def service(sim: Simulation) -> RecoveryService:
+def service(sim: Simulation, *, dry_run: bool = True) -> RecoveryService:
     ctx = RecoveryContext(
-        sim.lakehouse, sim.event_log, sim.store, sim.orchestrator, sim.pipelines.dag, sim.clock
+        sim.lakehouse,
+        sim.event_log,
+        sim.store,
+        sim.orchestrator,
+        sim.pipelines.dag,
+        sim.clock,
+        sandbox_dag=enterprise_dag if dry_run else None,
     )
     return RecoveryService(ctx, quality=QualityChecks(sim.lakehouse, QualityRules.load(RULES)))
 
@@ -124,7 +131,9 @@ def test_closed_loop_restores_gold_to_the_fault_free_result(pair: tuple[Simulati
     submission = svc.submit(plan)
     assert submission.level is Level.SANDBOX_AND_POLICY
     assert submission.sandbox is not None
-    assert submission.sandbox.simulated_steps == [0]
+    # The rollback and the rebuild both ran on copies first; nothing was only precondition-checked.
+    assert submission.sandbox.simulated_steps == [0, 1]
+    assert submission.sandbox.precondition_steps == []
     assert submission.status is PlanStatus.APPROVED, submission.reasons
     result = svc.execute(plan.plan_id)
     assert result.status is PlanStatus.COMPLETED, result.error
@@ -341,3 +350,69 @@ def test_duplicates_absorbed_by_the_merge_are_monitored(
         incident(*alerts), [source], idle.declared_lineage(), idle.lakehouse, idle.pipelines.dag, idle.now
     )
     assert [s.op for s in plan.steps] == [op]
+
+
+def test_a_rerun_is_dry_run_so_its_checks_fail_before_real_tables_change(tmp_path: Path) -> None:
+    sim = simulation(tmp_path, faulty=False)
+    try:
+        sim.run(6)
+        day = sim.now.date()
+        plan = RecoveryPlan(
+            plan_id="rerun-gold",
+            incident_id="i",
+            proposed_by="test",
+            rationale="recompute revenue",
+            steps=(
+                PlanStep(
+                    op="rerun_tasks",
+                    params={
+                        "task_ids": ["gold_daily_revenue"],
+                        "interval_start": (sim.now - timedelta(hours=2)).isoformat(),
+                        "dates": [day.isoformat()],
+                    },
+                ),
+            ),
+            # Unreachable, so it can only fail; the question is whether it fails before execution.
+            checks=(Check(kind="row_count_between", table="gold.daily_revenue", low=10**9),),
+        )
+        before = sim.lakehouse.current_snapshot_id("gold.daily_revenue")
+        runs = sim.store.count_runs()
+        submission = service(sim).submit(plan)
+        assert submission.status is PlanStatus.SANDBOX_FAILED, submission.reasons
+        assert submission.sandbox is not None
+        assert submission.sandbox.simulated_steps == [0]
+        assert [c.passed for c in submission.sandbox.checks] == [False]
+        # The dry run touched copies only: no real snapshot, no real task run.
+        assert sim.lakehouse.current_snapshot_id("gold.daily_revenue") == before
+        assert sim.store.count_runs() == runs
+        # Without a DAG factory the same rerun is only precondition-checked and the check deferred.
+        blind = service(sim, dry_run=False).submit(plan.model_copy(update={"plan_id": "rerun-gold-2"}))
+        assert blind.sandbox is not None
+        assert blind.sandbox.precondition_steps == [0]
+        assert [c.passed for c in blind.sandbox.checks] == [None]
+    finally:
+        sim.close()
+
+
+def test_ingest_reruns_are_not_dry_run(idle: Simulation) -> None:
+    idle.run(3)
+    plan = RecoveryPlan(
+        plan_id="rerun-ingest",
+        incident_id="i",
+        proposed_by="test",
+        rationale="",
+        steps=(
+            PlanStep(
+                op="rerun_tasks",
+                params={
+                    "task_ids": ["ingest_orders"],
+                    "interval_start": (idle.now - timedelta(hours=2)).isoformat(),
+                },
+            ),
+        ),
+    )
+    submission = service(idle).submit(plan)
+    assert submission.sandbox is not None
+    # Consuming in a dry run would move the real consumer group's offsets.
+    assert submission.sandbox.precondition_steps == [0]
+    assert submission.sandbox.simulated_steps == []
