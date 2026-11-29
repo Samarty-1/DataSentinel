@@ -98,10 +98,12 @@ def run(args: argparse.Namespace) -> int:
 
 def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: Any, name: str) -> int:
     from datasentinel.detection import (  # noqa: PLC0415
+        PRIMARY_BATCH_WEIGHTING,
         PRIMARY_DETECTORS,
         PRIMARY_THRESHOLD_MULTIPLIER,
         AlertEngine,
         load_series,
+        primary_inhibitions,
     )
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
 
@@ -131,6 +133,8 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
             calibration_end=calibration_end,
             incidents_per_day=args.incidents_per_day,
             threshold_multiplier=multiplier,
+            batch_weighting=PRIMARY_BATCH_WEIGHTING,
+            inhibitions=primary_inhibitions(),
         )
         engine.fit(engine.score(series))
         tracked.log_metrics(multiplier=engine.multiplier, budget_curve=engine.budget_curve)

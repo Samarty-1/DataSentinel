@@ -21,12 +21,14 @@ import numpy as np
 
 from datasentinel.core.config import Settings
 from datasentinel.detection import (
+    PRIMARY_BATCH_WEIGHTING,
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
     AlertEngine,
     Series,
     load_series,
+    primary_inhibitions,
 )
 from datasentinel.detection.failure import FailureData, FailurePredictor, failure_dataset, score_predictions
 from datasentinel.evaluation.challenger import paired_diff_ci
@@ -78,6 +80,8 @@ def _load(
             calibration_end=calibration_end,
             incidents_per_day=incidents_per_day,
             threshold_multiplier=multiplier,
+            batch_weighting=PRIMARY_BATCH_WEIGHTING,
+            inhibitions=primary_inhibitions(),
         )
         scored = engine.score(series)
         engine.fit(scored)
@@ -196,6 +200,8 @@ def evaluate_research(
         "detectors": list(detectors),
         "incidents_per_day": incidents_per_day,
         "threshold_multiplier": threshold_multiplier,
+        "batch_weighting": PRIMARY_BATCH_WEIGHTING,
+        "inhibit_symptoms": bool(primary_inhibitions()),
         "learned_rca": _learned_rca(loaded_train, loaded_test),
         "failure_prediction": _failure(loaded_train, loaded_test),
         "causal_discovery": {str(c.ref.data_dir): _causal(c) for c in [*loaded_train, loaded_test]},

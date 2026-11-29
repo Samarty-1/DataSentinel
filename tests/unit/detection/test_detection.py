@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from datasentinel.contracts import Alert, Severity
-from datasentinel.detection import DETECTORS, AlertEngine, Series
+from datasentinel.detection import DETECTORS, AlertEngine, Inhibition, Series, default_inhibitions, inhibit
 from datasentinel.detection.detectors import scale_floor, transform_for
 from datasentinel.incidents import group_alerts
 from datasentinel.lineage import build_lineage
@@ -134,6 +134,80 @@ def test_fixed_multiplier_keeps_only_the_stronger_alerts_and_survives_a_save() -
         AlertEngine(("rolling_z",), calibration_end=cutoff, incidents_per_day=0.5, threshold_multiplier=2.0)
     with pytest.raises(ValueError, match="positive"):
         AlertEngine(("rolling_z",), calibration_end=cutoff, threshold_multiplier=0.0)
+
+
+def test_batch_weighting_quiets_small_batch_profiles_and_never_amplifies() -> None:
+    rng = np.random.default_rng(3)
+    hours = np.arange(len(INDEX)) % 24
+    rows = np.where((hours >= 19) & (hours <= 21), 30.0, 150.0)
+    # The noise of a batch mean grows as one over the square root of its row count.
+    price = 45 + rng.normal(0, 1, len(INDEX)) * 10 / np.sqrt(rows)
+    price[24 * 18 + 12] += 15  # a real shift, in a full batch, after calibration
+    series = [
+        make_series(rows, metric="profile.rows"),
+        make_series(price, metric="profile.mean.unit_price"),
+        make_series(seasonal(seed=1), metric="rows_valid"),
+    ]
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    plain = AlertEngine(("rolling_z",), calibration_end=cutoff)
+    weighted = AlertEngine(("rolling_z",), calibration_end=cutoff, batch_weighting=True)
+    before = {s.series.metric: s.scores["rolling_z"] for s in plain.score(series)}
+    scored = weighted.score(series)
+    after = {s.series.metric: s.scores["rolling_z"] for s in scored}
+    assert weighted.batch_refs == {"silver.orders": 150.0}
+    small = rows < 150
+    profile = "profile.mean.unit_price"
+    np.testing.assert_allclose(after[profile][small], before[profile][small] * np.sqrt(30 / 150))
+    np.testing.assert_array_equal(after[profile][~small], before[profile][~small])
+    # The row count itself and metrics that are not batch statistics are untouched.
+    np.testing.assert_array_equal(after["profile.rows"], before["profile.rows"])
+    np.testing.assert_array_equal(after["rows_valid"], before["rows_valid"])
+    weighted.fit(scored)
+    shift = INDEX[24 * 18 + 12].to_pydatetime()
+    assert any(a.metric == profile and a.ts == shift for a in weighted.alerts(scored))
+    restored = AlertEngine.from_state(weighted.state())
+    assert restored.batch_weighting
+    assert restored.batch_refs == weighted.batch_refs
+    old = weighted.state()
+    for key in ("batch_weighting", "batch_refs", "inhibitions"):
+        old.pop(key)
+    assert not AlertEngine.from_state(old).batch_weighting
+
+
+def _alert(entity: str, metric: str, hour: int) -> Alert:
+    return Alert(
+        alert_id=f"{entity}/{metric}/{hour}",
+        entity=entity,
+        metric=metric,
+        ts=T0 + timedelta(hours=hour),
+        value=1.0,
+        expected=0.0,
+        score=5.0,
+        detector="rolling_z",
+        severity=Severity.CRITICAL,
+        message="",
+    )
+
+
+def test_orphan_alerts_that_repeat_a_parent_problem_are_inhibited() -> None:
+    rule = Inhibition("silver.payments", "rule.payments_have_orders", "silver.orders", timedelta(days=2))
+    parent = _alert("silver.orders", "quarantine_rate", 10)
+    within = _alert("silver.payments", "rule.payments_have_orders", 30)
+    earlier = _alert("silver.payments", "rule.payments_have_orders", 5)  # before the parent alerted
+    later = _alert("silver.payments", "rule.payments_have_orders", 10 + 49)  # past the look-back
+    other = _alert("silver.payments", "profile.mean.amount", 30)  # not the referential rule
+    alerts = [earlier, parent, within, other, later]
+    assert inhibit(alerts, [rule]) == [earlier, parent, other, later]
+    assert inhibit(alerts, []) == alerts
+    # The packaged rules give one inhibition per referential rule, over the rule's own look-back.
+    assert {(i.entity, i.metric, i.source, i.window) for i in default_inhibitions()} == {
+        ("silver.payments", "rule.payments_have_orders", "silver.orders", timedelta(days=2)),
+        ("silver.shipments", "rule.shipments_have_orders", "silver.orders", timedelta(days=2)),
+    }
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    engine = AlertEngine(("rolling_z",), calibration_end=cutoff, inhibitions=[rule])
+    engine.fit(engine.score([make_series(seasonal())]))
+    assert AlertEngine.from_state(engine.state()).inhibitions == (rule,)
 
 
 def test_engine_requires_fit_and_valid_votes() -> None:

@@ -25,11 +25,13 @@ from datasentinel.core.clock import SystemClock
 from datasentinel.core.config import Settings
 from datasentinel.core.metrics import Telemetry
 from datasentinel.detection import (
+    PRIMARY_BATCH_WEIGHTING,
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
     AlertEngine,
     load_series,
+    primary_inhibitions,
 )
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import group_alerts
@@ -84,6 +86,8 @@ class Platform:
             calibration_end=calibration_end,
             incidents_per_day=PRIMARY_INCIDENTS_PER_DAY,
             threshold_multiplier=PRIMARY_THRESHOLD_MULTIPLIER,
+            batch_weighting=PRIMARY_BATCH_WEIGHTING,
+            inhibitions=primary_inhibitions(),
         )
         engine.fit(engine.score(series))
         return engine, {"source": "fitted on request", "version": None, "fingerprint": None}

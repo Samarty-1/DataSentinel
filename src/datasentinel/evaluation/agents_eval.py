@@ -12,11 +12,13 @@ from datasentinel.agents.evidence import EvidenceItem, build_bundle
 from datasentinel.agents.llm import Budget, LLMClient
 from datasentinel.core.config import Settings
 from datasentinel.detection import (
+    PRIMARY_BATCH_WEIGHTING,
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
     AlertEngine,
     load_series,
+    primary_inhibitions,
 )
 from datasentinel.evaluation.scoring import matches
 from datasentinel.incidents import group_alerts
@@ -56,6 +58,8 @@ def evaluate_agents(
             calibration_end=calibration_end,
             incidents_per_day=incidents_per_day,
             threshold_multiplier=threshold_multiplier,
+            batch_weighting=PRIMARY_BATCH_WEIGHTING,
+            inhibitions=primary_inhibitions(),
         )
         scored = engine.score(series)
         engine.fit(scored)
