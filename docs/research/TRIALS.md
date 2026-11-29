@@ -348,7 +348,19 @@ re-thresholding the frozen `rolling_z` alerts:
 - The choice is frozen in code (`PRIMARY_THRESHOLD_MULTIPLIER`) and committed before `heldout3` is
   scored.
 
-**`heldout3` is scored once**, with both changes: detection (every configuration is reported), RCA
+**Change 3: consumer lag is the consumer's evidence (defect 4).** `consumer_lag` is recorded on
+the bronze table an ingest task writes: records on the topic that the task left unread. The evidence
+ranker treated it as a data-shape alert under a healthy ingest task and boosted the source topic, so
+`stuck_partition` was ranked first 0/3 on `heldout2`. Now a lagging ingest task gets the same local
+evidence weight as a task with its own latency alerts, and its topic loses the healthy-ingest boost.
+
+- Designed from what the metric means. Checked against the already-seen `heldout2r`: all 3 lag
+  incidents there are `stuck_partition`, and the ingest task was a close second behind the topic
+  each time. `tune2r` and old `tune` have no incident with a lag alert, so their RCA numbers cannot
+  change.
+- **Frozen now**, with changes 1 and 2. `heldout3` contains `stuck_partition`.
+
+**`heldout3` is scored once**, with all three changes: detection (every configuration is reported), RCA
 and rule-planner recovery. The targets are unchanged: recall ≥ 0.90, alert precision ≥ 0.85,
 top-3 root cause ≥ 0.90. The LLM planner and LLM diagnosis are not rerun now. They need the model
 loaded, and those runs go overnight.
