@@ -16,12 +16,14 @@ from datasentinel.detection import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
+    PRIMARY_VOLUME_DETECTORS,
+    PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
     load_series,
     primary_inhibitions,
 )
 from datasentinel.evaluation.scoring import matches
-from datasentinel.incidents import group_alerts
+from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS
 from datasentinel.rca import rank_root_causes
@@ -60,12 +62,14 @@ def evaluate_agents(
             threshold_multiplier=threshold_multiplier,
             batch_weighting=PRIMARY_BATCH_WEIGHTING,
             inhibitions=primary_inhibitions(),
+            volume_detectors=PRIMARY_VOLUME_DETECTORS,
+            volume_own_thresholds=PRIMARY_VOLUME_OWN_THRESHOLDS,
         )
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)
         lineage = observed_lineage(store.runs(), CONSUMERS)
-        incidents = group_alerts(alerts, lineage)
+        incidents = group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING)
         incident_of = {a.alert_id: inc for inc in incidents for a in inc.alerts}
         cases = []
         for fault in truth.faults():

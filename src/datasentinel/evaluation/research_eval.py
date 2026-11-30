@@ -25,6 +25,8 @@ from datasentinel.detection import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
+    PRIMARY_VOLUME_DETECTORS,
+    PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
     Series,
     load_series,
@@ -33,7 +35,7 @@ from datasentinel.detection import (
 from datasentinel.detection.failure import FailureData, FailurePredictor, failure_dataset, score_predictions
 from datasentinel.evaluation.challenger import paired_diff_ci
 from datasentinel.evaluation.scoring import matches
-from datasentinel.incidents import DetectedIncident, group_alerts
+from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, DetectedIncident, group_alerts
 from datasentinel.lineage import LineageGraph
 from datasentinel.lineage.discovery import discover, edge_scores, table_edges
 from datasentinel.lineage.graph import observed_lineage
@@ -82,11 +84,17 @@ def _load(
             threshold_multiplier=multiplier,
             batch_weighting=PRIMARY_BATCH_WEIGHTING,
             inhibitions=primary_inhibitions(),
+            volume_detectors=PRIMARY_VOLUME_DETECTORS,
+            volume_own_thresholds=PRIMARY_VOLUME_OWN_THRESHOLDS,
         )
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)
-        incident_of = {a.alert_id: inc for inc in group_alerts(alerts, lineage) for a in inc.alerts}
+        incident_of = {
+            a.alert_id: inc
+            for inc in group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING)
+            for a in inc.alerts
+        }
         examples = []
         grace = timedelta(hours=12)
         for fault in truth.faults():
@@ -201,6 +209,9 @@ def evaluate_research(
         "incidents_per_day": incidents_per_day,
         "threshold_multiplier": threshold_multiplier,
         "batch_weighting": PRIMARY_BATCH_WEIGHTING,
+        "volume_detectors": list(PRIMARY_VOLUME_DETECTORS),
+        "volume_own_thresholds": PRIMARY_VOLUME_OWN_THRESHOLDS,
+        "directed_grouping": PRIMARY_DIRECTED_GROUPING,
         "inhibit_symptoms": bool(primary_inhibitions()),
         "learned_rca": _learned_rca(loaded_train, loaded_test),
         "failure_prediction": _failure(loaded_train, loaded_test),

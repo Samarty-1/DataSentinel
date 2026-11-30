@@ -26,6 +26,14 @@ grows about as one over the square root of the row count. Hourly batches shrink 
 overnight, so with ``batch_weighting`` the score of a column profile is multiplied by
 ``sqrt(rows / typical rows)`` when its batch is smaller than the typical calibration batch, and left
 alone otherwise. ``inhibitions`` drop alerts that only repeat another alert (``inhibition``).
+
+Row counts follow a strong daily cycle, so against the last two days a sustained partial drop in
+volume looks like an ordinary quiet hour. ``volume_detectors`` adds detectors that run only on
+row and record counts (``VOLUME_METRICS``), such as a comparison with the same hours on earlier
+days. They are calibrated like any detector, with a pooled threshold over the volume series
+alone, and a series alerts when any of its detectors does. With ``volume_own_thresholds`` each
+volume series uses its own threshold for them where it has one: the pooled threshold is set by the
+noisiest volume series and hides drops on the steadier ones.
 """
 
 from __future__ import annotations
@@ -65,6 +73,11 @@ PRIMARY_INHIBIT_SYMPTOMS: bool = True
 # Column profiles are statistics of a batch; this series holds the batch's row count.
 BATCH_ROWS_METRIC = "profile.rows"
 BATCH_STATISTIC_PREFIX = "profile."
+# Row and record counts: the series that ``volume_detectors`` also score.
+VOLUME_METRICS = ("records_written", "records_polled", "bronze_rows_read", "rows_valid", "profile.rows")
+# Extra detectors on volume series in the primary (trial 16).
+PRIMARY_VOLUME_DETECTORS: tuple[str, ...] = ()
+PRIMARY_VOLUME_OWN_THRESHOLDS: bool = False
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))
 
@@ -112,9 +125,14 @@ class Calibration:
     pooled_threshold: float
     per_series: dict[tuple[str, str], float] = field(default_factory=dict)
     calibration_points: int = 0
+    # Use a series' own threshold where it has one, and the pooled threshold only as a fallback.
+    own_first: bool = False
 
     def threshold(self, key: tuple[str, str]) -> float:
-        return max(self.pooled_threshold, self.per_series.get(key, 0.0))
+        own = self.per_series.get(key)
+        if self.own_first and own is not None:
+            return own
+        return max(self.pooled_threshold, own or 0.0)
 
 
 @dataclass
@@ -137,8 +155,10 @@ class AlertEngine:
         threshold_multiplier: float = 1.0,
         batch_weighting: bool = False,
         inhibitions: Sequence[Inhibition] = (),
+        volume_detectors: Sequence[str] = (),
+        volume_own_thresholds: bool = False,
     ) -> None:
-        unknown = set(detectors) - set(DETECTORS)
+        unknown = (set(detectors) | set(volume_detectors)) - set(DETECTORS)
         if unknown:
             raise ValueError(f"unknown detectors {sorted(unknown)}")
         if threshold_multiplier <= 0:
@@ -157,6 +177,8 @@ class AlertEngine:
         self.threshold_multiplier = threshold_multiplier
         self.batch_weighting = batch_weighting
         self.inhibitions = tuple(inhibitions)
+        self.volume_detectors = [d for d in volume_detectors if d not in self.detectors]
+        self.volume_own_thresholds = volume_own_thresholds
         # Typical batch size per entity (median rows over the calibration window).
         self.batch_refs: dict[str, float] = {}
         self.incident_gap_hours = int(incident_gap.total_seconds() // 3600)
@@ -178,12 +200,17 @@ class AlertEngine:
                 floor = scale_floor(x[s.index < cutoff])
                 self.floors[s.key] = floor
             n_train = int(np.sum(s.index < cutoff))
-            scores = {d: DETECTORS[d](x, floor, n_train) for d in self.detectors}
+            scores = {d: DETECTORS[d](x, floor, n_train) for d in self.detectors_for(s.metric)}
             weight = self._batch_weight(s, rows.get(s.entity), cutoff)
             if weight is not None:
                 scores = {d: v * weight for d, v in scores.items()}
             out.append(ScoredSeries(s, scores))
         return out
+
+    def detectors_for(self, metric: str) -> list[str]:
+        if self.volume_detectors and metric.startswith(VOLUME_METRICS):
+            return self.detectors + self.volume_detectors
+        return self.detectors
 
     def _batch_weight(self, s: Series, rows: Series | None, cutoff: pd.Timestamp) -> np.ndarray | None:
         """Per hour, ``min(1, sqrt(rows / typical rows))`` for a column profile; ``None`` otherwise."""
@@ -226,6 +253,8 @@ class AlertEngine:
             "threshold_multiplier": self.threshold_multiplier,
             "batch_weighting": self.batch_weighting,
             "batch_refs": sorted([e, v] for e, v in self.batch_refs.items()),
+            "volume_detectors": list(self.volume_detectors),
+            "volume_own_thresholds": self.volume_own_thresholds,
             "inhibitions": [
                 [i.entity, i.metric, i.source, i.window.total_seconds() / 3600] for i in self.inhibitions
             ],
@@ -237,6 +266,7 @@ class AlertEngine:
                 d: {
                     "pooled_threshold": c.pooled_threshold,
                     "calibration_points": c.calibration_points,
+                    "own_first": c.own_first,
                     "per_series": sorted([e, m, v] for (e, m), v in c.per_series.items()),
                 }
                 for d, c in self.calibrations.items()
@@ -260,6 +290,8 @@ class AlertEngine:
                 Inhibition(e, m, src, timedelta(hours=float(h)))
                 for e, m, src, h in state.get("inhibitions", [])
             ),
+            volume_detectors=tuple(state.get("volume_detectors", [])),
+            volume_own_thresholds=bool(state.get("volume_own_thresholds", False)),
         )
         engine.batch_refs = {e: float(v) for e, v in state.get("batch_refs", [])}
         engine.multiplier = float(state["multiplier"])
@@ -270,6 +302,7 @@ class AlertEngine:
                 float(c["pooled_threshold"]),
                 {(e, m): float(v) for e, m, v in c["per_series"]},
                 int(c["calibration_points"]),
+                bool(c.get("own_first", False)),
             )
             for d, c in state["calibrations"].items()
         }
@@ -279,10 +312,12 @@ class AlertEngine:
         self, scored: Sequence[ScoredSeries], include: Callable[[ScoredSeries], np.ndarray]
     ) -> dict[str, Calibration]:
         out = {}
-        for detector in self.detectors:
+        for detector in self.detectors + self.volume_detectors:
             pooled: list[np.ndarray] = []
             per_series: dict[tuple[str, str], float] = {}
             for item in scored:
+                if detector not in item.scores:
+                    continue
                 scores = item.scores[detector][include(item)]
                 scores = scores[np.isfinite(scores)]
                 if len(scores) == 0:
@@ -295,13 +330,14 @@ class AlertEngine:
                 continue
             all_scores = np.concatenate(pooled)
             threshold = float(np.quantile(all_scores, 1 - self.target))
-            out[detector] = Calibration(detector, threshold, per_series, len(all_scores))
+            own_first = self.volume_own_thresholds and detector in self.volume_detectors
+            out[detector] = Calibration(detector, threshold, per_series, len(all_scores), own_first)
         return out
 
     def _ratios(self, item: ScoredSeries, calibrations: dict[str, Calibration]) -> np.ndarray:
         """Score / threshold per detector (rows) and hour (columns)."""
         rows = []
-        for detector in self.detectors:
+        for detector in self.detectors_for(item.series.metric):
             threshold = calibrations[detector].threshold(item.series.key)
             rows.append(np.nan_to_num(item.scores[detector], nan=0.0) / max(threshold, 1e-9))
         return np.vstack(rows)
@@ -319,8 +355,8 @@ class AlertEngine:
         calib = np.asarray(index < cutoff)
         has_score = np.zeros(len(index), dtype=bool)
         for item in scored:
-            for detector in self.detectors:
-                has_score |= np.isfinite(item.scores[detector])
+            for values in item.scores.values():
+                has_score |= np.isfinite(values)
         usable = calib & has_score
         day_of = np.asarray(index.normalize())
         days = sorted(set(day_of[usable]))
@@ -352,7 +388,7 @@ class AlertEngine:
             hits = np.flatnonzero((votes >= self.min_votes) & (s.index >= start))
             for i in hits:
                 ts = s.index[i].to_pydatetime()
-                best = self.detectors[int(np.argmax(stacked[:, i]))]
+                best = self.detectors_for(s.metric)[int(np.argmax(stacked[:, i]))]
                 expected = _expected(s.values, int(i))
                 out.append(
                     Alert(

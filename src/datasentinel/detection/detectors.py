@@ -55,6 +55,16 @@ def seasonal_robust_z(values: np.ndarray, floor: float, days: int = 7) -> np.nda
     return out
 
 
+def seasonal_window_z(values: np.ndarray, floor: float, hours: int = 3, days: int = 7) -> np.ndarray:
+    """:func:`seasonal_robust_z` on the trailing mean of the last ``hours`` points.
+
+    Averaging a few hours shrinks hour-to-hour noise, so a shift that lasts several hours, such as a
+    partial drop in volume, stands out where a single hour does not. A window with a gap is ``nan``.
+    """
+    mean = pd.Series(values).rolling(hours, min_periods=hours).mean().to_numpy()
+    return seasonal_robust_z(mean, floor, days)
+
+
 def ewma_z(values: np.ndarray, floor: float, alpha: float = 0.1, warmup: int = 24) -> np.ndarray:
     x = values
     out = np.full(len(x), np.nan)
@@ -169,6 +179,7 @@ DETECTORS: dict[str, Detector] = {
         Detector("rolling_z", rolling_z, "statistical"),
         Detector("robust_z", robust_z, "statistical"),
         Detector("seasonal_robust_z", seasonal_robust_z, "statistical"),
+        Detector("seasonal_window_z", seasonal_window_z, "statistical"),
         Detector("ewma", ewma_z, "statistical"),
         Detector("cusum", cusum, "statistical"),
         Detector("iqr", iqr_score, "statistical"),

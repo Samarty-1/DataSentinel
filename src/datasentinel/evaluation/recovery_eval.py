@@ -28,12 +28,14 @@ from datasentinel.detection import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
+    PRIMARY_VOLUME_DETECTORS,
+    PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
     load_series,
     primary_inhibitions,
 )
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
-from datasentinel.incidents import group_alerts
+from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
@@ -120,12 +122,18 @@ def evaluate_recovery_decisions(
             threshold_multiplier=threshold_multiplier,
             batch_weighting=PRIMARY_BATCH_WEIGHTING,
             inhibitions=primary_inhibitions(),
+            volume_detectors=PRIMARY_VOLUME_DETECTORS,
+            volume_own_thresholds=PRIMARY_VOLUME_OWN_THRESHOLDS,
         )
         scored = engine.score(series)
         engine.fit(scored)
         alerts = engine.alerts(scored)
         lineage = observed_lineage(store.runs(), CONSUMERS)
-        incident_of = {a.alert_id: inc for inc in group_alerts(alerts, lineage) for a in inc.alerts}
+        incident_of = {
+            a.alert_id: inc
+            for inc in group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING)
+            for a in inc.alerts
+        }
         # The DAG is only consulted for task outputs and the schedule; topics already exist.
         dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(eval_end)).dag
         policy = PolicyEngine(DEFAULT_POLICY)
@@ -176,6 +184,9 @@ def evaluate_recovery_decisions(
             "detectors": list(detectors),
             "threshold_multiplier": threshold_multiplier,
             "batch_weighting": PRIMARY_BATCH_WEIGHTING,
+            "volume_detectors": list(PRIMARY_VOLUME_DETECTORS),
+            "volume_own_thresholds": PRIMARY_VOLUME_OWN_THRESHOLDS,
+            "directed_grouping": PRIMARY_DIRECTED_GROUPING,
             "inhibit_symptoms": bool(primary_inhibitions()),
             "planner": planner,
             "faults": len(rows),
