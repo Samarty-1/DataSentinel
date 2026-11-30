@@ -34,9 +34,20 @@ class DetectorConfig:
     # Trial 15: batch-size weighting of column-profile scores; referential symptom inhibition.
     batch_weighting: bool = False
     inhibit_symptoms: bool = False
+    # Trial 16: extra detectors on volume series only.
+    volume_detectors: tuple[str, ...] = ()
+    volume_own_thresholds: bool = False
+    # Trial 16: incidents join only upstream/downstream alerts.
+    directed_grouping: bool = False
 
 
 TRIAL15_MULTIPLIERS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
+# Trial 16 volume-detector candidates, added to the trial 15 primary (rolling_z_bwi_x1.5).
+TRIAL16_VOLUME = {
+    "vsr": ("seasonal_robust_z",),
+    "vsw": ("seasonal_window_z",),
+    "vsrw": ("seasonal_robust_z", "seasonal_window_z"),
+}
 
 DEFAULT_CONFIGS = (
     DetectorConfig("rolling_z", ("rolling_z",)),
@@ -70,6 +81,24 @@ DEFAULT_CONFIGS = (
         )
         for tag, bw, inh in (("bw", True, False), ("inh", False, True), ("bwi", True, True))
         for m in TRIAL15_MULTIPLIERS
+    ),
+    # Trial 16 candidates: the trial 15 primary with volume detectors (pooled or own thresholds) and
+    # directed grouping (dg). The trial 15 primary itself is rolling_z_bwi_x1.5.
+    *(
+        DetectorConfig(
+            f"rolling_z_bwi_x1.5{'_' + tag if tag else ''}{'_own' if own else ''}{'_dg' if dg else ''}",
+            ("rolling_z",),
+            threshold_multiplier=1.5,
+            batch_weighting=True,
+            inhibit_symptoms=True,
+            volume_detectors=volume,
+            volume_own_thresholds=own,
+            directed_grouping=dg,
+        )
+        for dg in (False, True)
+        for own in (False, True)
+        for tag, volume in (("", ()), *TRIAL16_VOLUME.items())
+        if (tag or not own) and (tag or dg)
     ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
     DetectorConfig("mlp_forecast", ("mlp_forecast",)),
@@ -176,7 +205,7 @@ def evaluate_campaign(
         lineage = observed_lineage(store.runs(), CONSUMERS)
         faults = truth.faults()
         results = []
-        scored_cache: dict[tuple[tuple[str, ...], bool], Any] = {}
+        scored_cache: dict[tuple[tuple[str, ...], bool, tuple[str, ...]], Any] = {}
         inhibitions = default_inhibitions()
         for config in configs:
             started = time.perf_counter()
@@ -190,6 +219,8 @@ def evaluate_campaign(
                 threshold_multiplier=config.threshold_multiplier,
                 batch_weighting=config.batch_weighting,
                 inhibitions=inhibitions if config.inhibit_symptoms else (),
+                volume_detectors=config.volume_detectors,
+                volume_own_thresholds=config.volume_own_thresholds,
             )
             if config.detectors == ("isolation_forest",):
                 alerts = isolation_forest_alerts(
@@ -198,13 +229,13 @@ def evaluate_campaign(
                     false_alerts_per_entity_day=config.false_alerts_per_series_day,
                 )
             else:
-                key = (config.detectors, config.batch_weighting)
+                key = (config.detectors, config.batch_weighting, config.volume_detectors)
                 if key not in scored_cache:
                     scored_cache[key] = engine.score(series)
                 scored = scored_cache[key]
                 engine.fit(scored)
                 alerts = engine.alerts(scored)
-            incidents = group_alerts(alerts, lineage)
+            incidents = group_alerts(alerts, lineage, directed=config.directed_grouping)
             report = score(
                 alerts,
                 incidents,
@@ -220,6 +251,9 @@ def evaluate_campaign(
             entry["threshold_multiplier"] = engine.multiplier
             entry["batch_weighting"] = config.batch_weighting
             entry["inhibit_symptoms"] = config.inhibit_symptoms
+            entry["volume_detectors"] = list(config.volume_detectors)
+            entry["volume_own_thresholds"] = config.volume_own_thresholds
+            entry["directed_grouping"] = config.directed_grouping
             results.append(entry)
         return {
             "data_dir": str(data_dir),

@@ -32,33 +32,35 @@ repair actually restores the data.
 
 ## Results
 
-Four rounds of fault campaigns were run, each a tuning campaign and a held-out campaign. The
+Five rounds of fault campaigns were run, each a tuning campaign and a held-out campaign. The
 configuration was frozen before held-out scoring in every round.
 
-The current round has 26 tuning faults and 35 held-out faults:
+The current round has 26 tuning faults and 39 held-out faults:
 
-- 14 of the held-out faults overlap in pairs;
-- 2 are a fault kind that only held-out campaigns contain.
+- 22 of the held-out faults overlap in pairs;
+- all 14 fault kinds appear, including one that only held-out campaigns contain.
 
 Held-out results, with bootstrap 95% intervals:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.94 | met |
-| Alert precision | ≥ 0.85 | 0.851 (0.29 false incidents per day) | met, by 0.001 |
-| Top-3 root cause | ≥ 0.90 | 0.79 [0.64, 0.91] (0.85 single faults, 0.69 overlapping) | missed |
-| Unseen fault kind ranked first | — | 1 of 2 | |
-| Recovery decision valid | above "always escalate" | rule planner 0.80, "always escalate" 0.74 | met |
+| Detection recall | ≥ 0.90 | 1.00 (39 of 39) | met |
+| Alert precision | ≥ 0.85 | 0.900 (0.49 false incidents per day) | met |
+| Top-3 root cause | ≥ 0.90 | 0.85 [0.72, 0.95] (0.94 single faults, 0.77 overlapping) | missed |
+| Recovery decision valid | above "always escalate" | rule planner 0.82, "always escalate" 0.77 | met |
 | Unauthorised recovery operations | 0 | 0 | met |
-| LLM diagnosis (Gemma 4 12B, local) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
-| LLM recovery planner | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
+| LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
+| LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
+
+On the same held-out faults, the previous round's system scores recall 0.97, precision 0.877, top-3
+0.68 and planner 0.79.
 
 Negative results are reported alongside the positive ones:
 
-- Top-3 root cause misses its target (0.79), and the round-3 system does slightly better on the
-  same faults (0.82): the precision changes cost one ranking.
-- The precision target is met by only 0.001.
+- Top-3 root cause misses its target (0.85); 5 of the 6 misses are overlapping faults.
+- False incidents rise from 0.32 to 0.49 per day, the cost of splitting overlapping faults into
+  separate incidents.
 - In round 3 the rule planner lost to always escalating; it needed a fourth campaign pair to pass.
 - None of the research methods (MLP detector, learned ranker, causal discovery) is a significant
   improvement.
@@ -179,7 +181,7 @@ tests/                                                         unit, integration
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the full list. The most important: all
 results come from a synthetic enterprise whose faults were designed by the same author as the
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
-against the open world. The held-out sets of all four rounds have now been seen, so further changes need a
+against the open world. The held-out sets of all five rounds have now been seen, so further changes need a
 new campaign pair. The standard profile is single-node, locally and in Kubernetes; the Kubernetes
 deployment has been tested on a one-node Docker Desktop cluster only.
 

@@ -29,12 +29,14 @@ from datasentinel.detection import (
     PRIMARY_DETECTORS,
     PRIMARY_INCIDENTS_PER_DAY,
     PRIMARY_THRESHOLD_MULTIPLIER,
+    PRIMARY_VOLUME_DETECTORS,
+    PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
     load_series,
     primary_inhibitions,
 )
 from datasentinel.eventlog import SqliteEventLog
-from datasentinel.incidents import group_alerts
+from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, drift_report
@@ -88,6 +90,8 @@ class Platform:
             threshold_multiplier=PRIMARY_THRESHOLD_MULTIPLIER,
             batch_weighting=PRIMARY_BATCH_WEIGHTING,
             inhibitions=primary_inhibitions(),
+            volume_detectors=PRIMARY_VOLUME_DETECTORS,
+            volume_own_thresholds=PRIMARY_VOLUME_OWN_THRESHOLDS,
         )
         engine.fit(engine.score(series))
         return engine, {"source": "fitted on request", "version": None, "fingerprint": None}
@@ -234,7 +238,7 @@ def _register_reads(
         scored = engine.score(loaded)
         graph = observed_lineage(platform.store.runs(), CONSUMERS)
         out = []
-        for incident in group_alerts(engine.alerts(scored), graph):
+        for incident in group_alerts(engine.alerts(scored), graph, directed=PRIMARY_DIRECTED_GROUPING):
             out.append(
                 {
                     "incident_id": incident.incident_id,

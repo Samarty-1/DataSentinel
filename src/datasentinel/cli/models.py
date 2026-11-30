@@ -101,6 +101,8 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
         PRIMARY_BATCH_WEIGHTING,
         PRIMARY_DETECTORS,
         PRIMARY_THRESHOLD_MULTIPLIER,
+        PRIMARY_VOLUME_DETECTORS,
+        PRIMARY_VOLUME_OWN_THRESHOLDS,
         AlertEngine,
         load_series,
         primary_inhibitions,
@@ -135,6 +137,8 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
             threshold_multiplier=multiplier,
             batch_weighting=PRIMARY_BATCH_WEIGHTING,
             inhibitions=primary_inhibitions(),
+            volume_detectors=PRIMARY_VOLUME_DETECTORS,
+            volume_own_thresholds=PRIMARY_VOLUME_OWN_THRESHOLDS,
         )
         engine.fit(engine.score(series))
         tracked.log_metrics(multiplier=engine.multiplier, budget_curve=engine.budget_curve)

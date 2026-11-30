@@ -4,33 +4,98 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-11-30. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Four rounds of campaigns were run:
+Five rounds of campaigns were run:
 
-- **Round 4** (`tune4`, `heldout4`) is current. It tests batch weighting, symptom inhibition and
-  two rule-planner fixes (trial 15).
+- **Round 5** (`tune5`, `heldout5`) is current. It tests seasonal volume detectors and directed
+  incident grouping (trial 16).
+- **Round 4** (`tune4`, `heldout4`) tested batch weighting, symptom inhibition and two rule-planner
+  fixes (trial 15).
 - **Round 3** (`tune3`, `heldout3`) tested the fixes for defects 3, 4 and 7.
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 3 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 4 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 4):**
+**In short (round 5):**
 
-- **Detection:** recall (0.94) and alert precision (0.851, from 0.817 with the round-3 system on
-  the same faults) both meet their targets; precision only just. 0.29 false incidents per day.
-- **Root cause:** top-3 accuracy misses the 0.90 target (0.79; the round-3 system scores 0.82 on the
-  same faults, which include more overlapping pairs).
-- **Recovery:** the rule planner beats always escalating to a person for the first time (0.80
-  against 0.74), with no unwarranted changes.
-- **LLM diagnosis and planning** (local Gemma 4 12B): neither beats the non-LLM methods. The LLM
-  planner scores 0.77 on `heldout4` against the rule planner's 0.80, and makes 3 unwarranted
-  changes against 0.
+- **Detection:** recall 1.00 (39 of 39) and alert precision 0.900 both meet their targets, against
+  0.97 and 0.877 for the round-4 system on the same faults. Volume drops: 4 of 4 (3 of 4).
+- **Cost:** 0.49 false incidents per day, up from 0.32.
+- **Root cause:** top-3 accuracy rises from 0.68 to 0.85 but still misses the 0.90 target.
+  Overlapping faults go from 0.50 to 0.77; single faults stay at 0.94.
+- **Recovery:** the rule planner beats always escalating (0.82 against 0.77), with no unwarranted
+  changes (the round-4 system: 0.79, one).
+- **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 4 (`tune4`, `heldout4`): current
+# Round 5 (`tune5`, `heldout5`): current
+
+Round 5 tests two changes, frozen before `heldout5` was scored (trial 16):
+
+1. **Volume detectors.** Row and record counts are also scored by two seasonal detectors: one
+   compares the hour with the same hour on earlier days, one does the same for the 3-hour average.
+   The drops are partial (about half the rows, for 3 to 6 hours) and the old detector's threshold
+   was set by the noisiest series, so most were missed.
+2. **Directed grouping.** Alerts at the same time join one incident only if one table feeds the
+   other. Before, any lineage path counted, including paths through shared gold tables, so two
+   simultaneous faults merged into one incident and only one root cause could rank first.
+
+Both campaigns were generated from the round-4 code (`c0ff6c2`), in a pinned worktree, before any
+change was written.
+
+## Data
+
+| Campaign | Seed | Faults scored | Shape |
+|---|---|---|---|
+| `tune5` | 909 | 26 | One fault at a time |
+| `heldout5` | 1111 | 39 (17 single, 22 in overlapping pairs) | All 14 kinds, including `stuck_partition` |
+
+## Selection
+
+The rule (`scripts/select_trial16.py`) was written before `tune5` was scored. Eligibility: recall
+≥ 0.90 on every campaign, mean alert precision ≥ 0.85, and mean false incidents ≤ 0.60 per day, over
+`tune2r`, `tune3`, `heldout3`, `tune4`, `heldout4` and `tune5`. The rule takes the eligible volume
+option that detects the most volume drops, then adds directed grouping if it raises mean top-3 by at
+least 0.02. It chose both detectors with pooled thresholds plus directed grouping (9 of 13 volume
+drops, precision 0.861, top-3 0.98 with grouping against 0.92 without). Own per-series thresholds
+caught 11 of 13 drops but fell below the precision bar.
+
+## Targets (heldout5)
+
+| Metric | Target | Round-5 system | Round-4 system on the same campaign | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 | 0.97 | Yes |
+| Alert precision | ≥ 0.85 | 0.900 | 0.877 | Yes |
+| False incidents per day | — | 0.49 | 0.32 | |
+| Top-3 root cause | ≥ 0.90 | 0.85 [0.72, 0.95] | 0.68 [0.53, 0.84] | **No** |
+| Top-3, single / overlapping faults | — | 0.94 / 0.77 | 0.94 / 0.50 | |
+| Top-1 root cause | — | 0.64 [0.49, 0.79] | 0.42 | |
+| Volume drops detected | — | 4 of 4 | 3 of 4 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.77) | 0.82 [0.69, 0.92] | 0.79 | Yes |
+| Unwarranted changes (rule planner) | no more than round 4 | 0 | 1 | Yes |
+| Prohibited plans | 0 | 0 | 0 | Yes |
+
+- **Directed grouping makes the root-cause gain.** Without it, the round-5 detectors give top-3
+  0.69. Overlapping faults are no longer merged into one incident.
+- **The volume detectors make the detection gain:** every fault is detected, and precision rises
+  from 0.877 to 0.900 (with or without directed grouping).
+- **Top-3 still misses the target.** 6 of 39 faults are outside the top 3, 5 of them overlapping.
+  This campaign has the most overlapping faults so far (22 of 39).
+
+## Negative results (round 5)
+
+1. Top-3 root cause is 0.85, below the 0.90 target.
+2. False incidents per day rise by half (0.32 to 0.49). Noise alerts that were absorbed into a real
+   incident now form small incidents of their own.
+3. Own per-series thresholds for volume, which caught the most drops on development, failed the
+   precision bar and were not used.
+4. The rule planner is wrong on 7 of 39 faults, including both `duplicate_events` and 2 of 3
+   `task_crash` faults.
+
+# Round 4 (`tune4`, `heldout4`): superseded
 
 Round 4 tests the trial 15 changes, frozen before `heldout4` was scored:
 

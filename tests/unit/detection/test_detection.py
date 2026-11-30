@@ -210,6 +210,56 @@ def test_orphan_alerts_that_repeat_a_parent_problem_are_inhibited() -> None:
     assert AlertEngine.from_state(engine.state()).inhibitions == (rule,)
 
 
+def test_seasonal_window_compares_the_trailing_mean_with_the_same_hours_on_earlier_days() -> None:
+    values = seasonal(7)
+    values[400:405] *= 0.6  # a five-hour partial drop
+    window = DETECTORS["seasonal_window_z"].fn(values, 0.5)
+    trailing = pd.Series(values).rolling(3).mean().to_numpy()
+    np.testing.assert_array_equal(window, DETECTORS["seasonal_robust_z"].fn(trailing, 0.5))
+    assert np.nanargmax(window) in range(402, 407)
+    gap = values.copy()
+    gap[300] = np.nan
+    assert np.isnan(DETECTORS["seasonal_window_z"].fn(gap, 0.5)[300:303]).all()
+
+
+def test_volume_detectors_score_only_volume_series_and_survive_a_save() -> None:
+    series = [
+        make_series(seasonal(seed=1), metric="rows_valid"),
+        make_series(seasonal(seed=2), metric="profile.mean.unit_price"),
+    ]
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    engine = AlertEngine(
+        ("rolling_z",),
+        calibration_end=cutoff,
+        volume_detectors=("seasonal_robust_z",),
+        volume_own_thresholds=True,
+    )
+    scored = engine.score(series)
+    assert {s.series.metric: sorted(s.scores) for s in scored} == {
+        "rows_valid": ["rolling_z", "seasonal_robust_z"],
+        "profile.mean.unit_price": ["rolling_z"],
+    }
+    engine.fit(scored)
+    volume = engine.calibrations["seasonal_robust_z"]
+    key = ("silver.orders", "rows_valid")
+    # A series' own threshold, not the larger pooled one, when it has one; pooled as a fallback.
+    assert volume.own_first
+    assert volume.threshold(key) == volume.per_series[key]
+    assert volume.threshold(("silver.orders", "other")) == volume.pooled_threshold
+    assert not engine.calibrations["rolling_z"].own_first
+    restored = AlertEngine.from_state(engine.state())
+    assert restored.volume_detectors == ["seasonal_robust_z"]
+    assert restored.volume_own_thresholds
+    assert restored.calibrations["seasonal_robust_z"].own_first
+    assert [a.alert_id for a in restored.alerts(scored)] == [a.alert_id for a in engine.alerts(scored)]
+    old = engine.state()
+    for k in ("volume_detectors", "volume_own_thresholds"):
+        old.pop(k)
+    assert AlertEngine.from_state(old).volume_detectors == []
+    with pytest.raises(ValueError, match="unknown"):
+        AlertEngine(("rolling_z",), calibration_end=cutoff, volume_detectors=("nope",))
+
+
 def test_engine_requires_fit_and_valid_votes() -> None:
     with pytest.raises(ValueError, match="min_votes"):
         AlertEngine(("robust_z",), calibration_end=T0, min_votes=2)
@@ -260,6 +310,21 @@ def test_grouping_splits_by_time_and_lineage() -> None:
         ["bronze.orders_raw", "silver.orders"],
         ["silver.payments"],
     ]
+
+
+def test_directed_grouping_splits_faults_that_only_meet_downstream() -> None:
+    alerts = [
+        alert("bronze.orders_raw", "dlq_rate", 1),
+        alert("silver.orders", "rows_valid", 2),
+        alert("silver.payments", "rows_valid", 2),  # a second fault, joined to orders only via gold
+    ]
+    assert len(group_alerts(alerts, LINEAGE)) == 1
+    split = group_alerts(alerts, LINEAGE, directed=True)
+    expected = [["bronze.orders_raw", "silver.orders"], ["silver.payments"]]
+    assert sorted(sorted(i.entities) for i in split) == expected
+    # An alert downstream of both still joins them: it may be either fault's symptom.
+    joined = group_alerts([*alerts, alert("gold.revenue", "rows", 3)], LINEAGE, directed=True)
+    assert len(joined) == 1
 
 
 def test_rca_prefers_source_topic_for_data_shape_alerts() -> None:

@@ -646,3 +646,124 @@ The four runs took 33 minutes in all.
   unwarranted changes over the two campaigns, against 0. It still beats always-escalate. It proposed no prohibited plan:
   its unwarranted changes are allowlisted operations aimed at the wrong target.
 - The rule planner stays the default.
+
+## Trial 16: round 5, protocol (2026-11-30)
+
+Two problems remain after round 4: volume drops (1 of 3 detected on `heldout4`) and root cause when
+two faults overlap (top-3 0.69 on `heldout4`).
+
+**Campaigns.** `tune5` (seed 909, 26 faults, one at a time) and `heldout5` (seed 1111, 28 incidents,
+overlap rate 0.35, the same kinds as `heldout4`). Both were generated from `c0ff6c2` in a pinned
+worktree, started before any trial 16 change was written.
+
+**Analysis (seen campaigns only).**
+
+- *Volume drops.* Most are partial: half the events for 3–6 hours, against hour-to-hour swings of
+  about ±25%. A comparison with the same hour on earlier days separates them, but the detector's
+  pooled threshold is set by the noisiest series. For `seasonal_robust_z` on volume series it is
+  8.5, against 5.9 for the inventory series' own threshold, and it hides the drop.
+- *Overlapping faults.* Grouping joins any two alerting entities connected by a lineage path. Every
+  source feeds the shared gold tables, so nearly all simultaneous alerts become one incident. The
+  top 3 is then filled by the stronger fault's chain (topic, ingest task, silver task), and the
+  other root is ranked 4th to 12th. All 12 overlapping misses on `heldout2r`, `heldout3` and
+  `heldout4` were in an incident shared with the partner fault.
+
+**Changes.**
+
+- **A. Volume detectors.** Extra detectors run only on row and record counts (`VOLUME_METRICS`):
+  `seasonal_robust_z` (`vsr`), the new `seasonal_window_z` (`vsw`, a 3-hour trailing mean against
+  the same hours on earlier days) or both (`vsrw`). A series alerts when any of its detectors does.
+- **B. Own thresholds (`_own`).** For the volume detectors only, a series uses its own threshold
+  instead of the larger pooled one.
+- **C. Directed grouping (`_dg`).** Within a time cluster, two alerting entities join only when one
+  is upstream of the other. An alert downstream of both faults still joins them.
+
+**Considered and rejected:**
+
+- *Explaining away:* promote the best explanation of the alerts the top hypothesis does not
+  explain. Mixed results: +1 or +2 overlapping faults on `heldout2r` and `heldout3`, −1 single fault
+  on `tune2r` and `heldout2r`, and no change on `heldout4`. The second-best explanation is usually
+  another member of a chain, not the other root.
+- *Undirected grouping that does not pass through non-alerting gold or consumer nodes.* No change in
+  top-3 on 4 of 6 campaigns, and worse on 2.
+
+Development numbers, means over `tune2r`, `tune3`, `heldout3`, `tune4` and `heldout4` (seen, not
+evidence):
+
+| Candidate | Min recall | Alert precision | False incidents/day | Top-3 | Volume drops |
+|---|---|---|---|---|---|
+| trial 15 primary | 0.92 | 0.846 | 0.32 | 0.89 | 3/11 |
+| C only (`_dg`) | 0.92 | 0.846 | 0.52 | 0.96 | 3/11 |
+| A `vsr` | 0.96 | 0.859 | 0.32 | 0.92 | 7/11 |
+| A `vsrw` | 0.96 | 0.861 | 0.32 | 0.92 | 7/11 |
+| A `vsrw` + C | 0.96 | 0.861 | 0.54 | 0.97 | 7/11 |
+| A `vsr` + B | 0.96 | 0.842 | 0.35 | 0.91 | 9/11 |
+| A `vsrw` + B | 0.96 | 0.829 | 0.38 | 0.90 | 9/11 |
+
+The cost of C is more false incidents. Noise alerts that used to be absorbed into a real incident
+become small incidents of their own. With C, the rule planner is the same on `heldout4` and `tune4`
+and better on `heldout3` (0.85 against 0.79).
+
+**Selection rule, fixed now** (`scripts/select_trial16.py`), over `tune2r`, `tune3`, `heldout3`,
+`tune4`, `heldout4` and the fresh `tune5`:
+
+- A candidate is eligible if its recall is at least 0.90 on each campaign, its mean alert precision
+  is at least 0.85 and its mean false incidents per day is at most 0.60.
+- *Volume option:* among eligible candidates without C, the one detecting the most volume drops in
+  total. Ties go to the higher mean alert precision, then to fewer detectors, then to pooled
+  thresholds. If none is eligible, no volume option.
+- *Grouping:* C is added if the chosen candidate with C is eligible and its mean top-3 is at least
+  0.02 higher than without it.
+- The choice is frozen in code (`PRIMARY_VOLUME_DETECTORS`, `PRIMARY_VOLUME_OWN_THRESHOLDS`,
+  `PRIMARY_DIRECTED_GROUPING`) and committed before `heldout5` is scored.
+
+A dry run on the five seen campaigns selects `vsrw` + C.
+
+**`heldout5` is scored once:** detection, RCA and rule-planner recovery, against the trial 15 system
+from the pinned worktree. The targets are recall ≥ 0.90, alert precision ≥ 0.85 and top-3 root cause
+≥ 0.90. Also reported: volume drops detected, overlapping top-3 and false incidents per day. The
+rule planner succeeds if its valid-decision rate is above always-escalate and it makes no more
+unwarranted changes than the trial 15 system.
+
+**Selection (before `heldout5`).** `tune5` (seed 909, 26 single faults) scored with all configs
+(`docs/benchmarks/results/tune5.json`). Means over the six campaigns:
+
+| Candidate | Min recall | Precision | False inc/day | Top-3 | Volume drops | Eligible |
+|---|---|---|---|---|---|---|
+| trial 15 primary | 0.92 | 0.847 | 0.31 | 0.89 | 5/13 | no (precision) |
+| A `vsr` | 0.96 | 0.858 | 0.31 | 0.91 | 9/13 | yes |
+| A `vsrw` | 0.96 | 0.861 | 0.32 | 0.92 | 9/13 | yes |
+| A `vsrw` + C | 0.96 | 0.861 | 0.53 | 0.98 | 9/13 | yes |
+| A `vsr` + B | 0.96 | 0.840 | 0.34 | 0.91 | 11/13 | no (precision) |
+| A `vsrw` + B | 0.96 | 0.832 | 0.37 | 0.90 | 11/13 | no (precision) |
+
+`vsr` and `vsrw` tie on volume drops; `vsrw` has the higher precision (0.861 against 0.858). C adds
+0.053 to top-3 and stays eligible, so it is added. **Selected: `rolling_z_bwi_x1.5_vsrw_dg`**:
+`PRIMARY_VOLUME_DETECTORS = ("seasonal_robust_z", "seasonal_window_z")`, pooled thresholds,
+`PRIMARY_DIRECTED_GROUPING = True`. On `tune5` alone it has recall 1.00, precision 0.863, 0.47 false
+incidents per day and top-3 1.00, against 0.96, 0.849, 0.30 and 0.88 for the trial 15 primary.
+
+**`heldout5` result (scored once, after `d9be90e`).** Seed 1111, 39 faults: 17 single and 22 in
+overlapping pairs, all 14 kinds. Both systems scored the same campaign; the trial 15 system ran
+from the pinned worktree (`c0ff6c2`) and gives the same numbers as the trial 15 config in the
+round-5 code.
+
+| Metric | Target | Round 5 (`vsrw` + C) | Trial 15 system |
+|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 (39/39): met | 0.97 |
+| Alert precision | ≥ 0.85 | 0.900: met | 0.877 |
+| False incidents per day | — | 0.49 | 0.32 |
+| Top-3 root cause | ≥ 0.90 | 0.85 [0.72, 0.95]: **missed** | 0.68 [0.53, 0.84] |
+| Top-3, single faults | — | 0.94 (16/17) | 0.94 (15/16) |
+| Top-3, overlapping faults | — | 0.77 (17/22) | 0.50 (11/22) |
+| Top-1 root cause | — | 0.64 | 0.42 |
+| Volume drops detected | — | 4/4 | 3/4 |
+| Recovery valid (rule planner) | above always-escalate (0.77) | 0.82: met | 0.79 |
+| Unwarranted changes | ≤ trial 15 system (1) | 0: met | 1 |
+| Prohibited plans | 0 | 0 | 0 |
+
+Change C accounts for the root-cause gain: without it (`vsrw` alone) top-3 is 0.69. Change A
+accounts for the detection gain. The cost is false incidents: 0.49 per day against 0.32, the rise
+seen on development. Top-3 misses its target, mainly on overlapping faults (5 of 22 outside the top
+3). Rule-planner misses: `duplicate_events` 2, `task_crash` 2, and one each of
+`bad_transformation`, `late_arrival` and `volume_drop`. Nothing was changed after scoring.
