@@ -829,3 +829,24 @@ Targets: recall ≥ 0.90, alert precision ≥ 0.85, top-3 ≥ 0.90. Also reporte
 day (round 6 succeeds on this if lower than the round-5 system), overlapping top-3, and the rule
 planner (valid rate above always-escalate and above the round-5 system, no more unwarranted
 changes).
+
+### Trial 17: selection (2026-11-30, before `heldout6` was scored)
+
+`tune6` was scored with the round-6 code. `scripts/select_trial17.py` over the eight seen campaigns
+and `tune6` (means over nine):
+
+| Candidate | Min recall | Recall | Precision | False inc/day | Top-3 |
+|---|---|---|---|---|---|
+| round-5 grouping (`_dg`) | 0.939 | 0.975 | 0.869 | 0.513 | 0.959 |
+| F (`_br_fw`) | 0.939 | 0.975 | 0.869 | 0.438 | 0.954 |
+| F + G at 1.25 | 0.923 | 0.968 | 0.876 | 0.357 | 0.952 |
+| F + G at 1.5 | 0.909 | 0.957 | 0.878 | 0.333 | 0.952 |
+
+Selected: **F + G at 1.25** (`Grouping(directed=True, split_bridges=True, fold_weak=True,
+corroborate=1.25)`), frozen in `PRIMARY_GROUPING`. G at 1.5 fails step 2 (mean recall 0.018 below
+k = 0).
+
+Negative: step 1 passed narrowly. F's mean top-3 is 0.0048 below the round-5 grouping (limit 0.005),
+and on `tune6` alone F is worse: top-3 0.903 against 0.935 (one fault of 31 drops out of the top
+three). On `tune6` false incidents per day fall from 0.48 (`_dg`) to 0.43 (F) and 0.33 (F + G at
+1.25), recall is 0.939 for all three, and precision rises from 0.874 to 0.880.

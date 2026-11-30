@@ -47,8 +47,9 @@ class Grouping:
     corroborate: float = 0.0
 
 
-# Chosen by the trial 16 rule before heldout5 was scored.
-PRIMARY_GROUPING = Grouping(directed=True)
+# Chosen by the trial 17 rule (scripts/select_trial17.py) on tune6 and the seen campaigns, before
+# heldout6 was scored.
+PRIMARY_GROUPING = Grouping(directed=True, split_bridges=True, fold_weak=True, corroborate=1.25)
 
 
 @dataclass(frozen=True)
