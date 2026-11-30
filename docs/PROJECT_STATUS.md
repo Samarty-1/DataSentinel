@@ -31,7 +31,14 @@ the planner (0.86 → 0.89).
 
 A stress suite (`scripts/run_scenarios.py`, `datasentinel.simulation.stress`) runs the frozen system
 under 11 operating conditions (traffic levels, sales peaks, growth, noisy lateness, overlap, fault
-length and spacing, short calibration). Results and target misses:
+length and spacing, short calibration). Its first run (`s1`, 212 faults, round-7 system) shows:
+
+- recall 0.98 and the planner ahead of always escalating everywhere;
+- alert precision 0.45 under undeclared sales peaks;
+- top-3 0.70 on 1-2 h faults, and 0.83 even at baseline;
+- `late_arrival` planned correctly 3/16, `task_crash` 12/19, `bad_transformation` 10/17.
+
+Details: [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Results and target misses:
 [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 Repository: public, MIT licence, https://github.com/Samarty-1/DataSentinel.

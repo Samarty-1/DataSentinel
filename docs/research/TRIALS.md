@@ -1077,7 +1077,7 @@ campaigns (`tune8`, `heldout8a`, `heldout8b`) and on a fresh stress seed (`s2`).
 | L wide (`CATCH_UP` + `CRASH_SCOPE`) | 9 | 0 | +6 |
 | M (`RECHECK`) | 12 (late arrivals) | 2 (volume drops left to monitor) | 0 |
 
-M waited 11-18 h on 31 decisions over the 12 campaigns.
+M waited 11-18 h on 32 decisions over the 12 campaigns.
 
 **Selection rule, fixed now** (`scripts/select_trial19.py`), over the 12 seen campaigns and
 `tune8`. Each change is judged on its own against the round-7 planner:

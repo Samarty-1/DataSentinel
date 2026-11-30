@@ -36,6 +36,53 @@ committed before the held-out campaign was scored.
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
+# Stress run `s1`: the round-7 system in 11 operating conditions
+
+`scripts/run_scenarios.py all --tag s1 --seed 7001` (2026-12-01) ran the frozen round-7 system, as
+merged in `fab72cb`, on one new campaign per scenario (`src/datasentinel/simulation/stress.py`).
+Each campaign has 14 incidents, all 14 fault kinds and about a third of its faults overlapping. Each
+scenario changes one condition from the setting every held-out campaign used. This is a reporting
+set: fixes it prompted are checked on new campaigns and on a fresh stress seed. Raw output:
+`docs/benchmarks/results/stress-s1.json`.
+
+| Scenario | Faults | Recall | Precision | False inc/day | Top-1 | Top-3 | Overlapping top-3 | Planner | Always escalate | Unwarranted |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 18 | 1.00 | 0.93 | 0.24 | 0.72 | 0.83 | 0.62 | 0.83 | 0.67 | 1 |
+| low_traffic (30/h) | 18 | 1.00 | 0.85 | 0.45 | 0.72 | 0.89 | 0.75 | 0.72 | 0.67 | 0 |
+| high_traffic (480/h) | 18 | 1.00 | 0.83 | 0.69 | 0.72 | 0.89 | 0.88 | 0.72 | 0.56 | 0 |
+| sales_peaks (not declared) | 18 | 1.00 | **0.45** | 0.52 | 0.67 | 0.89 | 0.75 | 0.83 | 0.67 | 2 |
+| fast_growth (2 %/day) | 20 | 0.95 | 0.84 | 0.49 | 0.63 | 0.84 | 0.75 | 0.85 | 0.75 | 1 |
+| noisy_lateness (15 % late) | 19 | 1.00 | 0.90 | 0.35 | 0.79 | 0.89 | 0.80 | 0.84 | 0.63 | 1 |
+| dense_overlap | 23 | 1.00 | 0.93 | 0.47 | 0.70 | 0.83 | 0.78 | 0.87 | 0.78 | 1 |
+| short_faults (1-2 h) | 22 | 0.91 | 0.88 | 0.52 | 0.65 | **0.70** | 0.62 | 0.86 | 0.68 | 0 |
+| long_faults (12-24 h) | 22 | 1.00 | 0.92 | 0.48 | 0.73 | 0.91 | 0.88 | 0.82 | 0.73 | 0 |
+| packed_faults (every 8-16 h) | 19 | 0.95 | 0.94 | 0.34 | 0.67 | 0.89 | 0.80 | 0.79 | 0.68 | 0 |
+| short_calibration (7 days) | 15 | 0.93 | 0.82 | 0.51 | 0.79 | 0.93 | 0.50 | 0.87 | 0.73 | 1 |
+
+Over all 212 faults: recall 0.98, top-1 0.71, top-3 0.86, planner 0.82 against 0.69 for always
+escalating, 7 unwarranted changes. With 15-23 faults per scenario, one fault moves a rate by about
+0.05, so only large differences mean anything.
+
+**What holds:** recall stays at 0.91 or above everywhere, and the planner beats always escalating
+in every scenario.
+
+**What breaks:**
+
+1. **Undeclared sales peaks:** alert precision 0.45. 363 of the 420 false alerts are volume
+   metrics during or just after a sale. Round 8 adds a calendar of declared events.
+2. **Short faults (1-2 h):** top-3 falls to 0.70 and recall to 0.91. A short fault leaves few
+   alerts to rank. Not addressed yet.
+3. **Root cause is weaker than the held-out sets suggest:** top-3 is 0.83 even at baseline
+   (heldout7: 0.94), and overlapping faults sit between 0.50 and 0.88. Three of 11 scenarios reach
+   0.90.
+4. **Planner by fault kind** (all scenarios):
+   - `late_arrival` is correct on 3 of 16;
+   - `task_crash` on 12 of 19;
+   - `bad_transformation` on 10 of 17, a weakness the held-out sets had not shown;
+   - all 7 unwarranted changes come from wrong root causes on overlapping or noisy incidents.
+5. **Traffic level:** low and high traffic about double false incidents (0.45 and 0.69 per day,
+   against 0.24 at baseline). Precision stays at or above 0.83.
+
 # Round 7 (`tune7`, `heldout7`): current
 
 Round 7 tests the trial 18 changes, frozen (`8045774`) before `heldout7` was scored:
