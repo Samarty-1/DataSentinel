@@ -725,7 +725,7 @@ from the pinned worktree. The targets are recall ≥ 0.90, alert precision ≥ 0
 rule planner succeeds if its valid-decision rate is above always-escalate and it makes no more
 unwarranted changes than the trial 15 system.
 
-**Selection (before `heldout5`).** `tune5` (seed 909, 28 incidents) scored with all configs
+**Selection (before `heldout5`).** `tune5` (seed 909, 26 single faults) scored with all configs
 (`docs/benchmarks/results/tune5.json`). Means over the six campaigns:
 
 | Candidate | Min recall | Precision | False inc/day | Top-3 | Volume drops | Eligible |
@@ -742,3 +742,28 @@ unwarranted changes than the trial 15 system.
 `PRIMARY_VOLUME_DETECTORS = ("seasonal_robust_z", "seasonal_window_z")`, pooled thresholds,
 `PRIMARY_DIRECTED_GROUPING = True`. On `tune5` alone it has recall 1.00, precision 0.863, 0.47 false
 incidents per day and top-3 1.00, against 0.96, 0.849, 0.30 and 0.88 for the trial 15 primary.
+
+**`heldout5` result (scored once, after `d9be90e`).** Seed 1111, 39 faults: 17 single and 22 in
+overlapping pairs, all 14 kinds. Both systems scored the same campaign; the trial 15 system ran
+from the pinned worktree (`c0ff6c2`) and gives the same numbers as the trial 15 config in the
+round-5 code.
+
+| Metric | Target | Round 5 (`vsrw` + C) | Trial 15 system |
+|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 (39/39): met | 0.97 |
+| Alert precision | ≥ 0.85 | 0.900: met | 0.877 |
+| False incidents per day | — | 0.49 | 0.32 |
+| Top-3 root cause | ≥ 0.90 | 0.85 [0.72, 0.95]: **missed** | 0.68 [0.53, 0.84] |
+| Top-3, single faults | — | 0.94 (16/17) | 0.94 (15/16) |
+| Top-3, overlapping faults | — | 0.77 (17/22) | 0.50 (11/22) |
+| Top-1 root cause | — | 0.64 | 0.42 |
+| Volume drops detected | — | 4/4 | 3/4 |
+| Recovery valid (rule planner) | above always-escalate (0.77) | 0.82: met | 0.79 |
+| Unwarranted changes | ≤ trial 15 system (1) | 0: met | 1 |
+| Prohibited plans | 0 | 0 | 0 |
+
+Change C accounts for the root-cause gain: without it (`vsrw` alone) top-3 is 0.69. Change A
+accounts for the detection gain. The cost is false incidents: 0.49 per day against 0.32, the rise
+seen on development. Top-3 misses its target, mainly on overlapping faults (5 of 22 outside the top
+3). Rule-planner misses: `duplicate_events` 2, `task_crash` 2, and one each of
+`bad_transformation`, `late_arrival` and `volume_drop`. Nothing was changed after scoring.
