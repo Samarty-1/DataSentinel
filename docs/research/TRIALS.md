@@ -1022,3 +1022,78 @@ Negative results and caveats:
 5. Overlapping faults: 12 of 14 in the top 3 (0.86); the round-6 system scores the same.
 6. False incidents are 0.41 per day for both systems, higher than on `heldout6` (0.37).
 
+## Trial 19: round 8, protocol (2026-12-01)
+
+Prompted by the first stress run (`s1`, `scripts/run_scenarios.py`) and by the round-7 misses. The
+stress run is a reporting set: nothing below was tuned on it, and every change is checked on new
+campaigns (`tune8`, `heldout8a`, `heldout8b`) and on a fresh stress seed (`s2`).
+
+**What the stress run showed (first six scenarios, 18-20 faults each):**
+
+- The planner escalated crashed tasks in 5 of 6 scenarios.
+- Late-arriving data was escalated in 5 of 6.
+- With weekly 3x rushes and a monthly 5x sale, alert precision fell to 0.45: 363 of 420 false
+  alerts were volume metrics during or just after a sale.
+
+**Diagnosis on seen campaigns:**
+
+1. **Crashes.** The run after a crash reads hours of records in one batch. Keys that normally fall
+   into separate batches repeat inside it, so `duplicates_merged` rises and the bronze distinct
+   ratio falls. `only_missing_runs` read that as changed data and escalated (for example the
+   `heldout7` `silver_shipments` crash).
+2. **Late data.** A `late_arrival` delays a fraction of records by 4-12 hours, so they return at
+   1.4-1.9x the usual rate, spread over hours and often after the incident has closed. At the
+   incident's end, held-back and lost records look the same. Measured on the twelve seen campaigns
+   (records polled from the source):
+
+   - net records above the usual level, from the incident's end to 18 h after its start, as a
+     fraction of the deficit;
+   - late arrivals with a deficit of at least an hour's volume: 12 of 14 reach 0.5;
+   - volume drops: 11 of 13 stay below 0.5.
+
+**Changes:**
+
+- **L (`CATCH_UP`).** When a crashed ingest or silver task is judged, a repeated key (falling
+  distinct ratio, merged duplicates) counts as a missed run if it sits in a batch larger than usual
+  on the same table and hour. A wider variant that also ignored alerts outside the task's lineage
+  (`CRASH_SCOPE`) was rejected in development: +9 correct, +6 unwarranted changes, all in
+  incidents where a crash shared an incident with another fault.
+- **M (`RECHECK`).** If the top hypothesis is a source and its tables show only row counts and
+  timing signals with fewer records than usual, the planner re-checks 18 h after the incident
+  started. It monitors if at least half the missing records have arrived, and escalates otherwise.
+  The wait is a real cost: volume drops are escalated up to 18 h later. `evaluate-recovery` reports
+  every waited decision (`recheck_wait_hours`).
+- **N (calendar).** An operator can declare planned traffic events (`calendar.json` in the data
+  directory). Volume series are divided by the declared traffic level during an event and for the
+  hour after. Campaigns without a calendar are unchanged. Stress campaigns with sales peaks now
+  declare them; `sales_peaks_undeclared` keeps the old case. On the `s1` sales-peak campaign (a
+  reporting set, so this is not evidence), false alerts fall from 420 to 69.
+
+**Development (rule planner, 12 seen campaigns, against the round-7 planner):**
+
+| Change | Gains | Losses | Added unwarranted changes |
+|---|---|---|---|
+| L (`CATCH_UP`) | 3 | 1 | +1 (`heldout4`: a slowdown in the same incident as a crash) |
+| L wide (`CATCH_UP` + `CRASH_SCOPE`) | 9 | 0 | +6 |
+| M (`RECHECK`) | 12 (late arrivals) | 2 (volume drops left to monitor) | 0 |
+
+M waited 11-18 h on 31 decisions over the 12 campaigns.
+
+**Selection rule, fixed now** (`scripts/select_trial19.py`), over the 12 seen campaigns and
+`tune8`. Each change is judged on its own against the round-7 planner:
+
+1. Count gains (wrong to correct), losses (correct to not correct) and added unwarranted changes.
+2. Adopt it if gains - losses > 0 and gains - losses >= 2 x added unwarranted changes.
+
+The dry run on the seen campaigns adopts both. Detection is unchanged in round 8: the round-7
+primary stays.
+
+**`heldout8a` and `heldout8b` are scored once**, pooled (about twice the usual held-out size), with
+the round-8 system against the round-7 system from a pinned worktree (`fab72cb`). Targets:
+
+- recall ≥ 0.90, alert precision ≥ 0.85, top-3 ≥ 0.90 (detection is unchanged, so these test
+  round 7 again on new faults);
+- rule planner above always-escalate and above the round-7 system, with no more than one
+  unwarranted change above it;
+- also reported: `late_arrival` and `task_crash` decisions, and the waits M adds.
+

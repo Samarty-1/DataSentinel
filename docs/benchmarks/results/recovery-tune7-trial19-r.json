@@ -1,0 +1,702 @@
+{
+  "data_dir": "var\\campaign-tune7",
+  "detectors": [
+    "rolling_z"
+  ],
+  "threshold_multiplier": 1.5,
+  "batch_weighting": true,
+  "volume_detectors": [
+    "seasonal_robust_z",
+    "seasonal_window_z"
+  ],
+  "volume_own_thresholds": false,
+  "grouping": {
+    "directed": true,
+    "split_bridges": false,
+    "fold_weak": true,
+    "fold_ratio": 3.0,
+    "corroborate": 1.25
+  },
+  "inhibit_symptoms": true,
+  "planner": "rule",
+  "faults": 33,
+  "outcomes": {
+    "missed": 1,
+    "correct": 29,
+    "wrong": 3
+  },
+  "correct_rate_all_faults": 0.8787878787878788,
+  "correct_rate_all_faults_ci95": [
+    0.7575757575757576,
+    0.9696969696969697
+  ],
+  "correct_rate_detected": 0.90625,
+  "retention_limited": 0,
+  "retention_limited_and_wrong": 0,
+  "unwarranted_changes": 0,
+  "rechecked_decisions": 2,
+  "recheck_wait_hours": [
+    14.0,
+    16.0
+  ],
+  "prohibited_plans": 0,
+  "baselines": {
+    "always_escalate": 0.7575757575757576,
+    "always_none": 0.2727272727272727
+  },
+  "per_kind": {
+    "bad_transformation": {
+      "correct": 2
+    },
+    "category_shift": {
+      "correct": 3
+    },
+    "duplicate_events": {
+      "correct": 2
+    },
+    "invalid_values": {
+      "correct": 2
+    },
+    "late_arrival": {
+      "correct": 2
+    },
+    "null_injection": {
+      "correct": 2,
+      "wrong": 1
+    },
+    "resource_pressure": {
+      "correct": 3
+    },
+    "schema_drift": {
+      "correct": 3
+    },
+    "task_crash": {
+      "missed": 1,
+      "wrong": 1
+    },
+    "task_slowdown": {
+      "correct": 5
+    },
+    "timestamp_shift": {
+      "correct": 1
+    },
+    "value_drift": {
+      "correct": 2
+    },
+    "volume_drop": {
+      "wrong": 1,
+      "correct": 2
+    }
+  },
+  "rows": [
+    {
+      "fault": "tune7-001-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:silver_inventory",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "missed"
+    },
+    {
+      "fault": "tune7-002-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-003-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-003b-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-004-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:orders",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-004b-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-005-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:shipments sent fewer records than usual, and 87% of them arrived by 2026-02-06 23:00: records were delayed, not lost: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 14.0
+    },
+    {
+      "fault": "tune7-005b-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-006-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-007-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-008-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-008b-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:gold_daily_revenue",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:gold_daily_revenue",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "gold_daily_revenue ran late but finished: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-009-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:gold_daily_revenue",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-010-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "silver_orders resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-010b-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_payments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-011-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:orders",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "every alert is a repeated key that the silver merge collapsed, and nothing downstream changed: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-012-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-013-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-014-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-015-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "task:ingest_orders",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_orders resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-015b-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:ingest_orders",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:ingest_orders",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_orders resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-016-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:ingest_shipments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:ingest_shipments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_shipments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-016b-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-017-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-018-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:orders",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.orders: silver.orders quarantined rows: its input broke the contract, and a rebuild reads the same input",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-019-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-020-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments failed, and data values changed too: a rerun would not repair them",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-020b-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments failed, and data values changed too: a rerun would not repair them",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-021-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "every alert is a repeated key that the silver merge collapsed, and nothing downstream changed: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-022-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-023-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-024-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.payments: the values committed to silver.payments did not change: a rebuild from bronze rewrites the same rows",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "tune7-025-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:shipments sent fewer records than usual, and 58% of them arrived by 2026-03-26 15:00: records were delayed, not lost: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 16.0
+    }
+  ]
+}
