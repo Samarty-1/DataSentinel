@@ -1105,3 +1105,21 @@ the round-8 system against the round-7 system from a pinned worktree (`fab72cb`)
   unwarranted change above it;
 - also reported: `late_arrival` and `task_crash` decisions, and the waits M adds.
 
+### Trial 19: selection (2026-12-01, before `heldout8a`/`heldout8b` were scored)
+
+`tune8` (35 faults, 18 in overlapping pairs) was scored once. Detection is the unchanged round-7
+primary: recall 1.00, alert precision 0.936, 0.23 false incidents per day, top-1 0.66, top-3 0.83
+(below 0.90 on the tuning set, before any held-out campaign is seen).
+
+On `tune8` neither planner change moves a decision. The round-7 planner, L and M all score 32
+correct, 2 wrong and 1 unwarranted change; M waits on two decisions (16 h and 12 h), and both end as
+the round-7 planner decided. The rule over the 12 seen campaigns and `tune8`:
+
+| Change | Gains | Losses | Net | Added unwarranted | Decision |
+|---|---|---|---|---|---|
+| L (`CATCH_UP`) | 3 | 1 | +2 | +1 | adopt (2 ≥ 2 × 1) |
+| M (`RECHECK`) | 12 | 2 | +10 | 0 | adopt |
+
+Both are on in the round-8 code (`CATCH_UP = True`, `RECHECK = True`, `CRASH_SCOPE = False`). L
+passes with no margin.
+

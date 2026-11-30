@@ -30,7 +30,8 @@ def test_only_volume_series_are_read_against_the_calendar() -> None:
     rows = Series("bronze.orders_raw", "records_polled", INDEX, np.full(12, 300.0))
     nulls = Series("silver.orders", "profile.null_rate.amount", INDEX, np.full(12, 0.3))
     adjusted_rows, adjusted_nulls = apply_calendar([rows, nulls], [SALE])
-    assert adjusted_rows.values[5] == 100.0 and adjusted_rows.values[0] == 300.0
+    assert adjusted_rows.values[5] == 100.0
+    assert adjusted_rows.values[0] == 300.0
     assert adjusted_nulls is nulls
 
 
@@ -46,7 +47,7 @@ def test_calendar_round_trips(tmp_path) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_events_must_make_sense() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="multiplier"):
         PlannedEvent(T0, T0 + timedelta(hours=1), 0.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="end after"):
         PlannedEvent(T0, T0, 2.0)
