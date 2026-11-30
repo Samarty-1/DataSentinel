@@ -49,9 +49,9 @@ class Grouping:
     corroborate: float = 0.0
 
 
-# Chosen by the trial 17 rule (scripts/select_trial17.py) on tune6 and the seen campaigns, before
-# heldout6 was scored.
-PRIMARY_GROUPING = Grouping(directed=True, split_bridges=True, fold_weak=True, corroborate=1.25)
+# Chosen by the trial 18 rule (scripts/select_trial18.py) on tune7 and the ten seen campaigns,
+# before heldout7 was scored.
+PRIMARY_GROUPING = Grouping(directed=True, fold_weak=True, fold_ratio=3.0, corroborate=1.25)
 
 
 @dataclass(frozen=True)

@@ -974,3 +974,21 @@ Targets: recall ≥ 0.90, alert precision ≥ 0.85, top-3 ≥ 0.90. Round 7 succ
 also no lower than the round-6 system's. Also reported: false incidents per day, top-1, overlapping
 top-3, and the rule planner (valid rate above always-escalate and above the round-6 system, no more
 unwarranted changes than the round-6 system).
+
+### Trial 18: selection (2026-12-01, before `heldout7` was scored)
+
+`tune7` (33 faults in the evaluation window) was scored once with every configuration and the rule
+was run over the ten seen campaigns plus `tune7` (11 campaigns):
+
+| Candidate | Min recall | Recall | Precision | False inc/day | Top-1 | Top-3 |
+|---|---|---|---|---|---|---|
+| round 6 (`_br_fw_c1.25`) | 0.923 | 0.969 | 0.868 | 0.350 | 0.782 | 0.939 |
+| `_fw3_c1.25` | 0.923 | 0.969 | 0.869 | 0.338 | 0.777 | 0.946 |
+| `_br_fw3_c1.25` | 0.923 | 0.969 | 0.869 | 0.358 | 0.782 | 0.946 |
+
+All three are eligible. The two fold-ratio candidates tie on top-3 (0.946) and the tie goes to the
+lower false incident rate: **`_fw3_c1.25`**, frozen as `PRIMARY_GROUPING = Grouping(directed=True,
+fold_weak=True, fold_ratio=3.0, corroborate=1.25)`. On `tune7` alone the three candidates have the
+same recall (0.97), top-1 (0.72) and top-3 (0.875); `_fw3_c1.25` has the fewest false incidents
+(0.23 vs 0.27 per day). `tune7` top-3 of 0.875 is below the 0.90 target before `heldout7` is seen.
+
