@@ -22,8 +22,8 @@ from datasentinel.contracts import Alert
 from datasentinel.core.ids import stable_id
 from datasentinel.lineage import INFRA_NODE, LineageGraph
 
-# Directed grouping in the primary configuration (trial 16).
-PRIMARY_DIRECTED_GROUPING: bool = False
+# Directed grouping in the primary configuration, chosen by the trial 16 rule before heldout5 was scored.
+PRIMARY_DIRECTED_GROUPING: bool = True
 
 
 @dataclass(frozen=True)

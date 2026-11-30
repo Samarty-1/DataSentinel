@@ -229,7 +229,10 @@ def test_volume_detectors_score_only_volume_series_and_survive_a_save() -> None:
     ]
     cutoff = INDEX[24 * 14].to_pydatetime()
     engine = AlertEngine(
-        ("rolling_z",), calibration_end=cutoff, volume_detectors=("seasonal_robust_z",), volume_own_thresholds=True
+        ("rolling_z",),
+        calibration_end=cutoff,
+        volume_detectors=("seasonal_robust_z",),
+        volume_own_thresholds=True,
     )
     scored = engine.score(series)
     assert {s.series.metric: sorted(s.scores) for s in scored} == {
@@ -240,11 +243,13 @@ def test_volume_detectors_score_only_volume_series_and_survive_a_save() -> None:
     volume = engine.calibrations["seasonal_robust_z"]
     key = ("silver.orders", "rows_valid")
     # A series' own threshold, not the larger pooled one, when it has one; pooled as a fallback.
-    assert volume.own_first and volume.threshold(key) == volume.per_series[key]
+    assert volume.own_first
+    assert volume.threshold(key) == volume.per_series[key]
     assert volume.threshold(("silver.orders", "other")) == volume.pooled_threshold
     assert not engine.calibrations["rolling_z"].own_first
     restored = AlertEngine.from_state(engine.state())
-    assert restored.volume_detectors == ["seasonal_robust_z"] and restored.volume_own_thresholds
+    assert restored.volume_detectors == ["seasonal_robust_z"]
+    assert restored.volume_own_thresholds
     assert restored.calibrations["seasonal_robust_z"].own_first
     assert [a.alert_id for a in restored.alerts(scored)] == [a.alert_id for a in engine.alerts(scored)]
     old = engine.state()
@@ -315,7 +320,8 @@ def test_directed_grouping_splits_faults_that_only_meet_downstream() -> None:
     ]
     assert len(group_alerts(alerts, LINEAGE)) == 1
     split = group_alerts(alerts, LINEAGE, directed=True)
-    assert sorted(sorted(i.entities) for i in split) == [["bronze.orders_raw", "silver.orders"], ["silver.payments"]]
+    expected = [["bronze.orders_raw", "silver.orders"], ["silver.payments"]]
+    assert sorted(sorted(i.entities) for i in split) == expected
     # An alert downstream of both still joins them: it may be either fault's symptom.
     joined = group_alerts([*alerts, alert("gold.revenue", "rows", 3)], LINEAGE, directed=True)
     assert len(joined) == 1

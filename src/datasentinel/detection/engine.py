@@ -75,8 +75,9 @@ BATCH_ROWS_METRIC = "profile.rows"
 BATCH_STATISTIC_PREFIX = "profile."
 # Row and record counts: the series that ``volume_detectors`` also score.
 VOLUME_METRICS = ("records_written", "records_polled", "bronze_rows_read", "rows_valid", "profile.rows")
-# Extra detectors on volume series in the primary (trial 16).
-PRIMARY_VOLUME_DETECTORS: tuple[str, ...] = ()
+# Extra detectors on volume series in the primary. Chosen by the trial 16 rule on the seen campaigns
+# and tune5 (scripts/select_trial16.py) before heldout5 was scored: rolling_z_bwi_x1.5_vsrw_dg.
+PRIMARY_VOLUME_DETECTORS: tuple[str, ...] = ("seasonal_robust_z", "seasonal_window_z")
 PRIMARY_VOLUME_OWN_THRESHOLDS: bool = False
 # Candidate platform-wide threshold multipliers for the incident budget (1x to 20x, geometric).
 MULTIPLIERS: tuple[float, ...] = tuple(float(round(m, 3)) for m in np.geomspace(1.0, 20.0, 41))

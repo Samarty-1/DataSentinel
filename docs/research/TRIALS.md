@@ -724,3 +724,21 @@ from the pinned worktree. The targets are recall ≥ 0.90, alert precision ≥ 0
 ≥ 0.90. Also reported: volume drops detected, overlapping top-3 and false incidents per day. The
 rule planner succeeds if its valid-decision rate is above always-escalate and it makes no more
 unwarranted changes than the trial 15 system.
+
+**Selection (before `heldout5`).** `tune5` (seed 909, 28 incidents) scored with all configs
+(`docs/benchmarks/results/tune5.json`). Means over the six campaigns:
+
+| Candidate | Min recall | Precision | False inc/day | Top-3 | Volume drops | Eligible |
+|---|---|---|---|---|---|---|
+| trial 15 primary | 0.92 | 0.847 | 0.31 | 0.89 | 5/13 | no (precision) |
+| A `vsr` | 0.96 | 0.858 | 0.31 | 0.91 | 9/13 | yes |
+| A `vsrw` | 0.96 | 0.861 | 0.32 | 0.92 | 9/13 | yes |
+| A `vsrw` + C | 0.96 | 0.861 | 0.53 | 0.98 | 9/13 | yes |
+| A `vsr` + B | 0.96 | 0.840 | 0.34 | 0.91 | 11/13 | no (precision) |
+| A `vsrw` + B | 0.96 | 0.832 | 0.37 | 0.90 | 11/13 | no (precision) |
+
+`vsr` and `vsrw` tie on volume drops; `vsrw` has the higher precision (0.861 against 0.858). C adds
+0.053 to top-3 and stays eligible, so it is added. **Selected: `rolling_z_bwi_x1.5_vsrw_dg`**:
+`PRIMARY_VOLUME_DETECTORS = ("seasonal_robust_z", "seasonal_window_z")`, pooled thresholds,
+`PRIMARY_DIRECTED_GROUPING = True`. On `tune5` alone it has recall 1.00, precision 0.863, 0.47 false
+incidents per day and top-3 1.00, against 0.96, 0.849, 0.30 and 0.88 for the trial 15 primary.
