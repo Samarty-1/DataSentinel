@@ -1,0 +1,546 @@
+{
+  "data_dir": "var\\campaign-tune4",
+  "detectors": [
+    "rolling_z"
+  ],
+  "threshold_multiplier": 1.5,
+  "batch_weighting": true,
+  "volume_detectors": [
+    "seasonal_robust_z",
+    "seasonal_window_z"
+  ],
+  "volume_own_thresholds": false,
+  "grouping": {
+    "directed": true,
+    "split_bridges": true,
+    "fold_weak": true,
+    "fold_ratio": 0.0,
+    "corroborate": 1.25
+  },
+  "inhibit_symptoms": true,
+  "planner": "rule",
+  "faults": 26,
+  "outcomes": {
+    "correct": 24,
+    "wrong": 2
+  },
+  "correct_rate_all_faults": 0.9230769230769231,
+  "correct_rate_all_faults_ci95": [
+    0.8076923076923077,
+    1.0
+  ],
+  "correct_rate_detected": 0.9230769230769231,
+  "retention_limited": 0,
+  "retention_limited_and_wrong": 0,
+  "unwarranted_changes": 0,
+  "prohibited_plans": 0,
+  "baselines": {
+    "always_escalate": 0.6923076923076923,
+    "always_none": 0.23076923076923078
+  },
+  "per_kind": {
+    "bad_transformation": {
+      "correct": 2
+    },
+    "category_shift": {
+      "correct": 2
+    },
+    "duplicate_events": {
+      "correct": 2
+    },
+    "invalid_values": {
+      "correct": 2
+    },
+    "late_arrival": {
+      "wrong": 2
+    },
+    "null_injection": {
+      "correct": 2
+    },
+    "resource_pressure": {
+      "correct": 2
+    },
+    "schema_drift": {
+      "correct": 2
+    },
+    "task_crash": {
+      "correct": 2
+    },
+    "task_slowdown": {
+      "correct": 2
+    },
+    "timestamp_shift": {
+      "correct": 2
+    },
+    "value_drift": {
+      "correct": 2
+    },
+    "volume_drop": {
+      "correct": 2
+    }
+  },
+  "rows": [
+    {
+      "fault": "tune4-000-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-001-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:payments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-002-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-003-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "every alert is a repeated key that the silver merge collapsed, and nothing downstream changed: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-004-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-005-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-006-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-007-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.inventory: the values committed to silver.inventory did not change: a rebuild from bronze rewrites the same rows",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-008-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:payments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-009-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-010-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "silver_payments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-011-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:ingest_orders",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:ingest_orders",
+      "plan_ops": [
+        "rerun_tasks"
+      ],
+      "rationale": "ingest_orders failed during the incident: rerun it rather than wait for its next run",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-012-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-013-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-014-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-015-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "rerun_tasks"
+      ],
+      "rationale": "silver_payments failed during the incident: rerun it rather than wait for its next run",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-016-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-017-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:shipments re-sent records: more rows and repeated keys that the silver merge collapsed, and nothing else changed on its tables: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-018-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-019-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-020-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:orders",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.orders: silver.orders quarantined rows: its input broke the contract, and a rebuild reads the same input",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-021-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-022-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-023-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:gold_daily_revenue",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:gold_daily_revenue",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "root cause unclear: no hypothesis above the confidence floor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-024-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    },
+    {
+      "fault": "tune4-025-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.inventory: the values committed to silver.inventory did not change: a rebuild from bronze rewrites the same rows",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": []
+    }
+  ]
+}

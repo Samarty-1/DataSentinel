@@ -887,3 +887,90 @@ Negative results: top-3 misses the 0.90 target by one fault and is one fault low
 system; the narrow pass of selection step 1 (0.0048 of an allowed 0.005) was the warning.
 Overlapping faults did not improve. `late_arrival` planning is still wrong on every fault.
 `heldout6` has now been seen.
+
+## Trial 18: round 7, protocol (2026-11-30)
+
+Written before `tune7` is scored. Campaigns `tune7` (seed 1717, 26 incidents, combined rate 0.35)
+and `heldout7` (seed 1919, 28 incidents, combined rate 0.35, all 14 kinds) were generated from
+round-6 `main` (`e2ef5ea`) in a pinned worktree before any round-7 code was written. Development
+used only the ten seen campaigns (`tune2r` to `heldout6`).
+
+**Analysis (seen campaigns, round-6 system).**
+
+- *Top-3 loss from folding (defect 20).* The two faults that lost their top-3 place to folding
+  (`heldout6` volume drop, `tune2r` timestamp shift) were not moved into another incident: a noise
+  alert of similar weight (1.6 against 2.4; 1.2 against 2.3) was folded into the fault's own small
+  incident and outranked its cause. Of the 69 folds on the seen campaigns, none holds a fault's first
+  matching alert. Bridge splitting gains two faults and loses two over the ten campaigns: in both
+  losses the bridge alert went to the heavier but wrong group.
+- *Late arrival (defect 19).* While records are held back, a late arrival and a partial volume drop
+  look the same (row counts at 15–70 % of usual). Records that arrive late come in a burst, at 1.7
+  to 3.5 times the usual count; no volume drop goes above 1.06.
+- *Task crashes still blamed on shared compute.* 13 crashes ranked `infra:compute` first. A crashed
+  task's retries hold the scheduler queue, so unrelated tasks alert on `finish_delay_s` alone and
+  count as independent stress origins. Without tasks that only finished late, all 24 resource
+  pressure incidents keep four origins; 11 of the 13 crashes fall to one.
+- *Crash planning.* Once the crashed task ranks first, the planner monitors it (ingest and silver
+  tasks resume from their checkpoints); a crash needs a retry or a rerun.
+
+**Changes.**
+
+- **H, grouping (candidate):** `fold_ratio`. A weak part folds only into a part at least three
+  times heavier (`TRIAL18_FOLD_RATIO`).
+- **I, planner:** `late_records`. A source hypothesis whose own tables show a row count at least
+  1.5× usual (`LATE_BURST`), with every alert there a row count, repeated key or timing signal, is
+  monitored.
+- **J, ranker:** only `failed`, `attempts` and `duration_s` make a task a stress origin
+  (`STRESS_ORIGIN_METRICS`).
+- **K, planner:** an ingest or silver task whose final attempt failed is rerun, but only if every
+  alert in the incident is what missing runs leave (run outcomes and durations, row counts,
+  freshness rules, consumer lag, late rows: `only_missing_runs`); otherwise it is escalated.
+
+I, J and K are part of the round-7 code. H is selected below.
+
+**Development, detection and root cause (means over the ten seen campaigns, J in place).**
+
+| Candidate | Min recall | Recall | Precision | False inc/day | Top-1 | Top-3 |
+|---|---|---|---|---|---|---|
+| round-5 grouping (`_dg`) | 0.939 | 0.975 | 0.870 | 0.53 | 0.778 | 0.955 |
+| round-6 primary (`_br_fw_c1.25`) | 0.923 | 0.969 | 0.877 | 0.36 | 0.788 | 0.946 |
+| H without bridges (`_fw3_c1.25`) | 0.923 | 0.969 | 0.878 | 0.35 | 0.783 | 0.953 |
+| H with bridges (`_br_fw3_c1.25`) | 0.923 | 0.969 | 0.878 | 0.37 | 0.788 | 0.953 |
+
+**Development, rule planner (round-6 grouping; correct decisions / unwarranted changes).**
+
+| Campaign | Round-6 planner and ranker | I + J + K |
+|---|---|---|
+| `tune2r` | 23 / 0 | 23 / 0 |
+| `heldout2r` | 31 / 0 | 32 / 0 |
+| `tune3` | 22 / 0 | 22 / 0 |
+| `heldout3` | 28 / 1 | 29 / 1 |
+| `tune4` | 22 / 0 | 24 / 0 |
+| `heldout4` | 29 / 0 | 29 / 0 |
+| `tune5` | 21 / 0 | 23 / 0 |
+| `heldout5` | 32 / 0 | 32 / 1 |
+| `tune6` | 24 / 1 | 25 / 1 |
+| `heldout6` | 31 / 0 | 33 / 0 |
+| Total (318 faults) | 263 / 2 | 272 / 3 |
+
+The extra unwarranted change is a `heldout5` value drift whose first alert fell in an incident
+showing only a crash cascade. J alone (without K) loses three decisions: the crashed task is
+monitored, and three data faults that sat in crash incidents were escalated only because compute
+ranked first. K without the guard made four unwarranted changes.
+
+**Selection rule, fixed now** (`scripts/select_trial18.py`), over the ten seen campaigns and
+`tune7`:
+
+1. Eligible: recall ≥ 0.90 on every campaign, and mean false incidents per day at most 0.02 above
+   the round-6 primary's.
+2. Highest mean top-3; candidates within 0.002 of the best are tied, and the tie goes to the lowest
+   mean false incidents per day.
+
+The choice is frozen in `PRIMARY_GROUPING` and committed before `heldout7` is scored. A dry run on
+the seen campaigns selects H without bridges (`_fw3_c1.25`).
+
+**`heldout7` is scored once**, round-7 system against the round-6 system from the pinned worktree.
+Targets: recall ≥ 0.90, alert precision ≥ 0.85, top-3 ≥ 0.90. Round 7 succeeds on top-3 if it is
+also no lower than the round-6 system's. Also reported: false incidents per day, top-1, overlapping
+top-3, and the rule planner (valid rate above always-escalate and above the round-6 system, no more
+unwarranted changes than the round-6 system).

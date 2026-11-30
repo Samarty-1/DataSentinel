@@ -37,6 +37,8 @@ CONSUMER_LAG = "consumer_lag"
 # collapsing them, and (when they are re-sent late) late rows or a freshness rule.
 REPEAT_SIGNALS = frozenset({"duplicates_merged", "late_rows"})
 FRESHNESS_RULE = ("rule.", "_fresh")
+# Delayed records arriving at once: a row count at least this many times its usual level (trial 18).
+LATE_BURST = 1.5
 # A task's own run outcomes (recorded on ``task:<id>``).
 RUN_FAILED = frozenset({"failed", "attempts"})
 # Its final attempt failed, so the interval's output is missing.
@@ -238,6 +240,23 @@ def duplicates_absorbed(incident: DetectedIncident) -> bool:
     )
 
 
+def _repeated_key(a: Alert) -> bool:
+    return a.metric == "duplicates_merged" or (
+        a.metric.startswith(REPEATED_KEYS_PREFIX) and a.expected is not None and a.value < a.expected
+    )
+
+
+def _timing(a: Alert) -> bool:
+    return a.metric in REPEAT_SIGNALS or (
+        a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1])
+    )
+
+
+def _source_alerts(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> list[Alert]:
+    chain = lineage.downstream(topic) | {topic}
+    return [a for a in incident.alerts if a.entity in chain]
+
+
 def repeated_records(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> bool:
     """The source re-sent records it had already sent; the silver merge collapsed them.
 
@@ -246,27 +265,46 @@ def repeated_records(incident: DetectedIncident, topic: str, lineage: LineageGra
     may move, and alerts outside the source's tables (another fault, noise) are not considered.
     Nothing past the merge changed, so there is nothing to repair (trial 17).
     """
-    chain = lineage.downstream(topic) | {topic}
-    own = [a for a in incident.alerts if a.entity in chain]
-    if not own:
-        return False
-
-    def repeated_key(a: Alert) -> bool:
-        return a.metric == "duplicates_merged" or (
-            a.metric.startswith(REPEATED_KEYS_PREFIX) and a.expected is not None and a.value < a.expected
-        )
+    own = _source_alerts(incident, topic, lineage)
 
     def more_rows(a: Alert) -> bool:
         return a.metric in VOLUME_METRICS and a.expected is not None and a.value > a.expected
 
-    def timing(a: Alert) -> bool:
-        return a.metric in REPEAT_SIGNALS or (
-            a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1])
-        )
-
-    return any(repeated_key(a) for a in own) and all(
-        repeated_key(a) or more_rows(a) or timing(a) for a in own
+    return any(_repeated_key(a) for a in own) and all(
+        _repeated_key(a) or more_rows(a) or _timing(a) for a in own
     )
+
+
+def late_records(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> bool:
+    """Delayed records from the source have arrived: a burst well above the usual row count.
+
+    Every alert on the source's own tables is a row count (in either direction: the shortfall while
+    records were held back, then the burst), a timing signal or a repeated key, and at least one row
+    count reached ``LATE_BURST`` times its usual level. Records that are lost never come back as a
+    burst, so a shortfall alone is escalated (trial 18).
+    """
+    own = _source_alerts(incident, topic, lineage)
+
+    def burst(a: Alert) -> bool:
+        return a.metric in VOLUME_METRICS and a.expected is not None and a.value >= LATE_BURST * a.expected
+
+    return any(burst(a) for a in own) and all(
+        a.metric in VOLUME_METRICS or _repeated_key(a) or _timing(a) for a in own
+    )
+
+
+def _source_recovered(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> str | None:
+    """Why a source's alerts need no repair (records re-sent or delivered late), if they do not."""
+    if repeated_records(incident, topic, lineage):
+        return (
+            f"{topic} re-sent records: more rows and repeated keys that the silver merge collapsed, "
+            "and nothing else changed on its tables: monitor"
+        )
+    if late_records(incident, topic, lineage):
+        return (
+            f"{topic} delivered delayed records in a burst, and nothing else changed on its tables: monitor"
+        )
+    return None
 
 
 def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequence[str]) -> bool:
@@ -281,8 +319,51 @@ def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequen
     return lagging and not failing
 
 
+def only_missing_runs(incident: DetectedIncident) -> bool:
+    """Every alert is what missing or late runs leave: run failures and durations, row counts,
+    freshness rules, records left unread. Anything else (a column profile, rejected rows, a gold
+    measure) means the data itself changed, which a rerun neither explains nor repairs."""
+
+    def missing_run(a: Alert) -> bool:
+        return (
+            a.metric in RUN_FAILED | RAN_LATE
+            or a.metric in VOLUME_METRICS
+            or a.metric in {CONSUMER_LAG, "late_rows"}
+            or (a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1]))
+        )
+
+    return all(missing_run(a) for a in incident.alerts)
+
+
+def final_attempt_failed(incident: DetectedIncident, task_id: str) -> bool:
+    """The task's final attempt failed during the incident, so an interval's output is missing."""
+    return FINAL_ATTEMPT_FAILED in _own(incident, task_id)
+
+
 def _own(incident: DetectedIncident, task_id: str) -> set[str]:
     return {a.metric for a in incident.alerts if a.entity == f"task:{task_id}"}
+
+
+def _failed_run_plan(
+    incident: DetectedIncident, task_id: str, dag: DAG, now: datetime, evidence: tuple[str, ...]
+) -> RecoveryPlan:
+    """An ingest or silver task whose final attempt failed during the incident."""
+    if not only_missing_runs(incident):
+        return _escalate(
+            incident,
+            f"{task_id} failed, and data values changed too: a rerun would not repair them",
+            evidence,
+        )
+    # Its checkpoint lets the next scheduled run resume, but that run may be hours away and nothing
+    # downstream refreshes until then: rerun it now (trial 18).
+    return rerun_plan(
+        incident,
+        [task_id],
+        dag,
+        now,
+        evidence,
+        f"{task_id} failed during the incident: rerun it rather than wait for its next run",
+    )
 
 
 def plan_recovery(
@@ -312,14 +393,8 @@ def plan_recovery(
             rationale="every alert is a repeated key that the silver merge collapsed, and nothing downstream "
             "changed: monitor",
         )
-    if kind is NodeKind.TOPIC and repeated_records(incident, top.node, lineage):
-        return monitor_plan(
-            incident,
-            top.node,
-            evidence,
-            rationale=f"{top.node} re-sent records: more rows and repeated keys that the silver merge "
-            "collapsed, and nothing else changed on its tables: monitor",
-        )
+    if kind is NodeKind.TOPIC and (rationale := _source_recovered(incident, top.node, lineage)):
+        return monitor_plan(incident, top.node, evidence, rationale=rationale)
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"
         return _escalate(incident, f"{what} at {top.node}: needs a fix outside the platform", evidence)
@@ -360,6 +435,8 @@ def plan_recovery(
             f"its next run",
             evidence,
         )
+    if final_attempt_failed(incident, task_id):
+        return _failed_run_plan(incident, task_id, dag, now, evidence)
     # Ingest and silver tasks resume from their checkpoints on the next run: nothing to repair.
     return monitor_plan(incident, task_id, evidence)
 

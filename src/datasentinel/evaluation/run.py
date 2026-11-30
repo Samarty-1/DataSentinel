@@ -46,6 +46,8 @@ class DetectorConfig:
 TRIAL15_MULTIPLIERS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
 # Trial 17 corroboration thresholds (minimum strength of an incident's only alert).
 TRIAL17_CORROBORATE = (1.25, 1.5)
+# Trial 18: a weak part folds only into a part at least this many times its alert weight.
+TRIAL18_FOLD_RATIO = 3.0
 # Trial 16 volume-detector candidates, added to the trial 15 primary (rolling_z_bwi_x1.5).
 TRIAL16_VOLUME = {
     "vsr": ("seasonal_robust_z",),
@@ -121,6 +123,27 @@ DEFAULT_CONFIGS = (
             ("_fw", False, True, 0.0),
             ("_br_fw", True, True, 0.0),
             *((f"_br_fw_c{k:g}", True, True, k) for k in TRIAL17_CORROBORATE),
+        )
+    ),
+    # Trial 18 candidates: folding only into a part at least three times heavier (fw3), with and
+    # without bridge splitting, with and without corroboration at 1.25.
+    *(
+        DetectorConfig(
+            f"rolling_z_bwi_x1.5_vsrw_dg{suffix}",
+            ("rolling_z",),
+            threshold_multiplier=1.5,
+            batch_weighting=True,
+            inhibit_symptoms=True,
+            volume_detectors=TRIAL16_VOLUME["vsrw"],
+            grouping=Grouping(
+                directed=True, split_bridges=br, fold_weak=True, fold_ratio=TRIAL18_FOLD_RATIO, corroborate=k
+            ),
+        )
+        for suffix, br, k in (
+            ("_fw3", False, 0.0),
+            ("_fw3_c1.25", False, 1.25),
+            ("_br_fw3", True, 0.0),
+            ("_br_fw3_c1.25", True, 1.25),
         )
     ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
