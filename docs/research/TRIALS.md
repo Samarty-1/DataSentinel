@@ -992,3 +992,33 @@ fold_weak=True, fold_ratio=3.0, corroborate=1.25)`. On `tune7` alone the three c
 same recall (0.97), top-1 (0.72) and top-3 (0.875); `_fw3_c1.25` has the fewest false incidents
 (0.23 vs 0.27 per day). `tune7` top-3 of 0.875 is below the 0.90 target before `heldout7` is seen.
 
+### Trial 18: `heldout7` results (2026-12-01, scored once)
+
+`heldout7` has 35 faults (21 single, 14 in overlapping pairs) and all 14 kinds. The round-7 system
+(`8045774`) and the round-6 system (pinned worktree at `e2ef5ea`) were scored on it once.
+
+| Metric | Target | Round-7 system | Round-6 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 (35 of 35) | 1.00 | Yes |
+| Alert precision | ≥ 0.85 | 0.873 | 0.873 | Yes |
+| False incidents per day | — | 0.41 | 0.41 | |
+| Top-3 root cause | ≥ 0.90 and no lower than round 6 | 0.94 [0.86, 1.00] | 0.94 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 / 0.86 | 1.00 / 0.86 | |
+| Top-1 root cause | — | 0.77 [0.63, 0.89] | 0.74 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.69) and round 6 | 0.89 | 0.86 | Yes |
+| Unwarranted changes (rule planner) | no more than round 6 | 0 | 0 | Yes |
+
+Negative results and caveats:
+
+1. **The grouping change made no difference on `heldout7`.** Both systems have the same recall,
+   precision, false incidents and top-3. Top-3 meets the target here because this campaign is
+   easier, not because of round 7: the round-6 system scores 0.94 on it too.
+2. Each gain is one fault: top-1 0.74 → 0.77 (the ranker change), planner 0.86 → 0.89 (one late
+   arrival now monitored). With 35 faults, one fault is 0.03, inside the noise.
+3. `late_arrival` is still wrong on 2 of 3 faults. Most late data has no catch-up burst inside the
+   incident, so the planner cannot tell it from a partial volume drop.
+4. One `task_crash` is escalated instead of rerun : other alerts in its
+   incident block the rerun rule. The round-6 system also gets one crash wrong (it monitors it).
+5. Overlapping faults: 12 of 14 in the top 3 (0.86); the round-6 system scores the same.
+6. False incidents are 0.41 per day for both systems, higher than on `heldout6` (0.37).
+
