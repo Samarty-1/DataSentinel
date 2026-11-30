@@ -1079,6 +1079,14 @@ campaigns (`tune8`, `heldout8a`, `heldout8b`) and on a fresh stress seed (`s2`).
 
 M waited 11-18 h on 32 decisions over the 12 campaigns.
 
+**Rejected before `tune8`: O (ranker, relative input strength).** The first stress run planned
+`bad_transformation` correctly on 10 of 17 faults; on the seen campaigns, all 5 misses blamed the
+source because its bronze table carried a faint alert. O counted an input as abnormal only if its
+strongest alert reached half the strength of the task's output. On the 12 seen campaigns it fixed
+none of the five and cost 20 top-1 places (top-3: one). Source faults such as invalid values and
+duplicates show more strongly on silver than on bronze, because validation and the merge amplify
+them. O is not part of round 8.
+
 **Selection rule, fixed now** (`scripts/select_trial19.py`), over the 12 seen campaigns and
 `tune8`. Each change is judged on its own against the round-7 planner:
 
