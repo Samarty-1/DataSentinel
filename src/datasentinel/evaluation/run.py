@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -13,11 +13,13 @@ from datasentinel.core.config import Settings
 from datasentinel.detection import AlertEngine, default_inhibitions, load_series
 from datasentinel.detection.multivariate import isolation_forest_alerts
 from datasentinel.evaluation.scoring import DetectionReport, bootstrap_ci, score
-from datasentinel.incidents import group_alerts
+from datasentinel.incidents import Grouping, build_incidents
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS
 from datasentinel.simulation.ground_truth import GroundTruthStore
 from datasentinel.storage import OperationalStore
+
+UNDIRECTED = Grouping()
 
 
 @dataclass(frozen=True)
@@ -37,11 +39,13 @@ class DetectorConfig:
     # Trial 16: extra detectors on volume series only.
     volume_detectors: tuple[str, ...] = ()
     volume_own_thresholds: bool = False
-    # Trial 16: incidents join only upstream/downstream alerts.
-    directed_grouping: bool = False
+    # Trial 16: incidents join only upstream/downstream alerts; trial 17: the refinements.
+    grouping: Grouping = UNDIRECTED
 
 
 TRIAL15_MULTIPLIERS = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)
+# Trial 17 corroboration thresholds (minimum strength of an incident's only alert).
+TRIAL17_CORROBORATE = (1.25, 1.5)
 # Trial 16 volume-detector candidates, added to the trial 15 primary (rolling_z_bwi_x1.5).
 TRIAL16_VOLUME = {
     "vsr": ("seasonal_robust_z",),
@@ -93,12 +97,31 @@ DEFAULT_CONFIGS = (
             inhibit_symptoms=True,
             volume_detectors=volume,
             volume_own_thresholds=own,
-            directed_grouping=dg,
+            grouping=Grouping(directed=dg),
         )
         for dg in (False, True)
         for own in (False, True)
         for tag, volume in (("", ()), *TRIAL16_VOLUME.items())
         if (tag or not own) and (tag or dg)
+    ),
+    # Trial 17 candidates: the round-5 primary (rolling_z_bwi_x1.5_vsrw_dg) with bridge splitting
+    # (br), weak-fragment folding (fw) and corroboration of lone weak alerts (c<k>).
+    *(
+        DetectorConfig(
+            f"rolling_z_bwi_x1.5_vsrw_dg{suffix}",
+            ("rolling_z",),
+            threshold_multiplier=1.5,
+            batch_weighting=True,
+            inhibit_symptoms=True,
+            volume_detectors=TRIAL16_VOLUME["vsrw"],
+            grouping=Grouping(directed=True, split_bridges=br, fold_weak=fw, corroborate=k),
+        )
+        for suffix, br, fw, k in (
+            ("_br", True, False, 0.0),
+            ("_fw", False, True, 0.0),
+            ("_br_fw", True, True, 0.0),
+            *((f"_br_fw_c{k:g}", True, True, k) for k in TRIAL17_CORROBORATE),
+        )
     ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
     DetectorConfig("mlp_forecast", ("mlp_forecast",)),
@@ -235,7 +258,7 @@ def evaluate_campaign(
                 scored = scored_cache[key]
                 engine.fit(scored)
                 alerts = engine.alerts(scored)
-            incidents = group_alerts(alerts, lineage, directed=config.directed_grouping)
+            alerts, incidents = build_incidents(alerts, lineage, config.grouping)
             report = score(
                 alerts,
                 incidents,
@@ -253,7 +276,8 @@ def evaluate_campaign(
             entry["inhibit_symptoms"] = config.inhibit_symptoms
             entry["volume_detectors"] = list(config.volume_detectors)
             entry["volume_own_thresholds"] = config.volume_own_thresholds
-            entry["directed_grouping"] = config.directed_grouping
+            entry["directed_grouping"] = config.grouping.directed
+            entry["grouping"] = asdict(config.grouping)
             results.append(entry)
         return {
             "data_dir": str(data_dir),

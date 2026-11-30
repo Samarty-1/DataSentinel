@@ -14,6 +14,7 @@ expiry; plans that escalate for that reason are counted separately as ``retentio
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import asdict
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,7 @@ from datasentinel.detection import (
     primary_inhibitions,
 )
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
-from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
+from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
@@ -127,13 +128,9 @@ def evaluate_recovery_decisions(
         )
         scored = engine.score(series)
         engine.fit(scored)
-        alerts = engine.alerts(scored)
         lineage = observed_lineage(store.runs(), CONSUMERS)
-        incident_of = {
-            a.alert_id: inc
-            for inc in group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING)
-            for a in inc.alerts
-        }
+        alerts, incidents = build_incidents(engine.alerts(scored), lineage, PRIMARY_GROUPING)
+        incident_of = {a.alert_id: inc for inc in incidents for a in inc.alerts}
         # The DAG is only consulted for task outputs and the schedule; topics already exist.
         dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(eval_end)).dag
         policy = PolicyEngine(DEFAULT_POLICY)
@@ -186,7 +183,7 @@ def evaluate_recovery_decisions(
             "batch_weighting": PRIMARY_BATCH_WEIGHTING,
             "volume_detectors": list(PRIMARY_VOLUME_DETECTORS),
             "volume_own_thresholds": PRIMARY_VOLUME_OWN_THRESHOLDS,
-            "directed_grouping": PRIMARY_DIRECTED_GROUPING,
+            "grouping": asdict(PRIMARY_GROUPING),
             "inhibit_symptoms": bool(primary_inhibitions()),
             "planner": planner,
             "faults": len(rows),

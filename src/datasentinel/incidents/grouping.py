@@ -8,6 +8,17 @@ With ``directed=True`` two alerting entities join only when one is upstream of t
 joins them through any lineage path, and every source feeds the shared gold tables and consumers, so
 nearly all simultaneous alerts become one incident: the root-cause ranking of a fault then competes
 with another fault's alerts, and with unrelated noise alerts (trial 16).
+
+Three refinements (trial 17), each optional (``Grouping``):
+
+- ``split_bridges``: an alert downstream of two otherwise separate groups (a quality check or gold
+  table fed by both) no longer joins them; it goes to the group with more alert weight. Applied only
+  when the split gives exactly two groups: two simultaneous faults, not a platform-wide problem.
+- ``fold_weak``: directed grouping turns noise alerts that used to sit inside a real incident into
+  small incidents of their own. A part of an undirected component with at most two alerts, none
+  stronger than twice its threshold, is folded back into the strongest part of that component.
+- ``corroborate``: an incident made of one alert weaker than this many times its threshold is not
+  raised; a lone, barely-over-threshold alert is the commonest false incident.
 """
 
 from __future__ import annotations
@@ -22,8 +33,22 @@ from datasentinel.contracts import Alert
 from datasentinel.core.ids import stable_id
 from datasentinel.lineage import INFRA_NODE, LineageGraph
 
-# Directed grouping in the primary configuration, chosen by the trial 16 rule before heldout5 was scored.
-PRIMARY_DIRECTED_GROUPING: bool = True
+# A fragment folded back by ``fold_weak`` has at most this many alerts, all below this strength.
+FOLD_MAX_ALERTS = 2
+FOLD_MAX_STRENGTH = 2.0
+
+
+@dataclass(frozen=True)
+class Grouping:
+    directed: bool = False
+    split_bridges: bool = False
+    fold_weak: bool = False
+    # Minimum strength (score / threshold) of an incident's only alert; 0 raises every incident.
+    corroborate: float = 0.0
+
+
+# Chosen by the trial 16 rule before heldout5 was scored.
+PRIMARY_GROUPING = Grouping(directed=True)
 
 
 @dataclass(frozen=True)
@@ -44,12 +69,36 @@ class DetectedIncident:
         return {a.entity for a in self.alerts}
 
 
+def build_incidents(
+    alerts: Sequence[Alert], lineage: LineageGraph, grouping: Grouping = PRIMARY_GROUPING
+) -> tuple[list[Alert], list[DetectedIncident]]:
+    """Group ``alerts`` and drop uncorroborated ones; returns the alerts raised and their incidents."""
+    incidents = group_alerts(
+        alerts,
+        lineage,
+        directed=grouping.directed,
+        split_bridges=grouping.split_bridges,
+        fold_weak=grouping.fold_weak,
+    )
+    if not grouping.corroborate:
+        return list(alerts), incidents
+    dropped = {
+        i.alerts[0].alert_id
+        for i in incidents
+        if len(i.alerts) == 1 and i.alerts[0].score < grouping.corroborate
+    }
+    kept = [a for a in alerts if a.alert_id not in dropped]
+    return kept, [i for i in incidents if not (len(i.alerts) == 1 and i.alerts[0].alert_id in dropped)]
+
+
 def group_alerts(
     alerts: Sequence[Alert],
     lineage: LineageGraph,
     max_gap: timedelta = timedelta(hours=3),
     *,
     directed: bool = False,
+    split_bridges: bool = False,
+    fold_weak: bool = False,
 ) -> list[DetectedIncident]:
     ordered = sorted(alerts, key=lambda a: a.ts)
     clusters: list[list[Alert]] = []
@@ -64,24 +113,19 @@ def group_alerts(
     out = []
     for cluster in clusters:
         entities = {a.entity for a in cluster}
-        known = [e for e in entities if e in undirected]
-        components: list[set[str]] = []
-        if known:
-            # Entities are connected when a lineage path joins them; consumers and intermediate
-            # tables count, so payments and orders alerts meet at the gold tables they both feed.
-            sub = undirected.subgraph(
-                set().union(*(nx.node_connected_component(undirected, e) for e in known))
-            )
-            seen: set[str] = set()
-            for entity in known:
-                if entity in seen:
-                    continue
-                reach = nx.node_connected_component(sub, entity) & entities
-                seen |= reach
-                components.append(reach)
+        components = _lineage_components(entities, undirected)
         if directed:
-            components = [c for comp in components for c in _directed_components(comp, lineage)]
-        unknown = entities - set(known)
+            stats = _EntityStats(cluster)
+            refined = []
+            for component in components:
+                parts = _directed_components(component, lineage)
+                if split_bridges:
+                    parts = [p for part in parts for p in _split_bridges(part, lineage, stats)]
+                if fold_weak:
+                    parts = _fold_weak(parts, stats)
+                refined.extend(parts)
+            components = refined
+        unknown = entities - set().union(*components) if components else entities
         if unknown:
             components.append(unknown)
         for component in components:
@@ -92,6 +136,41 @@ def group_alerts(
             )
     out.sort(key=lambda i: i.start)
     return out
+
+
+def _lineage_components(entities: set[str], undirected: nx.Graph) -> list[set[str]]:
+    """Group the entities that a lineage path joins; entities unknown to the lineage are left out."""
+    known = [e for e in entities if e in undirected]
+    if not known:
+        return []
+    # Entities are connected when a lineage path joins them; consumers and intermediate tables
+    # count, so payments and orders alerts meet at the gold tables they both feed.
+    sub = undirected.subgraph(set().union(*(nx.node_connected_component(undirected, e) for e in known)))
+    components: list[set[str]] = []
+    seen: set[str] = set()
+    for entity in known:
+        if entity in seen:
+            continue
+        reach = nx.node_connected_component(sub, entity) & entities
+        seen |= reach
+        components.append(reach)
+    return components
+
+
+class _EntityStats:
+    """Per-entity alert weight (summed strength), strongest alert and alert count in one cluster."""
+
+    def __init__(self, cluster: Sequence[Alert]) -> None:
+        self.weight: dict[str, float] = {}
+        self.strongest: dict[str, float] = {}
+        self.count: dict[str, int] = {}
+        for a in cluster:
+            self.weight[a.entity] = self.weight.get(a.entity, 0.0) + a.score
+            self.strongest[a.entity] = max(self.strongest.get(a.entity, 0.0), a.score)
+            self.count[a.entity] = self.count.get(a.entity, 0) + 1
+
+    def total(self, entities: set[str]) -> float:
+        return sum(self.weight.get(e, 0.0) for e in entities)
 
 
 def _directed_components(entities: set[str], lineage: LineageGraph) -> list[set[str]]:
@@ -105,3 +184,57 @@ def _directed_components(entities: set[str], lineage: LineageGraph) -> list[set[
                 graph.add_edge(a, b)
     # Sorted, so incidents that start at the same hour come out in a fixed order.
     return sorted((set(c) for c in nx.connected_components(graph)), key=min)
+
+
+def _split_bridges(entities: set[str], lineage: LineageGraph, stats: _EntityStats) -> list[set[str]]:
+    """Separate two groups that only an alert downstream of both (a bridge) joins."""
+    if len(entities) < 3:
+        return [entities]
+    down = {e: lineage.downstream(e) & entities for e in entities}
+    # Origins: alerting entities with no alerting entity upstream of them.
+    origins = sorted(e for e in entities if not any(e in down[o] for o in entities if o != e))
+    reached = {e: [o for o in origins if e in down[o]] for e in entities}
+    graph = nx.Graph()
+    graph.add_nodes_from(origins)
+    for e, sources in reached.items():
+        if len(sources) == 1:
+            graph.add_edge(sources[0], e)
+    groups = sorted((set(c) for c in nx.connected_components(graph)), key=min)
+    group_of = {e: i for i, g in enumerate(groups) for e in g}
+    bridges = []
+    for e in sorted(entities - set(group_of)):
+        in_groups = {group_of[o] for o in reached[e]}
+        if len(in_groups) == 1:
+            index = in_groups.pop()
+            groups[index].add(e)
+            group_of[e] = index
+        else:
+            bridges.append(e)
+    if len(groups) != 2:
+        return [entities]
+    totals = [stats.total(g) for g in groups]
+    for e in bridges:
+        candidates = sorted({group_of[o] for o in reached[e]})
+        groups[max(candidates, key=lambda i: totals[i])].add(e)
+    return groups
+
+
+def _fold_weak(parts: list[set[str]], stats: _EntityStats) -> list[set[str]]:
+    """Fold small, weak parts of one undirected component into its strongest part."""
+    if len(parts) < 2:
+        return parts
+    totals = [stats.total(p) for p in parts]
+    main = max(range(len(parts)), key=lambda i: (totals[i], -i))
+    merged = set(parts[main])
+    kept = []
+    for i, part in enumerate(parts):
+        if i == main:
+            continue
+        weak = sum(stats.count.get(e, 0) for e in part) <= FOLD_MAX_ALERTS and all(
+            stats.strongest.get(e, 0.0) < FOLD_MAX_STRENGTH for e in part
+        )
+        if weak:
+            merged |= part
+        else:
+            kept.append(part)
+    return sorted([merged, *kept], key=min)

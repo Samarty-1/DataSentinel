@@ -25,7 +25,7 @@ import numpy as np
 from datasentinel.core.config import Settings
 from datasentinel.detection import AlertEngine, load_series
 from datasentinel.evaluation.scoring import DetectionReport, score
-from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
+from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS
 from datasentinel.simulation.ground_truth import GroundTruthStore
@@ -85,10 +85,12 @@ def compare_models(
         start = max(e.calibration_end for e in engines.values())
         reports = {}
         for role, engine in engines.items():
-            alerts = engine.alerts(engine.score(series), since=start)
+            alerts, incidents = build_incidents(
+                engine.alerts(engine.score(series), since=start), lineage, PRIMARY_GROUPING
+            )
             reports[role] = score(
                 alerts,
-                group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING),
+                incidents,
                 faults,
                 lineage,
                 series=len(series),

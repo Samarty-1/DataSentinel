@@ -11,7 +11,8 @@ from hypothesis import strategies as st
 from datasentinel.contracts import Alert, Severity
 from datasentinel.detection import DETECTORS, AlertEngine, Inhibition, Series, default_inhibitions, inhibit
 from datasentinel.detection.detectors import scale_floor, transform_for
-from datasentinel.incidents import group_alerts
+from datasentinel.incidents import DetectedIncident as Incident
+from datasentinel.incidents import Grouping, build_incidents, group_alerts
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
 from datasentinel.rca import rank_root_causes
@@ -268,6 +269,7 @@ def test_engine_requires_fit_and_valid_votes() -> None:
         engine.alerts([])
 
 
+SOURCES = ("a", "b", "c", "d", "e")
 LINEAGE = build_lineage(
     [
         TaskEdges("ingest_orders", ("topic:orders",), ("bronze.orders_raw",)),
@@ -327,6 +329,52 @@ def test_directed_grouping_splits_faults_that_only_meet_downstream() -> None:
     assert len(joined) == 1
 
 
+def test_bridge_splitting_gives_an_alert_below_both_faults_to_the_stronger_one() -> None:
+    alerts = [
+        alert("bronze.orders_raw", "dlq_rate", 1, 9),
+        alert("silver.orders", "rows_valid", 2, 9),
+        alert("silver.payments", "rows_valid", 2, 3),
+        alert("gold.revenue", "rows", 3),
+    ]
+    split = group_alerts(alerts, LINEAGE, directed=True, split_bridges=True)
+    expected = [["bronze.orders_raw", "gold.revenue", "silver.orders"], ["silver.payments"]]
+    assert sorted(sorted(i.entities) for i in split) == expected
+
+
+def test_bridge_splitting_leaves_a_single_fault_whole() -> None:
+    alerts = [alert("bronze.orders_raw", "dlq_rate", 1), alert("silver.orders", "rows_valid", 2)]
+    assert (
+        len(
+            group_alerts(
+                [*alerts, alert("gold.revenue", "rows", 3)], LINEAGE, split_bridges=True, directed=True
+            )
+        )
+        == 1
+    )
+
+
+def test_weak_fragments_fold_back_into_the_strongest_part() -> None:
+    real = [alert("bronze.orders_raw", "dlq_rate", 1, 9), alert("silver.orders", "rows_valid", 2, 9)]
+    weak = alert("silver.payments", "rows_valid", 2, 1.2)
+    folded = group_alerts([*real, weak], LINEAGE, directed=True, fold_weak=True)
+    assert [len(i.alerts) for i in folded] == [3]
+    strong = alert("silver.payments", "rows_valid", 2, 4.0)
+    assert len(group_alerts([*real, strong], LINEAGE, directed=True, fold_weak=True)) == 2
+
+
+def test_corroboration_drops_a_lone_weak_alert_and_keeps_the_rest() -> None:
+    lone = alert("bronze.inventory_raw", "dlq_rate", 1, 1.1)
+    strong_lone = alert("silver.payments", "rows_valid", 20, 3.0)
+    pair = [alert("bronze.orders_raw", "dlq_rate", 40, 1.1), alert("silver.orders", "rows_valid", 40, 1.1)]
+    alerts = [lone, strong_lone, *pair]
+    kept, incidents = build_incidents(alerts, LINEAGE, Grouping(directed=True, corroborate=1.25))
+    assert lone not in kept
+    assert len(kept) == 3
+    assert sorted(len(i.alerts) for i in incidents) == [1, 2]
+    unchanged, _ = build_incidents(alerts, LINEAGE, Grouping(directed=True))
+    assert unchanged == alerts
+
+
 def test_rca_prefers_source_topic_for_data_shape_alerts() -> None:
     incident = group_alerts(
         [
@@ -365,14 +413,36 @@ def test_rca_blames_the_consumer_when_its_topic_lags() -> None:
     assert not any("healthy ingest" in e for e in topic.evidence)
 
 
-def test_rca_blames_compute_when_many_tasks_slow_down() -> None:
+# Five independent sources, each with an ingest and a silver task, feeding one gold model.
+WIDE = build_lineage(
+    [
+        *(TaskEdges(f"ingest_{s}", (f"topic:{s}",), (f"bronze.{s}_raw",)) for s in SOURCES),
+        *(TaskEdges(f"silver_{s}", (f"bronze.{s}_raw",), (f"silver.{s}",)) for s in SOURCES),
+        TaskEdges("gold_all", tuple(f"silver.{s}" for s in SOURCES), ("gold.all",)),
+    ],
+    {},
+)
+
+
+def test_rca_blames_compute_when_unrelated_tasks_slow_down() -> None:
+    alerts = [alert(f"task:ingest_{s}", "duration_s", 1) for s in SOURCES[:4]]
+    incident = Incident("i", tuple(alerts))
+    assert rank_root_causes(incident, WIDE, "evidence")[0].node == "infra:compute"
+
+
+def test_rca_does_not_blame_compute_for_one_task_failing_and_everything_below_it() -> None:
+    # A crash in silver_a makes the gold model fail too; with silver_b also failing, a third of all
+    # tasks are stressed, but only two failures have no failing task upstream.
     alerts = [
-        alert(f"task:{t}", "duration_s", 1)
-        for t in ("ingest_orders", "silver_orders", "silver_payments", "gold_revenue")
+        alert("task:silver_a", "failed", 1, 9),
+        alert("task:silver_b", "failed", 1, 9),
+        alert("task:gold_all", "failed", 2),
+        alert("task:gold_all", "attempts", 2),
+        alert("gold.all", "rows", 3),
     ]
-    incident = group_alerts(alerts, LINEAGE)
-    merged = max(incident, key=lambda i: len(i.alerts))
-    assert rank_root_causes(merged, LINEAGE, "evidence")[0].node == "infra:compute"
+    ranked = rank_root_causes(Incident("i", tuple(alerts)), WIDE, "evidence")
+    assert ranked[0].node != "infra:compute"
+    assert {h.node for h in ranked[:2]} == {"task:silver_a", "task:silver_b"}
 
 
 def test_earliest_baseline_breaks_simultaneous_alerts_by_score() -> None:

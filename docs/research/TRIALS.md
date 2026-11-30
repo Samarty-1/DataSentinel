@@ -767,3 +767,65 @@ accounts for the detection gain. The cost is false incidents: 0.49 per day again
 seen on development. Top-3 misses its target, mainly on overlapping faults (5 of 22 outside the top
 3). Rule-planner misses: `duplicate_events` 2, `task_crash` 2, and one each of
 `bad_transformation`, `late_arrival` and `volume_drop`. Nothing was changed after scoring.
+
+## Trial 17: round 6, protocol
+
+Written before `tune6` is scored. Campaigns `tune6` (seed 1313, 26 faults, combined rate 0.35, so
+it includes overlapping pairs) and `heldout6` (seed 1515, 28 incidents, combined rate 0.35, all 14
+kinds) were generated from round-5 `main` (`588fbf2`) in a pinned worktree before any round-6 code
+was written. Development used only the eight seen campaigns (`tune2r` to `heldout5`).
+
+**Analysis (seen campaigns, round-5 primary).**
+
+- *False incidents* (0.52 per day): 85 of 265 are noise fragments that directed grouping split off
+  a real incident; 180 are noise on their own. 120 are a single alert, and 93 a single alert below
+  1.5× its threshold (13 real incidents look like that).
+- *Root-cause misses* (13 outside the top 3, 11 of them overlapping): in 6, shared compute ranked
+  first because one crashed task makes every task below it fail, which looks like many stressed
+  tasks. In others an alert below both faults (a quality check or gold table) still joined them.
+- *Planner misses on `heldout5`*: 3 of 7 follow the shared-compute ranking; duplicate events are
+  escalated whenever any alert other than a repeated key is present (row counts rise with
+  duplicates).
+
+**Changes.**
+
+- **D, ranker:** shared compute is boosted only when at least four stressed tasks have no stressed
+  task upstream (`INFRA_MIN_STRESS_ORIGINS`). Part of the round-6 code.
+- **E, planner:** a source hypothesis whose own tables show repeated keys, with every other alert
+  there a higher row count or a timing signal, is monitored (`repeated_records`). Part of the
+  round-6 code. On the seen campaigns it changes 7 decisions, all to a valid one.
+- **F, grouping (selected):** `split_bridges` (an alert below two otherwise separate groups goes to
+  the stronger one, only when that gives exactly two groups) and `fold_weak` (parts with at most two
+  alerts, none above 2× threshold, fold back into the strongest part of their undirected component).
+- **G, corroboration (selected):** an incident of one alert below k× its threshold is not raised.
+
+**Development (means over the eight seen campaigns, D and E in place).**
+
+| Candidate | Recall | Precision | False inc/day | Top-1 | Top-3 |
+|---|---|---|---|---|---|
+| round-5 grouping (`_dg`) | 0.980 | 0.868 | 0.52 | 0.757 | 0.962 |
+| F (`_br_fw`) | 0.980 | 0.868 | 0.44 | 0.747 | 0.960 |
+| F + G at 1.25 | 0.972 | 0.875 | 0.36 | 0.753 | 0.958 |
+| F + G at 1.5 | 0.959 | 0.877 | 0.33 | 0.764 | 0.958 |
+
+With the round-5 ranker the round-5 grouping scores top-1 0.708 and top-3 0.951 (prototype). Rule
+planner with D and E, `heldout5`: 0.87 (round-5 system 0.82); `heldout4` 0.83 (0.80); `tune4`
+0.85 (0.73); no more unwarranted changes than before on any seen campaign. With F the planner is
+unchanged on seven campaigns and one decision worse on `heldout5` (0.85).
+
+**Selection rule, fixed now** (`scripts/select_trial17.py`), over the eight seen campaigns and
+`tune6`:
+
+1. F is used if its mean top-3 is no more than 0.005 below the round-5 grouping's and its mean
+   false incidents per day is no higher.
+2. G: the largest k in (0, 1.25, 1.5) with recall ≥ 0.90 on every campaign and mean recall at most
+   0.01 below k = 0.
+
+The choice is frozen in `PRIMARY_GROUPING` and committed before `heldout6` is scored. A dry run on
+the seen campaigns selects F + G at 1.25.
+
+**`heldout6` is scored once**, round-6 system against the round-5 system from the pinned worktree.
+Targets: recall ≥ 0.90, alert precision ≥ 0.85, top-3 ≥ 0.90. Also reported: false incidents per
+day (round 6 succeeds on this if lower than the round-5 system), overlapping top-3, and the rule
+planner (valid rate above always-escalate and above the round-5 system, no more unwarranted
+changes).

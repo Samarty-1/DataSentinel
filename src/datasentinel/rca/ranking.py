@@ -36,6 +36,10 @@ TASK_LATENCY_METRICS = ("duration_s", "finish_delay_s")
 # Recorded on the bronze table an ingest task writes: records on its topic that it left unread.
 # The source delivered them, so a growing lag is the consumer's symptom, not the source's.
 CONSUMER_LAG_METRIC = "consumer_lag"
+# Shared compute is blamed only when at least this many stressed tasks have no stressed task upstream
+# of them. A crashed task makes every task downstream of it fail too; that cascade has one origin,
+# while resource pressure stresses unrelated tasks at once (trial 17).
+INFRA_MIN_STRESS_ORIGINS = 4
 
 
 @dataclass(frozen=True)
@@ -148,6 +152,13 @@ def _topic_evidence(
     return 1.0, None
 
 
+def _stress_origins(stressed: set[str], lineage: LineageGraph) -> set[str]:
+    """Stressed tasks with no other stressed task upstream of them."""
+    known = [t for t in stressed if t in lineage.graph]
+    below = set().union(*(lineage.downstream(t) for t in known)) if known else set()
+    return stressed - below
+
+
 def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0.5) -> list[Hypothesis]:
     weights = _weights(incident)
     total = sum(weights.values()) or 1.0
@@ -159,6 +170,7 @@ def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0
     stressed_tasks = {
         e for e, metrics in by_entity.items() if e.startswith("task:") and metrics & task_signals
     }
+    origins = _stress_origins(stressed_tasks, lineage)
     scores: dict[str, float] = {}
     evidence: dict[str, list[str]] = {}
     for candidate in _candidates(lineage):
@@ -179,7 +191,7 @@ def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0
         if kind is NodeKind.INFRA:
             tasks = set(lineage.graph.successors(candidate))
             share = len(stressed_tasks & tasks) / max(len(tasks), 1)
-            if share >= 0.25:
+            if share >= 0.25 and len(origins & tasks) >= INFRA_MIN_STRESS_ORIGINS:
                 score = max(score, coverage) * (1 + 2 * share)
                 notes.append(f"{share:.0%} of tasks show latency or retry alerts at once")
             else:

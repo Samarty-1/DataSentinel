@@ -12,7 +12,7 @@ The neural detector is scored by ``evaluate`` like any other detector configurat
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -35,7 +35,7 @@ from datasentinel.detection import (
 from datasentinel.detection.failure import FailureData, FailurePredictor, failure_dataset, score_predictions
 from datasentinel.evaluation.challenger import paired_diff_ci
 from datasentinel.evaluation.scoring import matches
-from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, DetectedIncident, group_alerts
+from datasentinel.incidents import PRIMARY_GROUPING, DetectedIncident, build_incidents
 from datasentinel.lineage import LineageGraph
 from datasentinel.lineage.discovery import discover, edge_scores, table_edges
 from datasentinel.lineage.graph import observed_lineage
@@ -89,12 +89,8 @@ def _load(
         )
         scored = engine.score(series)
         engine.fit(scored)
-        alerts = engine.alerts(scored)
-        incident_of = {
-            a.alert_id: inc
-            for inc in group_alerts(alerts, lineage, directed=PRIMARY_DIRECTED_GROUPING)
-            for a in inc.alerts
-        }
+        alerts, incidents = build_incidents(engine.alerts(scored), lineage, PRIMARY_GROUPING)
+        incident_of = {a.alert_id: inc for inc in incidents for a in inc.alerts}
         examples = []
         grace = timedelta(hours=12)
         for fault in truth.faults():
@@ -211,7 +207,7 @@ def evaluate_research(
         "batch_weighting": PRIMARY_BATCH_WEIGHTING,
         "volume_detectors": list(PRIMARY_VOLUME_DETECTORS),
         "volume_own_thresholds": PRIMARY_VOLUME_OWN_THRESHOLDS,
-        "directed_grouping": PRIMARY_DIRECTED_GROUPING,
+        "grouping": asdict(PRIMARY_GROUPING),
         "inhibit_symptoms": bool(primary_inhibitions()),
         "learned_rca": _learned_rca(loaded_train, loaded_test),
         "failure_prediction": _failure(loaded_train, loaded_test),
