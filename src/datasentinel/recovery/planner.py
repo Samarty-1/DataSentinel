@@ -11,7 +11,9 @@ from datetime import date, datetime, timedelta
 
 import pyarrow.compute as pc
 
+from datasentinel.contracts import Alert
 from datasentinel.core.ids import stable_id
+from datasentinel.detection.engine import VOLUME_METRICS
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
@@ -31,6 +33,10 @@ INPUT_REJECTED = frozenset({"rows_quarantined", "quarantine_rate"})
 REPEATED_KEYS_PREFIX = "profile.distinct_ratio."
 # Records an ingest task left unread on its topic (recorded on the bronze table it writes).
 CONSUMER_LAG = "consumer_lag"
+# Repeated records leave only these on a source's tables: more rows, repeated keys and the merge
+# collapsing them, and (when they are re-sent late) late rows or a freshness rule.
+REPEAT_SIGNALS = frozenset({"duplicates_merged", "late_rows"})
+FRESHNESS_RULE = ("rule.", "_fresh")
 # A task's own run outcomes (recorded on ``task:<id>``).
 RUN_FAILED = frozenset({"failed", "attempts"})
 # Its final attempt failed, so the interval's output is missing.
@@ -232,6 +238,37 @@ def duplicates_absorbed(incident: DetectedIncident) -> bool:
     )
 
 
+def repeated_records(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> bool:
+    """The source re-sent records it had already sent; the silver merge collapsed them.
+
+    The alerts on the source's own tables show repeated keys, and every other alert there is a row
+    count above its usual level or a timing signal. Unlike :func:`duplicates_absorbed`, row counts
+    may move, and alerts outside the source's tables (another fault, noise) are not considered.
+    Nothing past the merge changed, so there is nothing to repair (trial 17).
+    """
+    chain = lineage.downstream(topic) | {topic}
+    own = [a for a in incident.alerts if a.entity in chain]
+    if not own:
+        return False
+
+    def repeated_key(a: Alert) -> bool:
+        return a.metric == "duplicates_merged" or (
+            a.metric.startswith(REPEATED_KEYS_PREFIX) and a.expected is not None and a.value < a.expected
+        )
+
+    def more_rows(a: Alert) -> bool:
+        return a.metric in VOLUME_METRICS and a.expected is not None and a.value > a.expected
+
+    def timing(a: Alert) -> bool:
+        return a.metric in REPEAT_SIGNALS or (
+            a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1])
+        )
+
+    return any(repeated_key(a) for a in own) and all(
+        repeated_key(a) or more_rows(a) or timing(a) for a in own
+    )
+
+
 def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequence[str]) -> bool:
     """The task's records pile up unread on its topic while its runs do not fail.
 
@@ -274,6 +311,14 @@ def plan_recovery(
             evidence,
             rationale="every alert is a repeated key that the silver merge collapsed, and nothing downstream "
             "changed: monitor",
+        )
+    if kind is NodeKind.TOPIC and repeated_records(incident, top.node, lineage):
+        return monitor_plan(
+            incident,
+            top.node,
+            evidence,
+            rationale=f"{top.node} re-sent records: more rows and repeated keys that the silver merge "
+            "collapsed, and nothing else changed on its tables: monitor",
         )
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"

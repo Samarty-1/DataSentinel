@@ -36,7 +36,7 @@ from datasentinel.detection import (
     primary_inhibitions,
 )
 from datasentinel.eventlog import SqliteEventLog
-from datasentinel.incidents import PRIMARY_DIRECTED_GROUPING, group_alerts
+from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.mlops import DETECTOR_MODEL, MLOpsStore, ModelRegistry, drift_report
@@ -238,7 +238,8 @@ def _register_reads(
         scored = engine.score(loaded)
         graph = observed_lineage(platform.store.runs(), CONSUMERS)
         out = []
-        for incident in group_alerts(engine.alerts(scored), graph, directed=PRIMARY_DIRECTED_GROUPING):
+        _, grouped = build_incidents(engine.alerts(scored), graph, PRIMARY_GROUPING)
+        for incident in grouped:
             out.append(
                 {
                     "incident_id": incident.incident_id,
