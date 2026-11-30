@@ -1123,3 +1123,34 @@ the round-7 planner decided. The rule over the 12 seen campaigns and `tune8`:
 Both are on in the round-8 code (`CATCH_UP = True`, `RECHECK = True`, `CRASH_SCOPE = False`). L
 passes with no margin.
 
+### Trial 19: `heldout8a` + `heldout8b` results (2026-12-01, scored once)
+
+Two held-out campaigns, pooled: 73 faults (39 and 34; 34 in overlapping pairs), all 14 kinds. The
+round-8 system (`0c10cea`) and the round-7 system (pinned worktree at `fab72cb`) were each scored
+once.
+
+| Metric | Target | Round-8 system | Round-7 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.97 (71 of 73) | 0.97 | Yes |
+| Alert precision | ≥ 0.85 | 0.862 (8a 0.847, 8b 0.873) | 0.862 | Yes |
+| False incidents per day | — | 0.46 | 0.46 | |
+| Top-3 root cause | ≥ 0.90 | 0.96 (8a 0.97, 8b 0.94) | 0.96 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 (37) / 0.91 (34) | 1.00 / 0.91 | |
+| Top-1 root cause | — | 0.77 | 0.77 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.70) and round 7 | 0.89 (65 of 73) | 0.86 (63 of 73) | Yes |
+| Unwarranted changes (rule planner) | at most round 7 + 1 | 0 | 0 | Yes |
+
+Negative results and caveats:
+
+1. **The gain is two decisions out of 73**, both late arrivals that the re-check (M) now
+   monitors. `late_arrival` is right on 4 of 6, against 2 of 6.
+2. **The crash fix (L) changed nothing here.** One crash is still escalated because its
+   incident also shows changed values (`silver_shipments`). The other is blamed on its source.
+3. **M's cost:** five decisions waited 12-18 h past the incident's end before being made. Volume
+   drops in that path are escalated that much later.
+4. **Detection is unchanged from round 7,** so the detection targets are a second test of the
+   round-7 system on new faults. It passes them here, while the `s1` stress run (top-3 0.83 at
+   baseline) and `tune8` (0.83) both fell short. Top-3 swings by ±0.06 between campaigns of about
+   35 faults.
+5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
+
