@@ -181,7 +181,7 @@ tests/                                                         unit, integration
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the full list. The most important: all
 results come from a synthetic enterprise whose faults were designed by the same author as the
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
-against the open world. The held-out sets of all four rounds have now been seen, so further changes need a
+against the open world. The held-out sets of all five rounds have now been seen, so further changes need a
 new campaign pair. The standard profile is single-node, locally and in Kubernetes; the Kubernetes
 deployment has been tested on a one-node Docker Desktop cluster only.
 
