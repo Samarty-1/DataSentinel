@@ -770,7 +770,7 @@ seen on development. Top-3 misses its target, mainly on overlapping faults (5 of
 
 ## Trial 17: round 6, protocol
 
-Written before `tune6` is scored. Campaigns `tune6` (seed 1313, 26 faults, combined rate 0.35, so
+Written before `tune6` is scored. Campaigns `tune6` (seed 1313, 26 incidents (33 faults; "26 faults" before correction), combined rate 0.35, so
 it includes overlapping pairs) and `heldout6` (seed 1515, 28 incidents, combined rate 0.35, all 14
 kinds) were generated from round-5 `main` (`588fbf2`) in a pinned worktree before any round-6 code
 was written. Development used only the eight seen campaigns (`tune2r` to `heldout5`).
@@ -850,3 +850,40 @@ Negative: step 1 passed narrowly. F's mean top-3 is 0.0048 below the round-5 gro
 and on `tune6` alone F is worse: top-3 0.903 against 0.935 (one fault of 31 drops out of the top
 three). On `tune6` false incidents per day fall from 0.48 (`_dg`) to 0.43 (F) and 0.33 (F + G at
 1.25), recall is 0.939 for all three, and precision rises from 0.874 to 0.880.
+
+### Trial 17: `heldout6` results (2026-11-30, scored once)
+
+`heldout6`: 37 faults (19 single, 18 in overlapping pairs), all 14 kinds. Round-6 system (frozen
+`PRIMARY_GROUPING`, commit `3296caa`) against the round-5 system run from the pinned `588fbf2`
+worktree on the same campaign.
+
+| Metric | Target | Round 6 | Round 5 | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.97 [0.92, 1.00] (36/37) | 0.97 | Yes |
+| Alert precision | ≥ 0.85 | 0.893 | 0.881 | Yes |
+| False incidents per day | lower than round 5 | 0.37 | 0.71 | Yes |
+| Top-3 root cause | ≥ 0.90 | 0.89 [0.78, 0.97] (32/36) | 0.92 (33/36) | **No** |
+| Top-3 single / overlapping | — | 0.95 / 0.82 | 1.00 / 0.82 | |
+| Top-1 root cause | — | 0.75 [0.61, 0.89] | 0.67 | |
+| Rule planner valid | above always-escalate (0.70) and round 5 | 0.84 (31/37) | 0.81 | Yes |
+| Unwarranted changes | no more than round 5 | 0 | 0 | Yes |
+
+Attribution, same round-6 code with each grouping (`heldout6.json`):
+
+| Grouping | False inc/day | Precision | Top-1 | Top-3 |
+|---|---|---|---|---|
+| round-5 (`_dg`) | 0.71 | 0.881 | 0.75 | 0.92 |
+| F | 0.52 | 0.881 | 0.75 | 0.89 |
+| F + G at 1.25 (primary) | 0.37 | 0.893 | 0.75 | 0.89 |
+
+- The ranker change (D) raises top-1 from 0.67 to 0.75 and does not change top-3.
+- F and G halve false incidents (0.71 → 0.37) and do not lose a fault.
+- F costs one single fault its top-3 place (19/19 → 18/19), as on `tune6`. Overlapping top-3 is
+  unchanged at 0.82: the bridge split did not help on this campaign.
+- Planner: `duplicate_events` 2/2 (round 5: 1/2). `late_arrival` 0/3 and `task_crash` 1/2 are
+  unchanged.
+
+Negative results: top-3 misses the 0.90 target by one fault and is one fault lower than the round-5
+system; the narrow pass of selection step 1 (0.0048 of an allowed 0.005) was the warning.
+Overlapping faults did not improve. `late_arrival` planning is still wrong on every fault.
+`heldout6` has now been seen.
