@@ -386,8 +386,9 @@ def test_a_gold_task_is_rerun_only_when_a_run_failed(idle: Simulation, own: tupl
     [
         # Runs succeed and records still pile up unread: the next run will not clear them.
         (False, "escalate"),
-        # The task crashed: it resumes from its checkpoint and works the backlog off.
-        (True, "none"),
+        # The task crashed and nothing but runs went missing: rerun it now (trial 18) rather than
+        # wait for its next scheduled run to work the backlog off.
+        (True, "rerun_tasks"),
     ],
 )
 def test_an_ingest_task_that_lags_while_running_is_escalated(

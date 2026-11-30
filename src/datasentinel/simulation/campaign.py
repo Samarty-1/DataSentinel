@@ -24,6 +24,8 @@ class CampaignSpec:
     warmup_days: int = 14
     kinds: tuple[str, ...] | None = None  # None: every kind except the held-out-only ones
     tail_hours: int = 24
+    duration_hours: tuple[float, float] = (2, 8)
+    gap_hours: tuple[float, float] = (30, 54)
 
 
 def run_campaign(
@@ -48,6 +50,8 @@ def run_campaign(
             lakehouse=sim.lakehouse,
             ingestion=sim.pipelines.ingestion,
             kinds=spec.kinds,
+            duration_hours=spec.duration_hours,
+            gap_hours=spec.gap_hours,
         )
         held_out = [f.fault_id for f in plan.faults] if spec.combined_rate > 0 else []
         engine = ChaosEngine(plan.faults, spec.name, held_out=held_out)

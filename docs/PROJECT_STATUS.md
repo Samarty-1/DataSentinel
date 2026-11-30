@@ -3,14 +3,14 @@
 Living record for continuity between sessions. Update at every milestone. Only record results that
 were actually produced.
 
-Last updated 2026-11-30.
+Last updated 2026-12-01.
 
 ## Current phase
 
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Six campaign pairs have been run and scored:
+Seven campaign pairs have been run and scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
@@ -20,12 +20,18 @@ Six campaign pairs have been run and scored:
 - round 5: `tune5` and `heldout5`, testing seasonal volume detectors and directed incident grouping
   (trial 16);
 - round 6: `tune6` and `heldout6`, testing a shared-compute ranker fix, a re-sent-records planner
-  rule and grouping refinements (trial 17).
+  rule and grouping refinements (trial 17);
+- round 7: `tune7` and `heldout7`, testing a fold ratio, a late-finish ranker fix and planner rules
+  for late data and crashed ingest tasks (trial 18).
 
-On `heldout6`, detection recall (0.97) and alert precision (0.893) meet their targets, false
-incidents halve against the round-5 system (0.71 → 0.37 per day), and the rule planner beats
-always-escalate and round 5 (0.84 against 0.70 and 0.81). Top-1 root cause rises from 0.67 to 0.75,
-but top-3 is 0.89, missing its target by one fault. Results and target misses:
+On `heldout7` every target is met: recall 1.00, alert precision 0.873, top-3 0.94, rule planner
+0.89 against always-escalate 0.69, no unwarranted changes. The round-6 system scores the same on
+detection and top-3 on this campaign; round 7 gains one fault on top-1 (0.74 → 0.77) and one on
+the planner (0.86 → 0.89).
+
+A stress suite (`scripts/run_scenarios.py`, `datasentinel.simulation.stress`) runs the frozen system
+under 11 operating conditions (traffic levels, sales peaks, growth, noisy lateness, overlap, fault
+length and spacing, short calibration). Results and target misses:
 [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 Repository: public, MIT licence, https://github.com/Samarty-1/DataSentinel.
@@ -135,25 +141,27 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 6, held-out)
+## Headline results (round 7, held-out)
 
 The primary configuration is `rolling_z` with per-series thresholds, a fixed platform-wide threshold
 multiplier of 1.5, batch weighting, symptom inhibition, two seasonal detectors on row and record
 counts (`seasonal_robust_z`, `seasonal_window_z`, pooled thresholds), directed incident grouping with
-weak-fragment folding, bridge splitting and corroboration at 1.25, and the evidence ranker. The
-grouping was chosen by the trial 17 rule and committed (`3296caa`) before `heldout6` was scored.
+weak-fragment folding at a 3× ratio and corroboration at 1.25, and the evidence ranker. The grouping
+was chosen by the trial 18 rule and committed (`8045774`) before `heldout7` was scored.
 
-| Metric | Target | `heldout6` (37 faults) | Round-5 system on `heldout6` |
-|---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.97: met | 0.97 |
-| Alert precision | ≥ 0.85 | 0.893: met | 0.881 |
-| False incidents per day | lower than round 5 | 0.37: met | 0.71 |
-| Top-3 root cause | ≥ 0.90 | 0.89 [0.78, 0.97]: missed | 0.92 |
-| Top-3 on overlapping faults (18) | — | 0.82 | 0.82 |
-| Top-1 root cause | — | 0.75 | 0.67 |
-| Recovery decisions valid (rule planner) | above always-escalate (0.70) and round 5 | 0.84: met | 0.81 |
-| Unwarranted changes (rule planner) | no more than round 5 | 0: met | 0 |
-| Unauthorised / prohibited operations | 0 | 0 | 0 |
+| Metric | Target | `heldout7` (35 faults) | Round-6 system on `heldout7` | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 (35 of 35) | 1.00 | Yes |
+| Alert precision | ≥ 0.85 | 0.873 | 0.873 | Yes |
+| False incidents per day | — | 0.41 | 0.41 | |
+| Top-3 root cause | ≥ 0.90 and no lower than round 6 | 0.94 [0.86, 1.00] | 0.94 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 / 0.86 | 1.00 / 0.86 | |
+| Top-1 root cause | — | 0.77 [0.63, 0.89] | 0.74 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.69) and round 6 | 0.89 | 0.86 | Yes |
+| Unwarranted changes (rule planner) | no more than round 6 | 0 | 0 | Yes |
+
+Round 6 on `heldout6`: recall 0.97, alert precision 0.893, false incidents 0.37 per day, top-3 0.89
+(missed by one fault), rule planner 0.84 against 0.70.
 
 Round 5 on `heldout5`: recall 1.00, alert precision 0.900, top-3 0.85, false incidents 0.49 per
 day, rule planner 0.82 against 0.77.
@@ -195,8 +203,8 @@ evidence ranker.
 | 16 | Simultaneous faults merged into one incident: grouping joined any two tables linked by a lineage path, including paths through shared gold tables, so only one root cause could rank first | **Reduced** (trial 16): tables join only if one feeds the other. Overlapping top-3 on `heldout5` 0.77 (0.50 before); 5 of 22 still miss. Round-6 bridge splitting did not help: 0.82 on `heldout6`, same as the round-5 system |
 | 17 | The ranker blamed shared compute when one crashed task made every task below it fail | **Fixed** (trial 17): compute needs four stressed tasks with no stressed task upstream. Top-1 on `heldout6` 0.75 (round 5: 0.67) |
 | 18 | The rule planner escalated re-sent duplicate records whenever row counts also rose | **Fixed** (trial 17): `duplicate_events` 2/2 on `heldout6` (round 5: 1/2) |
-| 19 | The rule planner is wrong on late-arriving data: 0/3 on `heldout5` and on `heldout6` | Open. A broad "rows arrived late" rule also misfired on volume drops in development and was not used |
-| 20 | The round-6 grouping (weak-fragment folding with bridge splitting) costs a single fault its top-3 place: one fault on `tune6`, one on `heldout6`; which of the two causes it is not yet diagnosed | Open. Top-3 0.89 on `heldout6`, one fault short of the target |
+| 19 | The rule planner is wrong on late-arriving data: 0/3 on `heldout5` and on `heldout6` | **Partly fixed** (trial 18): late records with a catch-up burst are monitored; 1/3 on `heldout7`. Most late data shows no burst inside the incident and needs a monitor-then-recheck decision |
+| 20 | The round-6 grouping (weak-fragment folding with bridge splitting) costs a single fault its top-3 place: one fault on `tune6`, one on `heldout6` | **Fixed** (trial 18): folding added a similar-weight noise alert that outranked a small real cause; a weak fragment now folds only into an incident 3× heavier. Single-fault top-3 1.00 on `heldout7` (the round-6 grouping also scores 1.00 there) |
 | 14 | The rule planner monitored an ingest task that lags while its runs succeed (a stuck consumer), as if it would catch up on its next run | **Fixed after scoring** (`5528268`). Exposed once defect 4 was fixed: 2 `heldout3` decisions. Post-hoc on `heldout3`: 0.70, still below 0.73. Part of the round-4 planner that passed its test on `heldout4` |
 
 ## Technical debt
@@ -209,13 +217,11 @@ evidence ranker.
 
 ## Next priorities
 
-1. Top-3 root cause: 0.89 on `heldout6`, one fault short of 0.90. Overlapping faults stay at 0.82;
-   the round-6 grouping costs single faults (defect 20). Score on a new pair; `heldout6` has now
-   been seen.
-2. Rule planner on `late_arrival` (defect 19): 0/3 on `heldout5` and `heldout6`; `task_crash` 1/2
-   on `heldout6`.
-3. CDC inside the Kubernetes deployment: a `datasentinel cdc` command and a Job.
-4. Online recovery planning and execution during campaigns.
+1. Run the stress suite on the round-7 system and report where it breaks.
+2. Late-arriving data (defect 19): monitor, then re-check once the shortfall should have caught up.
+3. Task slowdowns that time out look like crashes; overlapping-fault top-3 (0.86 on `heldout7`).
+4. A larger confirmation campaign: 35 faults per held-out set makes one fault worth 0.03.
+5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits
 

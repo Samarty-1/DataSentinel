@@ -105,22 +105,31 @@ def _simulate(args: argparse.Namespace, settings: Settings) -> int:
 def _campaign(args: argparse.Namespace, settings: Settings) -> int:
     from datasentinel.simulation.campaign import CampaignSpec, run_campaign  # noqa: PLC0415
     from datasentinel.simulation.enterprise import EnterpriseConfig  # noqa: PLC0415
+    from datasentinel.simulation.stress import SCENARIOS  # noqa: PLC0415
 
     if settings.event_log_path.exists():
         print(f"{settings.data_dir} already holds a simulation; choose an empty --data-dir", file=sys.stderr)
         return 2
+    if args.scenario not in SCENARIOS:
+        print(f"unknown scenario {args.scenario!r}; one of {', '.join(SCENARIOS)}", file=sys.stderr)
+        return 2
+    scenario = SCENARIOS[args.scenario]
     spec = CampaignSpec(
         name=args.name,
         seed=args.seed,
         incidents=args.incidents,
-        combined_rate=args.combined_rate,
-        warmup_days=args.warmup_days,
+        combined_rate=args.combined_rate if scenario.combined_rate is None else scenario.combined_rate,
+        warmup_days=args.warmup_days if scenario.calibration_days is None else scenario.calibration_days,
         kinds=tuple(args.kinds.split(",")) if args.kinds else None,
+        duration_hours=scenario.duration_hours or CampaignSpec.duration_hours,
+        gap_hours=scenario.gap_hours or CampaignSpec.gap_hours,
     )
-    config = EnterpriseConfig(
-        seed=args.seed,
-        start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
-        base_orders_per_hour=args.orders_per_hour,
+    config = scenario.enterprise_config(
+        EnterpriseConfig(
+            seed=args.seed,
+            start=datetime.fromisoformat(args.start).replace(tzinfo=UTC),
+            base_orders_per_hour=args.orders_per_hour,
+        )
     )
     started = time.perf_counter()
 
@@ -356,6 +365,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
+    campaign.add_argument(
+        "--scenario",
+        default="baseline",
+        help="operating conditions from datasentinel.simulation.stress (baseline, low_traffic, "
+        "sales_peaks, ...); overrides the options it sets",
+    )
     _add_scoring_parsers(sub)
     research = sub.add_parser(
         "evaluate-research", help="phase 12: learned RCA, failure prediction, causal lineage"

@@ -40,6 +40,10 @@ CONSUMER_LAG_METRIC = "consumer_lag"
 # of them. A crashed task makes every task downstream of it fail too; that cascade has one origin,
 # while resource pressure stresses unrelated tasks at once (trial 17).
 INFRA_MIN_STRESS_ORIGINS = 4
+# Only these count towards the origins. A task that only finished late may just have waited for a
+# crashed task's retries in the scheduler queue; resource pressure makes tasks fail or run long
+# (trial 18).
+STRESS_ORIGIN_METRICS = frozenset({"failed", "attempts", "duration_s"})
 
 
 @dataclass(frozen=True)
@@ -170,7 +174,7 @@ def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0
     stressed_tasks = {
         e for e, metrics in by_entity.items() if e.startswith("task:") and metrics & task_signals
     }
-    origins = _stress_origins(stressed_tasks, lineage)
+    origins = _stress_origins({t for t in stressed_tasks if by_entity[t] & STRESS_ORIGIN_METRICS}, lineage)
     scores: dict[str, float] = {}
     evidence: dict[str, list[str]] = {}
     for candidate in _candidates(lineage):

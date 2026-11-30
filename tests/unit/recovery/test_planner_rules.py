@@ -6,7 +6,12 @@ from datasentinel.contracts import Alert, Severity
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
-from datasentinel.recovery.planner import repeated_records
+from datasentinel.recovery.planner import (
+    final_attempt_failed,
+    late_records,
+    only_missing_runs,
+    repeated_records,
+)
 from tests.conftest import T0
 
 LINEAGE = build_lineage(
@@ -62,3 +67,41 @@ def test_repeated_records_rejects_fewer_rows_or_changed_values() -> None:
     assert not repeated_records(incident(dup, fewer), "topic:orders", LINEAGE)
     values = alert("silver.orders", "profile.mean.unit_price", 90, 50)
     assert not repeated_records(incident(dup, values), "topic:orders", LINEAGE)
+
+
+def test_late_records_a_burst_after_a_shortfall_needs_no_repair() -> None:
+    inc = incident(
+        alert("bronze.orders_raw", "records_polled", 20, 150),
+        alert("silver.orders", "rows_valid", 20, 150),
+        alert("bronze.orders_raw", "records_polled", 300, 150),
+        alert("silver.orders", "rule.orders_fresh", 9, 0.5),
+        alert("silver.payments", "profile.mean.amount", 90, 50),
+    )
+    assert late_records(inc, "topic:orders", LINEAGE)
+
+
+def test_late_records_rejects_a_shortfall_alone_or_changed_values() -> None:
+    lost = alert("bronze.orders_raw", "records_polled", 20, 150)
+    assert not late_records(incident(lost), "topic:orders", LINEAGE)
+    small = alert("bronze.orders_raw", "records_polled", 160, 150)
+    assert not late_records(incident(lost, small), "topic:orders", LINEAGE)
+    burst = alert("bronze.orders_raw", "records_polled", 300, 150)
+    values = alert("silver.orders", "profile.mean.unit_price", 90, 50)
+    assert not late_records(incident(lost, burst, values), "topic:orders", LINEAGE)
+
+
+def test_a_failed_task_is_rerun_only_when_nothing_but_runs_went_missing() -> None:
+    crash = incident(
+        alert("task:silver_orders", "failed", 1, 0),
+        alert("silver.orders", "profile.rows", 20, 150),
+        alert("silver.orders", "rule.orders_fresh", 9, 0.5),
+    )
+    assert final_attempt_failed(crash, "silver_orders")
+    assert not final_attempt_failed(crash, "ingest_orders")
+    assert only_missing_runs(crash)
+    for changed in (
+        alert("silver.payments", "profile.null_rate.amount", 0.4, 0.0),
+        alert("silver.payments", "rows_quarantined", 40, 0),
+        alert("gold.daily_revenue", "revenue_per_unit", 90, 50),
+    ):
+        assert not only_missing_runs(incident(*crash.alerts, changed))

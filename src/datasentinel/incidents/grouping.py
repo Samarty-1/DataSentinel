@@ -43,13 +43,15 @@ class Grouping:
     directed: bool = False
     split_bridges: bool = False
     fold_weak: bool = False
+    # A weak part folds only into a part at least this many times its alert weight; 0 = any (trial 18).
+    fold_ratio: float = 0.0
     # Minimum strength (score / threshold) of an incident's only alert; 0 raises every incident.
     corroborate: float = 0.0
 
 
-# Chosen by the trial 17 rule (scripts/select_trial17.py) on tune6 and the seen campaigns, before
-# heldout6 was scored.
-PRIMARY_GROUPING = Grouping(directed=True, split_bridges=True, fold_weak=True, corroborate=1.25)
+# Chosen by the trial 18 rule (scripts/select_trial18.py) on tune7 and the ten seen campaigns,
+# before heldout7 was scored.
+PRIMARY_GROUPING = Grouping(directed=True, fold_weak=True, fold_ratio=3.0, corroborate=1.25)
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ def build_incidents(
         directed=grouping.directed,
         split_bridges=grouping.split_bridges,
         fold_weak=grouping.fold_weak,
+        fold_ratio=grouping.fold_ratio,
     )
     if not grouping.corroborate:
         return list(alerts), incidents
@@ -100,6 +103,7 @@ def group_alerts(
     directed: bool = False,
     split_bridges: bool = False,
     fold_weak: bool = False,
+    fold_ratio: float = 0.0,
 ) -> list[DetectedIncident]:
     ordered = sorted(alerts, key=lambda a: a.ts)
     clusters: list[list[Alert]] = []
@@ -123,7 +127,7 @@ def group_alerts(
                 if split_bridges:
                     parts = [p for part in parts for p in _split_bridges(part, lineage, stats)]
                 if fold_weak:
-                    parts = _fold_weak(parts, stats)
+                    parts = _fold_weak(parts, stats, fold_ratio)
                 refined.extend(parts)
             components = refined
         unknown = entities - set().union(*components) if components else entities
@@ -220,8 +224,12 @@ def _split_bridges(entities: set[str], lineage: LineageGraph, stats: _EntityStat
     return groups
 
 
-def _fold_weak(parts: list[set[str]], stats: _EntityStats) -> list[set[str]]:
-    """Fold small, weak parts of one undirected component into its strongest part."""
+def _fold_weak(parts: list[set[str]], stats: _EntityStats, ratio: float = 0.0) -> list[set[str]]:
+    """Fold small, weak parts of one undirected component into its strongest part.
+
+    With ``ratio``, only into a part at least ``ratio`` times as heavy: a noise alert folded into an
+    incident not much stronger than itself can outrank the real cause there (trial 18).
+    """
     if len(parts) < 2:
         return parts
     totals = [stats.total(p) for p in parts]
@@ -231,8 +239,10 @@ def _fold_weak(parts: list[set[str]], stats: _EntityStats) -> list[set[str]]:
     for i, part in enumerate(parts):
         if i == main:
             continue
-        weak = sum(stats.count.get(e, 0) for e in part) <= FOLD_MAX_ALERTS and all(
-            stats.strongest.get(e, 0.0) < FOLD_MAX_STRENGTH for e in part
+        weak = (
+            sum(stats.count.get(e, 0) for e in part) <= FOLD_MAX_ALERTS
+            and all(stats.strongest.get(e, 0.0) < FOLD_MAX_STRENGTH for e in part)
+            and totals[main] >= ratio * totals[i]
         )
         if weak:
             merged |= part

@@ -1,12 +1,15 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-11-30. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-01. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Six rounds of campaigns were run:
+Seven rounds of campaigns were run:
 
-- **Round 6** (`tune6`, `heldout6`) is current. It tests a ranker fix for shared compute, a planner
+- **Round 7** (`tune7`, `heldout7`) is current. It tests a fold ratio for weak fragments, a ranker
+  fix for tasks that only finished late, and planner rules for late data and crashed ingest tasks
+  (trial 18).
+- **Round 6** (`tune6`, `heldout6`) tested a ranker fix for shared compute, a planner
   rule for re-sent records, and grouping that folds weak fragments, splits bridges and drops lone
   weak alerts (trial 17).
 - **Round 5** (`tune5`, `heldout5`) tested seasonal volume detectors and directed incident grouping
@@ -17,24 +20,66 @@ Six rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 5 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 6 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 6, `heldout6`, against the round-5 system on the same faults):**
+**In short (round 7, `heldout7`, against the round-6 system on the same faults):**
 
-- **Detection:** recall 0.97 (36 of 37) and alert precision 0.893 meet their targets (round 5: 0.97,
-  0.881).
-- **False incidents:** 0.37 per day, down from 0.71.
-- **Root cause:** top-1 rises from 0.67 to 0.75, but top-3 is 0.89, below the 0.90 target and one
-  fault below round 5 (0.92). Overlapping faults stay at 0.82.
-- **Recovery:** the rule planner scores 0.84 (round 5: 0.81, always escalating: 0.70), with no
-  unwarranted changes. `late_arrival` is still wrong on every fault.
+- **Every target is met:** recall 1.00 (35 of 35), alert precision 0.873, top-3 root cause 0.94,
+  rule planner 0.89 against 0.69 for always escalating, with no unwarranted changes.
+- **The round-6 system scores the same on detection and top-3.** Round 7's gains are one fault each:
+  top-1 0.74 → 0.77 and planner 0.86 → 0.89. The top-3 target was missed on `heldout6` and met
+  here mostly because `heldout7` is easier.
+- **Still weak:** late-arriving data (1 of 3 planned correctly) and overlapping faults (0.86 top-3).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 6 (`tune6`, `heldout6`): current
+# Round 7 (`tune7`, `heldout7`): current
+
+Round 7 tests the trial 18 changes, frozen (`8045774`) before `heldout7` was scored:
+
+- **Grouping:** a weak fragment folds only into an incident at least three times heavier, and bridge
+  splitting is dropped. Chosen by `scripts/select_trial18.py` over ten seen campaigns and `tune7`
+  (mean top-3 0.946 against 0.939 for the round-6 grouping; false incidents 0.34 against 0.35 per
+  day).
+- **Ranker:** tasks that only finished late no longer count towards a shared-compute diagnosis.
+- **Planner:** late records (a catch-up burst of at least 1.5× expected rows, with nothing else
+  wrong on the source) are monitored; a crashed ingest or silver task is rerun when only missing
+  runs, volume and freshness alerts surround it.
+
+`heldout7` has 35 faults (21 single, 14 in overlapping pairs) and all 14 kinds. The round-6 system
+was run from a pinned worktree on the same campaign.
+
+## Targets (heldout7)
+
+| Metric | Target | Round-7 system | Round-6 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 1.00 (35 of 35) | 1.00 | Yes |
+| Alert precision | ≥ 0.85 | 0.873 | 0.873 | Yes |
+| False incidents per day | — | 0.41 | 0.41 | |
+| Top-3 root cause | ≥ 0.90 and no lower than round 6 | 0.94 [0.86, 1.00] | 0.94 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 / 0.86 | 1.00 / 0.86 | |
+| Top-1 root cause | — | 0.77 [0.63, 0.89] | 0.74 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.69) and round 6 | 0.89 | 0.86 | Yes |
+| Unwarranted changes (rule planner) | no more than round 6 | 0 | 0 | Yes |
+
+## Negative results (round 7)
+
+1. **The grouping change made no difference on `heldout7`.** Both systems have the same recall,
+   precision, false incidents and top-3. Top-3 meets the target here because this campaign is
+   easier, not because of round 7: the round-6 system scores 0.94 on it too.
+2. Each gain is one fault: top-1 0.74 → 0.77 (the ranker change), planner 0.86 → 0.89 (one late
+   arrival now monitored). With 35 faults, one fault is 0.03, inside the noise.
+3. `late_arrival` is still wrong on 2 of 3 faults. Most late data has no catch-up burst inside the
+   incident, so the planner cannot tell it from a partial volume drop.
+4. One `task_crash` is escalated instead of rerun : other alerts in its
+   incident block the rerun rule. The round-6 system also gets one crash wrong (it monitors it).
+5. Overlapping faults: 12 of 14 in the top 3 (0.86); the round-6 system scores the same.
+6. False incidents are 0.41 per day for both systems, higher than on `heldout6` (0.37).
+
+# Round 6 (`tune6`, `heldout6`)
 
 Round 6 tests the trial 17 changes, frozen (`3296caa`) before `heldout6` was scored:
 

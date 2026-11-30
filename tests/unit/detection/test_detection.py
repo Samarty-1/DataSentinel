@@ -362,6 +362,17 @@ def test_weak_fragments_fold_back_into_the_strongest_part() -> None:
     assert len(group_alerts([*real, strong], LINEAGE, directed=True, fold_weak=True)) == 2
 
 
+def test_weak_fragments_fold_only_into_a_much_heavier_part() -> None:
+    # Two weak parts of similar weight: folding one into the other would let it outrank the real
+    # cause there, so with a ratio they stay apart.
+    small = [alert("silver.orders", "rows_valid", 1, 1.2), alert("silver.orders", "profile.rows", 1, 1.2)]
+    weak = alert("silver.payments", "rows_valid", 1, 1.6)
+    assert len(group_alerts([*small, weak], LINEAGE, directed=True, fold_weak=True)) == 1
+    assert len(group_alerts([*small, weak], LINEAGE, directed=True, fold_weak=True, fold_ratio=3)) == 2
+    real = [alert("bronze.orders_raw", "dlq_rate", 1, 9), alert("silver.orders", "rows_valid", 2, 9)]
+    assert len(group_alerts([*real, weak], LINEAGE, directed=True, fold_weak=True, fold_ratio=3)) == 1
+
+
 def test_corroboration_drops_a_lone_weak_alert_and_keeps_the_rest() -> None:
     lone = alert("bronze.inventory_raw", "dlq_rate", 1, 1.1)
     strong_lone = alert("silver.payments", "rows_valid", 20, 3.0)
@@ -443,6 +454,17 @@ def test_rca_does_not_blame_compute_for_one_task_failing_and_everything_below_it
     ranked = rank_root_causes(Incident("i", tuple(alerts)), WIDE, "evidence")
     assert ranked[0].node != "infra:compute"
     assert {h.node for h in ranked[:2]} == {"task:silver_a", "task:silver_b"}
+
+
+def test_rca_does_not_count_tasks_that_only_finished_late_towards_compute() -> None:
+    # One ingest task crashes; its retries hold the scheduler queue, so unrelated tasks finish late.
+    alerts = [
+        alert("task:ingest_a", "failed", 1, 9),
+        alert("task:silver_a", "failed", 1, 9),
+        *(alert(f"task:ingest_{s}", "finish_delay_s", 1) for s in SOURCES[1:]),
+        alert("silver.a", "rows_valid", 1),
+    ]
+    assert rank_root_causes(Incident("i", tuple(alerts)), WIDE, "evidence")[0].node == "task:ingest_a"
 
 
 def test_earliest_baseline_breaks_simultaneous_alerts_by_score() -> None:
