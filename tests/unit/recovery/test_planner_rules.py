@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pandas as pd
+import pytest
+
 from datasentinel.contracts import Alert, Severity
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lineage import build_lineage
@@ -11,6 +14,9 @@ from datasentinel.recovery.planner import (
     late_records,
     only_missing_runs,
     repeated_records,
+    returned_fraction,
+    shortfall_only,
+    task_scope,
 )
 from tests.conftest import T0
 
@@ -105,3 +111,64 @@ def test_a_failed_task_is_rerun_only_when_nothing_but_runs_went_missing() -> Non
         alert("gold.daily_revenue", "revenue_per_unit", 90, 50),
     ):
         assert not only_missing_runs(incident(*crash.alerts, changed))
+
+
+def test_a_crashed_task_is_judged_on_its_own_lineage_and_its_catch_up_batch() -> None:
+    scope = task_scope(LINEAGE, "silver_orders")
+    assert {"topic:orders", "bronze.orders_raw", "silver.orders"} <= scope
+    assert "silver.payments" not in scope
+    crash = (
+        alert("task:silver_orders", "failed", 1, 0),
+        # The resumed run reads hours of records at once: more keys repeat inside one batch.
+        alert("silver.orders", "profile.rows", 600, 150),
+        alert("silver.orders", "duplicates_merged", 12, 2),
+        alert("bronze.orders_raw", "profile.rows", 600, 150),
+        alert("bronze.orders_raw", "profile.distinct_ratio.order_id", 0.9, 1.0),
+        # Another source's alert does not belong to this task.
+        alert("silver.payments", "profile.mean.amount", 90, 50),
+    )
+    assert not only_missing_runs(incident(*crash))
+    assert not only_missing_runs(incident(*crash), scope)
+    assert only_missing_runs(incident(*crash), scope, catch_up=True)
+    # Repeated keys without a larger batch are not a catch-up: the data itself changed.
+    without_batch = tuple(a for a in crash if a.metric != "profile.rows")
+    assert not only_missing_runs(incident(*without_batch), scope, catch_up=True)
+    # Nor does the scope excuse changed values on the task's own table.
+    changed = alert("silver.orders", "profile.mean.unit_price", 90, 50)
+    assert not only_missing_runs(incident(*crash, changed), scope, catch_up=True)
+
+
+def test_a_shortfall_is_only_rows_and_timing_on_the_source() -> None:
+    short = incident(
+        alert("bronze.orders_raw", "records_polled", 40, 150),
+        alert("silver.orders", "rule.orders_fresh", 9, 0.5),
+        alert("silver.payments", "profile.mean.amount", 90, 50),  # another source
+    )
+    assert shortfall_only(short, "topic:orders", LINEAGE)
+    changed = incident(*short.alerts, alert("silver.orders", "profile.null_rate.amount", 0.4, 0.0))
+    assert not shortfall_only(changed, "topic:orders", LINEAGE)
+    more = incident(alert("bronze.orders_raw", "records_polled", 400, 150))
+    assert not shortfall_only(more, "topic:orders", LINEAGE)
+
+
+def _hourly(values: list[float]) -> pd.Series:
+    return pd.Series(values, index=pd.date_range(T0, periods=len(values), freq="h"))
+
+
+def test_returned_fraction_counts_records_that_came_back_after_the_shortfall() -> None:
+    usual = [100.0] * 24 * 7
+    # Hours 0-3 of day 8: half the records held back; hours 6-9: they arrive.
+    rows = _hourly(usual + [50.0] * 4 + [100.0] * 2 + [150.0] * 4 + [100.0] * 14)
+    start = rows.index[24 * 7].to_pydatetime()
+    held = incident(
+        alert("bronze.orders_raw", "records_polled", 50, 100).model_copy(update={"ts": start}),
+        alert("bronze.orders_raw", "records_polled", 50, 100).model_copy(
+            update={"ts": start + timedelta(hours=3), "alert_id": "b"}
+        ),
+    )
+    assert returned_fraction(rows, held, start + timedelta(hours=18)) == pytest.approx(1.0)
+    # Records that were lost never come back.
+    lost = _hourly(usual + [50.0] * 4 + [100.0] * 20)
+    assert returned_fraction(lost, held, start + timedelta(hours=18)) == pytest.approx(0.0)
+    # The counts do not reach the decision time yet.
+    assert returned_fraction(rows, held, start + timedelta(hours=40)) is None

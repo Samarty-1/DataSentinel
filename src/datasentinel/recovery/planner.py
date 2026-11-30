@@ -6,14 +6,16 @@ whose effect it can verify; everything else is escalated with the evidence.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 
+import numpy as np
+import pandas as pd
 import pyarrow.compute as pc
 
 from datasentinel.contracts import Alert
 from datasentinel.core.ids import stable_id
-from datasentinel.detection.engine import VOLUME_METRICS
+from datasentinel.detection.engine import VOLUME_METRICS, expected_value
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lakehouse.catalog import INTERVAL_PROPERTY
@@ -45,6 +47,14 @@ RUN_FAILED = frozenset({"failed", "attempts"})
 FINAL_ATTEMPT_FAILED = "failed"
 # It ran (possibly after retries) but late.
 RAN_LATE = frozenset({"duration_s", "finish_delay_s", "attempts"})
+# A source's shortfall with nothing else wrong is re-checked this long after the incident started,
+# and monitored if at least RETURNED of the missing records arrived by then (trial 19).
+RECHECK = True
+RECHECK_AFTER = timedelta(hours=18)
+RETURNED = 0.5
+# Allow a crashed task's catch-up batches (trial 19); with CRASH_SCOPE, judge only its own lineage.
+CATCH_UP = True
+CRASH_SCOPE = False
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -307,6 +317,96 @@ def _source_recovered(incident: DetectedIncident, topic: str, lineage: LineageGr
     return None
 
 
+def shortfall_only(incident: DetectedIncident, topic: str, lineage: LineageGraph) -> bool:
+    """Fewer records than usual from the source, and nothing else on its tables but row counts and
+    timing signals. Records held back and records lost look the same until the held-back ones arrive."""
+    own = _source_alerts(incident, topic, lineage)
+
+    def fewer(a: Alert) -> bool:
+        return a.metric in VOLUME_METRICS and a.expected is not None and a.value < a.expected
+
+    return any(fewer(a) for a in own) and all(a.metric in VOLUME_METRICS or _timing(a) for a in own)
+
+
+def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: datetime) -> float | None:
+    """How much of a source's shortfall came back by ``decide_at``.
+
+    ``rows`` is the hourly count of records read from the source. The deficit is what was missing
+    against the usual level while the incident lasted; the return is the net count above the usual
+    level from the incident's end to ``decide_at``. ``None`` when the counts do not reach
+    ``decide_at`` yet, or when less than an hour's usual volume went missing (too little to tell a
+    return from noise).
+    """
+    index, values = rows.index, rows.to_numpy(dtype=float)
+    if len(index) == 0 or index[-1] < pd.Timestamp(decide_at):
+        return None
+    first = int(index.searchsorted(pd.Timestamp(incident.start - timedelta(hours=1))))
+    last = int(index.searchsorted(pd.Timestamp(incident.end)))
+    stop = int(index.searchsorted(pd.Timestamp(decide_at), side="right"))
+
+    def gap(i: int) -> float:
+        usual = expected_value(values, i)
+        return 0.0 if usual is None or not np.isfinite(values[i]) else values[i] - usual
+
+    gaps = [gap(i) for i in range(first, stop)]
+    during, after = gaps[: last - first + 1], gaps[last - first + 1 :]
+    deficit = -sum(min(g, 0.0) for g in during)
+    usual = [u for i in range(first, last + 1) if (u := expected_value(values, i)) is not None]
+    hourly = float(np.median(usual)) if usual else 0.0
+    if deficit <= 0 or deficit < hourly:
+        return None
+    return sum(after) / deficit
+
+
+def _recheck_shortfall(
+    incident: DetectedIncident,
+    topic: str,
+    lineage: LineageGraph,
+    source_rows: Callable[[str], pd.Series | None] | None,
+    evidence: tuple[str, ...],
+) -> RecoveryPlan | None:
+    """Wait ``RECHECK_AFTER`` from the incident's start, then monitor if the shortfall came back."""
+    if not RECHECK or source_rows is None or not shortfall_only(incident, topic, lineage):
+        return None
+    rows = source_rows(topic)
+    decide_at = incident.start + RECHECK_AFTER
+    returned = None if rows is None else returned_fraction(rows, incident, decide_at)
+    if returned is None or returned < RETURNED:
+        return None
+    return monitor_plan(
+        incident,
+        topic,
+        evidence,
+        rationale=f"{topic} sent fewer records than usual, and {returned:.0%} of them arrived by "
+        f"{decide_at:%Y-%m-%d %H:%M}: records were delayed, not lost: monitor",
+    )
+
+
+def _source_plan(
+    incident: DetectedIncident,
+    topic: str,
+    lineage: LineageGraph,
+    source_rows: Callable[[str], pd.Series | None] | None,
+    evidence: tuple[str, ...],
+) -> RecoveryPlan | None:
+    """A monitor plan when the source's records were re-sent, or delayed and have arrived."""
+    if rationale := _source_recovered(incident, topic, lineage):
+        return monitor_plan(incident, topic, evidence, rationale=rationale)
+    return _recheck_shortfall(incident, topic, lineage, source_rows, evidence)
+
+
+def recheck_wait(incident: DetectedIncident, hypotheses: list[Hypothesis], lineage: LineageGraph) -> float:
+    """Hours past the incident's end that the rule planner waits before deciding (0 if it does not)."""
+    if not RECHECK or not hypotheses or hypotheses[0].confidence < CONFIDENCE_FLOOR:
+        return 0.0
+    top = hypotheses[0].node
+    if node_kind(top) is not NodeKind.TOPIC or duplicates_absorbed(incident):
+        return 0.0
+    if _source_recovered(incident, top, lineage) or not shortfall_only(incident, top, lineage):
+        return 0.0
+    return max(0.0, (incident.start + RECHECK_AFTER - incident.end).total_seconds() / 3600)
+
+
 def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequence[str]) -> bool:
     """The task's records pile up unread on its topic while its runs do not fail.
 
@@ -319,10 +419,29 @@ def lags_while_running(incident: DetectedIncident, task_id: str, outputs: Sequen
     return lagging and not failing
 
 
-def only_missing_runs(incident: DetectedIncident) -> bool:
+def _catch_up_batches(alerts: Sequence[Alert]) -> set[tuple[str, datetime]]:
+    """(table, hour) of every batch that was larger than usual: the backlog a resumed run reads."""
+    return {
+        (a.entity, a.ts)
+        for a in alerts
+        if a.metric in VOLUME_METRICS and a.expected is not None and a.value > a.expected
+    }
+
+
+def only_missing_runs(
+    incident: DetectedIncident, scope: set[str] | None = None, *, catch_up: bool = False
+) -> bool:
     """Every alert is what missing or late runs leave: run failures and durations, row counts,
     freshness rules, records left unread. Anything else (a column profile, rejected rows, a gold
-    measure) means the data itself changed, which a rerun neither explains nor repairs."""
+    measure) means the data itself changed, which a rerun neither explains nor repairs.
+
+    With ``scope``, only alerts on those entities are considered (the failed task's own lineage).
+    With ``catch_up``, a repeated key counts as a missed run when it sits in a catch-up batch: once
+    a crashed task resumes, hours of records arrive in one batch, so keys that normally fall into
+    separate batches repeat within it and the merge collapses more of them (trial 19).
+    """
+    alerts = [a for a in incident.alerts if scope is None or a.entity in scope]
+    batches = _catch_up_batches(alerts) if catch_up else set()
 
     def missing_run(a: Alert) -> bool:
         return (
@@ -330,9 +449,16 @@ def only_missing_runs(incident: DetectedIncident) -> bool:
             or a.metric in VOLUME_METRICS
             or a.metric in {CONSUMER_LAG, "late_rows"}
             or (a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1]))
+            or (_repeated_key(a) and (a.entity, a.ts) in batches)
         )
 
-    return all(missing_run(a) for a in incident.alerts)
+    return all(missing_run(a) for a in alerts)
+
+
+def task_scope(lineage: LineageGraph, task_id: str) -> set[str]:
+    """A task, everything it reads from and everything built from its output."""
+    node = f"task:{task_id}"
+    return lineage.upstream(node) | lineage.downstream(node) | {node}
 
 
 def final_attempt_failed(incident: DetectedIncident, task_id: str) -> bool:
@@ -345,10 +471,16 @@ def _own(incident: DetectedIncident, task_id: str) -> set[str]:
 
 
 def _failed_run_plan(
-    incident: DetectedIncident, task_id: str, dag: DAG, now: datetime, evidence: tuple[str, ...]
+    incident: DetectedIncident,
+    task_id: str,
+    lineage: LineageGraph,
+    dag: DAG,
+    now: datetime,
+    evidence: tuple[str, ...],
 ) -> RecoveryPlan:
     """An ingest or silver task whose final attempt failed during the incident."""
-    if not only_missing_runs(incident):
+    scope = task_scope(lineage, task_id) if CRASH_SCOPE else None
+    if not only_missing_runs(incident, scope, catch_up=CATCH_UP):
         return _escalate(
             incident,
             f"{task_id} failed, and data values changed too: a rerun would not repair them",
@@ -373,7 +505,10 @@ def plan_recovery(
     lakehouse: Lakehouse,
     dag: DAG,
     now: datetime,
+    source_rows: Callable[[str], pd.Series | None] | None = None,
 ) -> RecoveryPlan:
+    """``source_rows(topic)`` gives the hourly records read from a source, so a shortfall can be
+    re-checked once held-back records would have arrived; without it, a shortfall is escalated."""
     if not hypotheses or hypotheses[0].confidence < CONFIDENCE_FLOOR:
         return _escalate(
             incident,
@@ -393,8 +528,8 @@ def plan_recovery(
             rationale="every alert is a repeated key that the silver merge collapsed, and nothing downstream "
             "changed: monitor",
         )
-    if kind is NodeKind.TOPIC and (rationale := _source_recovered(incident, top.node, lineage)):
-        return monitor_plan(incident, top.node, evidence, rationale=rationale)
+    if kind is NodeKind.TOPIC and (plan := _source_plan(incident, top.node, lineage, source_rows, evidence)):
+        return plan
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"
         return _escalate(incident, f"{what} at {top.node}: needs a fix outside the platform", evidence)
@@ -436,7 +571,7 @@ def plan_recovery(
             evidence,
         )
     if final_attempt_failed(incident, task_id):
-        return _failed_run_plan(incident, task_id, dag, now, evidence)
+        return _failed_run_plan(incident, task_id, lineage, dag, now, evidence)
     # Ingest and silver tasks resume from their checkpoints on the next run: nothing to repair.
     return monitor_plan(incident, task_id, evidence)
 

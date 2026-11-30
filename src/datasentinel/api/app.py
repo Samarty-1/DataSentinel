@@ -32,9 +32,9 @@ from datasentinel.detection import (
     PRIMARY_VOLUME_DETECTORS,
     PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
-    load_series,
     primary_inhibitions,
 )
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.eventlog import SqliteEventLog
 from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lakehouse import Lakehouse
@@ -231,7 +231,7 @@ def _register_reads(
     @app.get("/api/incidents", dependencies=[viewer])
     def incidents(calibration_days: int = Query(default=14, ge=1, le=60)) -> list[dict[str, Any]]:
         requests_total.labels(endpoint="incidents").inc()
-        loaded = load_series(platform.store)
+        loaded = load_platform_series(platform.store, platform.settings.data_dir)
         if not loaded:
             return []
         engine, model = platform.detector(loaded, calibration_days)
@@ -280,7 +280,7 @@ def _register_models(app: FastAPI, platform: Platform, viewer: Any, admin: Any) 
         champion = platform.registry.champion(DETECTOR_MODEL)
         if champion is None:
             raise HTTPException(404, "no champion model has been promoted")
-        loaded = load_series(platform.store)
+        loaded = load_platform_series(platform.store, platform.settings.data_dir)
         if not loaded:
             raise HTTPException(404, "no metrics recorded yet")
         report = drift_report(AlertEngine.from_state(champion.state), loaded, recent_days=recent_days)

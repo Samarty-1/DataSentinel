@@ -19,9 +19,9 @@ from datasentinel.detection import (
     PRIMARY_VOLUME_DETECTORS,
     PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
-    load_series,
     primary_inhibitions,
 )
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.evaluation.scoring import matches
 from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lineage.graph import observed_lineage
@@ -53,7 +53,7 @@ def evaluate_agents(
     store = OperationalStore(Settings(data_dir=data_dir).operational_db_url)
     truth = GroundTruthStore(truth_path)
     try:
-        series = load_series(store)
+        series = load_platform_series(store, data_dir)
         calibration_end = series[0].index[0].to_pydatetime() + timedelta(days=calibration_days)
         engine = AlertEngine(
             detectors,

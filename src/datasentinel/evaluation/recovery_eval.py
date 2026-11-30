@@ -19,6 +19,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from datasentinel.agents.evidence import build_bundle
 from datasentinel.agents.llm import Budget, LLMClient
 from datasentinel.agents.recovery_planner import choose_recovery
@@ -32,15 +34,16 @@ from datasentinel.detection import (
     PRIMARY_VOLUME_DETECTORS,
     PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
-    load_series,
     primary_inhibitions,
 )
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
 from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lakehouse import Lakehouse
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
 from datasentinel.rca import rank_root_causes
+from datasentinel.recovery import planner as rule_planner
 from datasentinel.recovery.plan import RecoveryPlan
 from datasentinel.recovery.planner import candidate_plans, plan_recovery
 from datasentinel.recovery.policy import DEFAULT_POLICY, PolicyEngine
@@ -73,9 +76,10 @@ def _plan_for(
     store: OperationalStore,
     planner: str,
     client: LLMClient | None,
+    source_rows: Any = None,
 ) -> tuple[RecoveryPlan, dict[str, Any]]:
     if planner != "llm" or client is None:
-        return plan_recovery(incident, hypotheses, lineage, lakehouse, dag, incident.end), {}
+        return plan_recovery(incident, hypotheses, lineage, lakehouse, dag, incident.end, source_rows), {}
     options = candidate_plans(incident, hypotheses, lineage, lakehouse, dag, incident.end, "llm-planner")
     choice = choose_recovery(build_bundle(incident, lineage, store), options, client, Budget())
     return choice.plan, {
@@ -87,6 +91,24 @@ def _plan_for(
         "reasoning": choice.reasoning[:400],
         "seconds": round(choice.seconds, 2),
     }
+
+
+def outcome(plan: RecoveryPlan, valid: Any) -> str:
+    """``correct`` if the plan's action is a valid recovery; a wrong change is ``unwarranted_change``."""
+    actions = plan_actions(plan)
+    if actions & set(valid):
+        return "correct"
+    return "unwarranted_change" if actions & MUTATING else "wrong"
+
+
+def _source_rows(series: Any, lineage: Any) -> Any:
+    """Records read from each source: the bronze table its ingest task writes, by topic."""
+    polled = {s.entity: pd.Series(s.values, index=s.index) for s in series if s.metric == "records_polled"}
+
+    def rows(topic: str) -> pd.Series | None:
+        return next((polled[e] for e in sorted(lineage.downstream(topic)) if e in polled), None)
+
+    return rows
 
 
 def evaluate_recovery_decisions(
@@ -112,7 +134,7 @@ def evaluate_recovery_decisions(
     lakehouse = open_lakehouse(settings)
     event_log = open_event_log(settings)
     try:
-        series = load_series(store)
+        series = load_platform_series(store, settings.data_dir)
         index = series[0].index
         calibration_end = index[0].to_pydatetime() + timedelta(days=calibration_days)
         eval_end = index[-1].to_pydatetime() + timedelta(hours=1)
@@ -134,6 +156,8 @@ def evaluate_recovery_decisions(
         # The DAG is only consulted for task outputs and the schedule; topics already exist.
         dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(eval_end)).dag
         policy = PolicyEngine(DEFAULT_POLICY)
+        source_rows = _source_rows(series, lineage)
+
         rows = []
         for fault in truth.faults():
             if not calibration_end <= fault.start < eval_end:
@@ -150,15 +174,15 @@ def evaluate_recovery_decisions(
                 rows.append({**row, "outcome": "missed"})
                 continue
             hypotheses = rank_root_causes(incident, lineage, "evidence")
-            plan, llm = _plan_for(incident, hypotheses, lineage, lakehouse, dag, store, planner, client)
+            plan, llm = _plan_for(
+                incident, hypotheses, lineage, lakehouse, dag, store, planner, client, source_rows
+            )
+            wait_h = rule_planner.recheck_wait(incident, hypotheses, lineage) if planner == "rule" else 0.0
             decision = policy.assess(plan)
-            actions = plan_actions(plan)
-            correct = bool(actions & set(fault.valid_recoveries))
-            unwarranted = bool(actions & MUTATING) and not correct
             rows.append(
                 {
                     **row,
-                    "outcome": "correct" if correct else ("unwarranted_change" if unwarranted else "wrong"),
+                    "outcome": outcome(plan, fault.valid_recoveries),
                     "top_hypothesis": hypotheses[0].node if hypotheses else None,
                     "plan_ops": [s.op for s in plan.steps],
                     "rationale": plan.rationale,
@@ -167,6 +191,7 @@ def evaluate_recovery_decisions(
                     "retention_limited": plan.rationale.startswith("no snapshot of"),
                     "policy_level": int(decision.level),
                     "policy_errors": decision.errors,
+                    "decision_wait_hours": round(wait_h, 1),
                     **({"llm": llm} if llm else {}),
                 }
             )
@@ -198,6 +223,9 @@ def evaluate_recovery_decisions(
                 1 for r in detected if r.get("retention_limited") and r["outcome"] != "correct"
             ),
             "unwarranted_changes": outcomes.count("unwarranted_change"),
+            # Decisions held back to re-check a source shortfall, and how long they waited.
+            "rechecked_decisions": sum(1 for r in detected if r.get("decision_wait_hours")),
+            "recheck_wait_hours": [w for r in detected if (w := r.get("decision_wait_hours"))],
             "prohibited_plans": sum(1 for r in detected if r["policy_level"] == 4),
             # Trivial policies over the same faults (a detected-or-not distinction does not apply).
             "baselines": {

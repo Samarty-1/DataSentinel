@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from datasentinel.core.config import Settings
+from datasentinel.detection.calendar import load_platform_series
 
 
 def add_parser(sub: Any) -> None:
@@ -104,7 +105,6 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
         PRIMARY_VOLUME_DETECTORS,
         PRIMARY_VOLUME_OWN_THRESHOLDS,
         AlertEngine,
-        load_series,
         primary_inhibitions,
     )
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
@@ -112,7 +112,7 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
     detectors = tuple(args.detectors.split(",")) if args.detectors else PRIMARY_DETECTORS
     ops = OperationalStore(settings.operational_db_url)
     try:
-        series = load_series(ops)
+        series = load_platform_series(ops, settings.data_dir)
     finally:
         ops.close()
     if not series:
@@ -148,7 +148,7 @@ def _fit(args: argparse.Namespace, settings: Settings, registry: Any, tracker: A
 
 
 def _drift(args: argparse.Namespace, settings: Settings, registry: Any, name: str) -> int:
-    from datasentinel.detection import AlertEngine, load_series  # noqa: PLC0415
+    from datasentinel.detection import AlertEngine  # noqa: PLC0415
     from datasentinel.mlops import drift_report  # noqa: PLC0415
     from datasentinel.storage import OperationalStore  # noqa: PLC0415
 
@@ -158,7 +158,7 @@ def _drift(args: argparse.Namespace, settings: Settings, registry: Any, name: st
         return 1
     ops = OperationalStore(settings.operational_db_url)
     try:
-        series = load_series(ops)
+        series = load_platform_series(ops, settings.data_dir)
     finally:
         ops.close()
     report = drift_report(AlertEngine.from_state(model.state), series, recent_days=args.recent_days)
