@@ -10,7 +10,7 @@ Last updated 2026-12-01.
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Seven campaign pairs have been run and scored:
+Eight rounds of campaigns have been run and scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
@@ -22,7 +22,13 @@ Seven campaign pairs have been run and scored:
 - round 6: `tune6` and `heldout6`, testing a shared-compute ranker fix, a re-sent-records planner
   rule and grouping refinements (trial 17);
 - round 7: `tune7` and `heldout7`, testing a fold ratio, a late-finish ranker fix and planner rules
-  for late data and crashed ingest tasks (trial 18).
+  for late data and crashed ingest tasks (trial 18);
+- round 8: `tune8`, `heldout8a` and `heldout8b` (twice the held-out size), testing a crash
+  catch-up rule, a re-check of source shortfalls and a planned-event calendar (trial 19).
+
+On `heldout8a` + `heldout8b` (73 faults) every target is met: recall 0.97, alert precision 0.862,
+top-3 0.96, rule planner 0.89 against always-escalate 0.70, no unwarranted changes. The round-7
+system scores the same on detection and 0.86 on the planner.
 
 On `heldout7` every target is met: recall 1.00, alert precision 0.873, top-3 0.94, rule planner
 0.89 against always-escalate 0.69, no unwarranted changes. The round-6 system scores the same on
@@ -31,7 +37,14 @@ the planner (0.86 → 0.89).
 
 A stress suite (`scripts/run_scenarios.py`, `datasentinel.simulation.stress`) runs the frozen system
 under 11 operating conditions (traffic levels, sales peaks, growth, noisy lateness, overlap, fault
-length and spacing, short calibration). Results and target misses:
+length and spacing, short calibration). Its first run (`s1`, 212 faults, round-7 system) shows:
+
+- recall 0.98 and the planner ahead of always escalating everywhere;
+- alert precision 0.45 under undeclared sales peaks;
+- top-3 0.70 on 1-2 h faults, and 0.83 even at baseline;
+- `late_arrival` planned correctly 3/16, `task_crash` 12/19, `bad_transformation` 10/17.
+
+Details: [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Results and target misses:
 [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 Repository: public, MIT licence, https://github.com/Samarty-1/DataSentinel.
@@ -141,24 +154,25 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 7, held-out)
+## Headline results (round 8, held-out)
 
-The primary configuration is `rolling_z` with per-series thresholds, a fixed platform-wide threshold
-multiplier of 1.5, batch weighting, symptom inhibition, two seasonal detectors on row and record
-counts (`seasonal_robust_z`, `seasonal_window_z`, pooled thresholds), directed incident grouping with
-weak-fragment folding at a 3× ratio and corroboration at 1.25, and the evidence ranker. The grouping
-was chosen by the trial 18 rule and committed (`8045774`) before `heldout7` was scored.
+The detection configuration is the round-7 primary (unchanged). The rule planner adds the trial 19
+crash catch-up rule and the shortfall re-check, frozen (`0c10cea`) before `heldout8a` and
+`heldout8b` were scored.
 
-| Metric | Target | `heldout7` (35 faults) | Round-6 system on `heldout7` | Met? |
+| Metric | Target | `heldout8a` + `heldout8b` (73 faults) | Round-7 system | Met? |
 |---|---|---|---|---|
-| Detection recall | ≥ 0.90 | 1.00 (35 of 35) | 1.00 | Yes |
-| Alert precision | ≥ 0.85 | 0.873 | 0.873 | Yes |
-| False incidents per day | — | 0.41 | 0.41 | |
-| Top-3 root cause | ≥ 0.90 and no lower than round 6 | 0.94 [0.86, 1.00] | 0.94 | Yes |
-| Top-3, single / overlapping faults | — | 1.00 / 0.86 | 1.00 / 0.86 | |
-| Top-1 root cause | — | 0.77 [0.63, 0.89] | 0.74 | |
-| Recovery decisions valid (rule planner) | above always-escalate (0.69) and round 6 | 0.89 | 0.86 | Yes |
-| Unwarranted changes (rule planner) | no more than round 6 | 0 | 0 | Yes |
+| Detection recall | ≥ 0.90 | 0.97 (71 of 73) | 0.97 | Yes |
+| Alert precision | ≥ 0.85 | 0.862 (8a 0.847, 8b 0.873) | 0.862 | Yes |
+| False incidents per day | — | 0.46 | 0.46 | |
+| Top-3 root cause | ≥ 0.90 | 0.96 (8a 0.97, 8b 0.94) | 0.96 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 (37) / 0.91 (34) | 1.00 / 0.91 | |
+| Top-1 root cause | — | 0.77 | 0.77 | |
+| Recovery decisions valid (rule planner) | above always-escalate (0.70) and round 7 | 0.89 (65 of 73) | 0.86 (63 of 73) | Yes |
+| Unwarranted changes (rule planner) | at most round 7 + 1 | 0 | 0 | Yes |
+
+Round 7 on `heldout7`: recall 1.00, alert precision 0.873, top-3 0.94, rule planner 0.89 against
+0.69.
 
 Round 6 on `heldout6`: recall 0.97, alert precision 0.893, false incidents 0.37 per day, top-3 0.89
 (missed by one fault), rule planner 0.84 against 0.70.
@@ -203,7 +217,7 @@ evidence ranker.
 | 16 | Simultaneous faults merged into one incident: grouping joined any two tables linked by a lineage path, including paths through shared gold tables, so only one root cause could rank first | **Reduced** (trial 16): tables join only if one feeds the other. Overlapping top-3 on `heldout5` 0.77 (0.50 before); 5 of 22 still miss. Round-6 bridge splitting did not help: 0.82 on `heldout6`, same as the round-5 system |
 | 17 | The ranker blamed shared compute when one crashed task made every task below it fail | **Fixed** (trial 17): compute needs four stressed tasks with no stressed task upstream. Top-1 on `heldout6` 0.75 (round 5: 0.67) |
 | 18 | The rule planner escalated re-sent duplicate records whenever row counts also rose | **Fixed** (trial 17): `duplicate_events` 2/2 on `heldout6` (round 5: 1/2) |
-| 19 | The rule planner is wrong on late-arriving data: 0/3 on `heldout5` and on `heldout6` | **Partly fixed** (trial 18): late records with a catch-up burst are monitored; 1/3 on `heldout7`. Most late data shows no burst inside the incident and needs a monitor-then-recheck decision |
+| 19 | The rule planner is wrong on late-arriving data: 0/3 on `heldout5` and on `heldout6` | **Mostly fixed** (trials 18-19): late records with a catch-up burst are monitored, and a shortfall with nothing else wrong is re-checked 18 h after it starts. 4/6 on `heldout8a`+`heldout8b` (round-7 planner 2/6); the wait delays escalation of real volume drops by up to 18 h |
 | 20 | The round-6 grouping (weak-fragment folding with bridge splitting) costs a single fault its top-3 place: one fault on `tune6`, one on `heldout6` | **Fixed** (trial 18): folding added a similar-weight noise alert that outranked a small real cause; a weak fragment now folds only into an incident 3× heavier. Single-fault top-3 1.00 on `heldout7` (the round-6 grouping also scores 1.00 there) |
 | 14 | The rule planner monitored an ingest task that lags while its runs succeed (a stuck consumer), as if it would catch up on its next run | **Fixed after scoring** (`5528268`). Exposed once defect 4 was fixed: 2 `heldout3` decisions. Post-hoc on `heldout3`: 0.70, still below 0.73. Part of the round-4 planner that passed its test on `heldout4` |
 
@@ -217,10 +231,11 @@ evidence ranker.
 
 ## Next priorities
 
-1. Run the stress suite on the round-7 system and report where it breaks.
-2. Late-arriving data (defect 19): monitor, then re-check once the shortfall should have caught up.
-3. Task slowdowns that time out look like crashes; overlapping-fault top-3 (0.86 on `heldout7`).
-4. A larger confirmation campaign: 35 faults per held-out set makes one fault worth 0.03.
+1. Stress run `s2` (fresh seed) on the round-8 system, with declared and undeclared sales peaks.
+2. Short faults (1-2 h): top-3 0.70 in `s1`.
+3. `bad_transformation` blamed on its source when bronze carries a faint alert (10/17 in `s1`);
+   the relative-strength ranker change was rejected, so another signal is needed.
+4. Overlapping-fault root cause in the stress run (0.50-0.88).
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits

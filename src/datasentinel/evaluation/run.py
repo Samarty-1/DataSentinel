@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from datasentinel.core.config import Settings
-from datasentinel.detection import AlertEngine, default_inhibitions, load_series
+from datasentinel.detection import AlertEngine, default_inhibitions
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.detection.multivariate import isolation_forest_alerts
 from datasentinel.evaluation.scoring import DetectionReport, bootstrap_ci, score
 from datasentinel.incidents import Grouping, build_incidents
@@ -242,7 +243,7 @@ def evaluate_campaign(
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(truth_path)
     try:
-        series = load_series(store)
+        series = load_platform_series(store, settings.data_dir)
         if not series:
             raise ValueError(f"no metrics in {data_dir}")
         index = series[0].index

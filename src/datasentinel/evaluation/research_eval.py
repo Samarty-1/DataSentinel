@@ -29,9 +29,9 @@ from datasentinel.detection import (
     PRIMARY_VOLUME_OWN_THRESHOLDS,
     AlertEngine,
     Series,
-    load_series,
     primary_inhibitions,
 )
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.detection.failure import FailureData, FailurePredictor, failure_dataset, score_predictions
 from datasentinel.evaluation.challenger import paired_diff_ci
 from datasentinel.evaluation.scoring import matches
@@ -72,7 +72,7 @@ def _load(
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(ref.truth)
     try:
-        series = load_series(store)
+        series = load_platform_series(store, ref.data_dir)
         index = series[0].index
         calibration_end = index[0].to_pydatetime() + timedelta(days=ref.calibration_days)
         eval_end = index[-1].to_pydatetime() + timedelta(hours=1)

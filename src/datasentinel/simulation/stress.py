@@ -29,6 +29,8 @@ class Scenario:
     gap_hours: tuple[float, float] | None = None
     # Fault-free days before the first fault; evaluation calibrates on the same number of days.
     calibration_days: int | None = None
+    # Whether the business declares its sales peaks to the platform (a calendar in the data dir).
+    declare_peaks: bool = True
 
     def enterprise_config(self, base: EnterpriseConfig) -> EnterpriseConfig:
         peaks = tuple(
@@ -61,8 +63,14 @@ SCENARIOS: dict[str, Scenario] = {
         Scenario("high_traffic", "four times the usual orders", enterprise={"base_orders_per_hour": 480.0}),
         Scenario(
             "sales_peaks",
-            "weekly 3x rushes and a monthly 5x sale day, none of them faults",
+            "weekly 3x rushes and a monthly 5x sale day, declared to the platform in advance",
             peaks=_weekly_peaks(),
+        ),
+        Scenario(
+            "sales_peaks_undeclared",
+            "the same sales peaks, without telling the platform when they are",
+            peaks=_weekly_peaks(),
+            declare_peaks=False,
         ),
         Scenario(
             "fast_growth",

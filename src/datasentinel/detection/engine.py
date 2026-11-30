@@ -390,7 +390,7 @@ class AlertEngine:
             for i in hits:
                 ts = s.index[i].to_pydatetime()
                 best = self.detectors_for(s.metric)[int(np.argmax(stacked[:, i]))]
-                expected = _expected(s.values, int(i))
+                expected = expected_value(s.values, int(i))
                 out.append(
                     Alert(
                         alert_id=stable_id(s.entity, s.metric, ts.isoformat(), best),
@@ -409,7 +409,8 @@ class AlertEngine:
         return inhibit(out, self.inhibitions)
 
 
-def _expected(values: np.ndarray, i: int, days: int = 7) -> float | None:
+def expected_value(values: np.ndarray, i: int, days: int = 7) -> float | None:
+    """The usual level of point ``i``: the median of the same hour on the previous ``days`` days."""
     lags = [i - 24 * d for d in range(1, days + 1) if i - 24 * d >= 0]
     past = values[lags] if lags else np.array([])
     past = past[np.isfinite(past)]

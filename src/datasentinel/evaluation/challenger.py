@@ -23,7 +23,8 @@ from typing import Any
 import numpy as np
 
 from datasentinel.core.config import Settings
-from datasentinel.detection import AlertEngine, load_series
+from datasentinel.detection import AlertEngine
+from datasentinel.detection.calendar import load_platform_series
 from datasentinel.evaluation.scoring import DetectionReport, score
 from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lineage.graph import observed_lineage
@@ -71,7 +72,7 @@ def compare_models(
     store = OperationalStore(settings.operational_db_url)
     truth = GroundTruthStore(truth_path)
     try:
-        series = load_series(store)
+        series = load_platform_series(store, settings.data_dir)
         if not series:
             raise ValueError(f"no metrics in {data_dir}")
         eval_end = series[0].index[-1].to_pydatetime() + timedelta(hours=1)
