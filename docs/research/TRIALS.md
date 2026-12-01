@@ -1208,3 +1208,95 @@ top-3 0.872 against 0.846; single-fault top-3 0.970 for both; top-1 0.750 for bo
 0.803 for both (always-escalate 0.671), one unwarranted change for both. Every target is met.
 `heldout9b` alone has top-3 0.89. Results: `docs/benchmarks/results/heldout9{a,b}.json` (round 9),
 `heldout9{a,b}-round8.json`, `recovery-heldout9{a,b}[-round8].json`.
+
+## Trial 21: round 10, protocol (2026-12-01)
+
+**Motivation.** The current rule planner, run on all 18 seen campaigns (607 faults), is correct on
+530. The largest group of misses is crashed tasks escalated with "data values changed too" (10).
+Diagnosis (seen campaigns only): in almost every case the changed values sit outside the crashed
+task's lineage. They come from a second, unrelated fault folded into the same incident (for example
+payments rows dead-lettered during an `ingest_inventory` crash). The round-9 unwarranted change on
+`heldout9b` has the same cause the other way round: a correct rollback for one fault, while a
+co-occurring fault on another source got no action. Trial 19's `CRASH_SCOPE` judged only the
+task's lineage, but simply ignored the rest: +9 correct, +6 unwarranted, rejected.
+
+**Change Q (`SPLIT_REMAINDER`, rule planner).** A repair plan for a task (a crash rerun, a gold
+rerun, a silver rebuild) also escalates every alert outside that task's lineage, with the entities
+named. A crashed task is rerun when its own lineage shows only missed runs, whatever else the
+incident holds. Incidents with nothing outside the lineage get exactly the round-9 plan.
+
+**Scoring change S (`recovery_eval.plan_actions`).** Through round 9 a plan was labelled by its most
+invasive step only, so a plan that repairs and escalates could only count as the repair. With S,
+its escalate step also counts as an escalation. Plans without both kinds of step score exactly as
+before. None of the round-9 planner's 588 plans on the 18 seen campaigns mixes the two, so S changes none of its outcomes. Every row
+also records `outcome_strict` (the old labelling), and every summary `outcomes_strict` and
+`split_plans`, so both scorings are reported from here on.
+
+**Development, 18 seen campaigns (607 faults), round-9 planner against Q:**
+
+- composite scoring: correct 530 → 546 (+16), unwarranted changes 6 → 3;
+- strict scoring: correct +7, unwarranted +6 (the rerun counted against the co-occurring fault);
+- 39 repair plans also escalate something: added human work, reported as `split_plans`;
+- one decision gets worse: `heldout5-009` (re-sent payments, valid `none`) now sees an
+  `ingest_orders` rerun in its incident and is scored unwarranted;
+- unit test `test_a_repair_escalates_alerts_outside_the_repaired_task_lineage` fails without Q/S.
+
+Per-fault outcomes: `docs/benchmarks/results/recovery-<camp>-trial21.json` (`base`, `q`,
+`q_strict`).
+
+**Selection rule, fixed now** (`scripts/select_trial21.py`). Over the 18 seen campaigns and
+`tune10`, adopt Q if net correct decisions (composite) > 0 and the added unwarranted changes are at
+most half the net. The dry run on the seen campaigns adopts it. Strict figures are reported but do
+not decide.
+
+**Held-out:** `heldout10a` and `heldout10b`, generated from main `dfd3a4b` before any round-10
+change, scored once, pooled, against the round-9 system. Targets: detection and RCA unchanged by
+construction (reported); rule planner above always-escalate and above the round-9 planner under
+composite scoring; unwarranted changes at most round 9's + 1; strict scoring and `split_plans`
+reported.
+
+## Trial 21: selection on `tune10` (2026-12-01)
+
+`tune10` (seed 3333, 34 faults, generated from `dfd3a4b`) was scored once with the round-9 planner
+and with Q (`docs/benchmarks/results/recovery-tune10-trial21.json`):
+
+- `tune10` alone: correct 33 → 33, unwarranted 0 → 0. Q splits one plan there and changes no
+  outcome; the one miss (`tune10-022-late_arrival`, escalated) is wrong under both.
+- `python scripts/select_trial21.py docs/benchmarks/results <18 seen> tune10`: 641 faults, correct
+  563 → 579 (net +16), unwarranted 6 → 3 (−3) → **ADOPT**.
+- Strict scoring (not deciding): net +7, unwarranted +6.
+
+`tune10` adds no evidence either way: the gain rests on the 18 seen campaigns the change was built
+on. The held-out pair is the real test. `SPLIT_REMAINDER = True` stays; this commit freezes the
+round-10 system before `heldout10a` and `heldout10b` are scored.
+
+## Trial 21: held-out result (2026-12-01)
+
+`heldout10a` (seed 3535) and `heldout10b` (seed 3737), generated from `dfd3a4b` before any round-10
+code, scored once with the frozen round-10 system (`1b3ec71`) and the round-9 system (worktree at
+`dfd3a4b`). 75 faults, 38 in overlapping groups, all 14 kinds in each campaign.
+
+| | Round 10 | Round 9 | Target | Met? |
+|---|---|---|---|---|
+| Recall | 0.987 (74 of 75) | 0.987 | unchanged | Yes |
+| Alert precision | 0.846 (10a 0.839, 10b 0.852) | 0.846 | unchanged (general target ≥ 0.85) | Unchanged; **0.85 missed** |
+| Top-3 (single / overlapping) | 0.959 (1.00 / 0.92) | 0.959 | unchanged | Yes |
+| Rule planner, composite | 0.907 (68 of 75) | 0.893 (67) | above always-escalate (0.707) and round 9 | Yes |
+| Unwarranted changes, composite | 0 | 1 | at most round 9 + 1 | Yes |
+| Rule planner, strict | 67 correct, 1 unwarranted | 67, 1 | reported | no change |
+| `split_plans` | 5 | 0 | reported | |
+
+Every target set for round 10 is met. Read plainly:
+
+- **The one gained decision exists only under scoring change S.** `heldout10a-008-stuck_partition`
+  shares an incident with `heldout10a-008b-bad_transformation`. Round 9 rolls back the table and
+  reruns, right for 008b and unwarranted for 008; round 10 makes the same repair and escalates the
+  rest, which S credits for 008. Under the round-9 scoring, round 10 and round 9 are identical
+  here (67 correct, 1 unwarranted).
+- Five plans split (repair + escalate); four of them were already correct, so on this pair the
+  change mostly adds escalations for people to read.
+- The planner misses 7: three `late_arrival` (escalated or missed where no action or a downstream
+  rerun was right), two `volume_drop` monitored where escalation was needed, one
+  `duplicate_events` escalated, one `bad_transformation` escalated.
+- Alert precision 0.846 is below the 0.85 general target. Detection is round 7's, unchanged since;
+  `heldout8a` alone (0.847) and `heldout9b` alone (0.864) were near the line before.

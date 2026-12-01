@@ -4,9 +4,11 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-01. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Nine rounds of campaigns were run:
+Ten rounds of campaigns were run:
 
-- **Round 9** (`tune9`, `heldout9a`, `heldout9b`) is current. It tests a ranker change for
+- **Round 10** (`tune10`, `heldout10a`, `heldout10b`) is current. It tests a planner change that
+  repairs one task and escalates the alerts outside its lineage (trial 21).
+- **Round 9** (`tune9`, `heldout9a`, `heldout9b`) tested a ranker change for
   incidents where shared compute ranks first (trial 20).
 - **Round 8** (`tune8`, `heldout8a`, `heldout8b`) tested a rerun rule for crashed
   tasks' catch-up batches, a re-check of source shortfalls, and a calendar of planned traffic
@@ -25,26 +27,74 @@ Nine rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 8 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 9 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 9, `heldout9a` + `heldout9b`, 76 faults, against the round-8 system on the same faults):**
+**In short (round 10, `heldout10a` + `heldout10b`, 75 faults, against the round-9 system on the same faults):**
 
-- **Every target is met:** recall 0.95, alert precision 0.898, top-3 root cause 0.92 (overlapping
-  faults 0.87), rule planner 0.80 against 0.67 for always escalating.
-- **Round 9 adds one fault to the top 3** (0.903 → 0.917); nothing else changes. That is within
-  the noise of a 72-fault set: the gain is consistent with the 6-for-0 result on the 16 earlier
-  campaigns, not proof on its own.
-- **The planner is weaker on these faults than on round 8's** (0.80 against 0.89, same planner),
-  and makes one unwarranted change (a rollback after a wrong cause guess).
-- **The stress run is less flattering:** over 212 faults in 11 operating conditions (`s1`), top-3
-  is 0.86, and 0.45 alert precision under undeclared sales peaks (below).
+- **Recall 0.99, top-3 root cause 0.96** (overlapping faults 0.92), rule planner 0.91 against 0.71
+  for always escalating, no unwarranted changes.
+- **Alert precision is 0.846, just under the 0.85 target.** Detection has not changed since round 7.
+- **Round 10's planner gain is one decision, and only under a new scoring rule** that credits a
+  plan for escalating what its repair does not cover. Scored the old way, rounds 9 and 10 are
+  identical on these faults. Over all 641 faults seen in development it is +16 (composite) or +7
+  (strict).
+- **The stress run is less flattering:** over 229 faults in 12 operating conditions (`s2`, round-9
+  system), top-3 is 0.94 but undeclared sales peaks drop alert precision to 0.38, and crashed tasks
+  are planned correctly 10 times in 19 (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 9 (`tune9`, `heldout9a`, `heldout9b`): current
+# Round 10 (`tune10`, `heldout10a`, `heldout10b`): current
+
+Round 10 tests one planner change (trial 21), frozen (`1b3ec71`) before the held-out campaigns were
+scored. The campaigns were generated from main `dfd3a4b`, before any round-10 code existed.
+
+- **Split the remainder (Q):** a repair plan for one task (crash rerun, gold rerun, silver rebuild)
+  also escalates every alert outside that task's lineage, naming the entities. A crashed task is
+  rerun when its own lineage shows only missed runs, whatever else the incident holds.
+- **Scoring change S:** a plan that repairs and escalates is credited for the escalation as well as
+  the repair. Before, only its most invasive step counted. Plans that do not mix the two score as
+  before. Strict (old) scoring is reported next to every composite figure.
+- Selection over the 18 seen campaigns and `tune10` (641 faults): correct 563 → 579, unwarranted
+  changes 6 → 3, so the pre-committed rule adopted Q. Strict scoring: +7 correct, +6 unwarranted.
+  `tune10` alone: no change (33 of 34 both ways).
+
+Detection and root cause are round 9's. The held-out set is two campaigns (75 faults, 38 in
+overlapping groups, all 14 kinds in each).
+
+## Targets (heldout10a + heldout10b)
+
+| Metric | Target | Round-10 system | Round-9 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.987 (74 of 75; 10a 0.97, 10b 1.00) | 0.987 | Yes |
+| Alert precision | ≥ 0.85 | **0.846** (10a 0.839, 10b 0.852) | 0.846 | **No** |
+| False incidents per day | — | 0.48 | 0.48 | |
+| Top-3 root cause | ≥ 0.90 | 0.959 (71 of 74; 10a 0.97, 10b 0.95) | 0.959 | Yes |
+| Top-3, single / overlapping faults | reported | 1.00 (36) / 0.92 (38) | 1.00 / 0.92 | |
+| Top-1 root cause | — | 0.80 | 0.80 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.71) and round 9 | 0.907 (68 of 75) | 0.893 (67) | Yes |
+| Unwarranted changes (composite) | at most round 9 + 1 | 0 | 1 | Yes |
+| Recovery decisions valid / unwarranted (strict) | reported | 67 / 1 | 67 / 1 | |
+| Plans that repair and escalate | reported | 5 | 0 | |
+
+## Negative results (round 10)
+
+1. **The planner gain exists only under the new scoring.** The one changed outcome is
+   `heldout10a-008-stuck_partition`, in one incident with a bad transformation (`008b`). Both
+   rounds roll back and rerun, which is right for `008b`; round 10 also escalates the rest, and S
+   credits that. Scored the round-9 way, the two planners are identical on this pair (67 correct,
+   1 unwarranted).
+2. **The extra escalations mostly land on plans that were already right:** 4 of the 5 split plans.
+   That is added work for an operator with no change in outcome.
+3. **Alert precision misses its target** (0.846 against 0.85; `heldout10a` alone 0.839). Detection
+   has not changed since round 7; `heldout8a` (0.847) was already under the line alone.
+4. **Late arrivals stay weak:** 2 of 5 correct (2 escalated, 1 missed). Two `volume_drop` faults
+   were monitored where escalation was needed.
+
+# Round 9 (`tune9`, `heldout9a`, `heldout9b`)
 
 Round 9 tests one ranker change (trial 20), frozen (`f44da16`) before the held-out campaigns were
 scored. The campaigns were generated from main `73f569c`, before any round-9 code existed.
@@ -82,10 +132,13 @@ Detection is the round-7 primary and the planner is round 8's. The held-out set 
 3. **The rule planner scores 0.80 here against 0.89 on `heldout8a`+`heldout8b`,** with the same
    code. Per kind: `bad_transformation` 4 of 7, `task_crash` 3 of 5, `late_arrival` 5 of 8. The
    round-8 figure was partly the luck of the fault draw.
-4. **One unwarranted change** (`heldout9b`, both systems): a timestamp shift on `topic:orders`
-   overlapped an incident where `silver_payments` ranked first. The planner read "abnormal output
-   from normal input" and rolled `silver.payments` back. This is the defect-7 failure mode
-   (a change planned on a wrong cause guess) recurring.
+4. **One unwarranted change** (`heldout9b`, both systems), diagnosed after scoring: a timestamp
+   shift on `topic:orders` and a bad transformation in `silver_payments` started in the same hour
+   and were grouped into one incident (a weak `orders_fresh` alert folded into the payments
+   incident). The plan rolled `silver.payments` back, the correct repair for the bad transformation
+   (scored correct for that fault). Scored against the timestamp shift, the same rollback counts as
+   unwarranted, and that fault got no action. One plan per incident cannot handle two unrelated
+   causes; the scoring is left as it is.
 5. Alert precision on `heldout9b` alone is 0.864, and recall on `heldout9a` alone is 0.90; the
    pooled figures meet the targets.
 
@@ -134,6 +187,67 @@ pairs, all 14 kinds), so one fault is worth 0.014 instead of 0.03.
    35 faults.
 5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
 
+# Stress run `s2`: the round-9 system in 12 operating conditions
+
+`scripts/run_scenarios.py all --tag s2 --seed 8001 --workers 3` (2026-12-01) reran the stress suite
+on fresh campaigns with the round-9 system (round-8 detection and planner, trial 20 ranker). It adds
+one scenario, `sales_peaks` with the peaks declared in the event calendar (round 8); the undeclared
+case is `sales_peaks_undeclared`. Raw output: `docs/benchmarks/results/stress-s2.json`.
+
+**A process slip, corrected.** Each scenario imports the code when it starts. The last three
+(`long_faults`, `packed_faults`, `short_calibration`) started after the round-10 planner edit was in
+the working tree, so their first recovery scoring used that candidate. Detection and root cause are
+identical between rounds 9 and 10. Their recovery decisions were rescored with
+`SPLIT_REMAINDER = False` (the round-9 planner), so every row below is round 9. The candidate's
+scores are kept in each scenario record (`recovery_round10_candidate`): 18, 17 and 16 correct
+against 17, 16 and 16 for round 9.
+
+| Scenario | Faults | Recall | Precision | False inc/day | Top-1 | Top-3 | Overlapping top-3 | Planner | Always escalate | Unwarranted |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 18 | 1.00 | 0.92 | 0.24 | 0.72 | 1.00 | 1.00 | 0.89 | 0.78 | 0 |
+| low_traffic (30/h) | 20 | 1.00 | 0.84 | 0.39 | 0.60 | 0.85 | 0.75 | 0.75 | 0.65 | 0 |
+| high_traffic (480/h) | 16 | 0.88 | 0.74 | **0.82** | 0.71 | 1.00 | 1.00 | 0.88 | 0.75 | 0 |
+| sales_peaks (declared) | 21 | 1.00 | 0.74 | 0.61 | 0.76 | 0.90 | 0.86 | 0.90 | 0.71 | 0 |
+| sales_peaks_undeclared | 20 | 1.00 | **0.38** | 0.79 | 0.70 | 0.95 | 0.93 | 0.90 | 0.70 | 0 |
+| fast_growth (2 %/day) | 16 | 1.00 | 0.88 | 0.38 | 0.75 | 0.94 | 0.75 | 0.94 | 0.69 | 1 |
+| noisy_lateness (15 % late) | 17 | 1.00 | 0.92 | 0.20 | 0.71 | 0.94 | 1.00 | 0.94 | 0.76 | 0 |
+| dense_overlap | 22 | 0.95 | 0.86 | 0.42 | 0.71 | 0.95 | 0.93 | 0.82 | 0.64 | 1 |
+| short_faults (1-2 h) | 17 | 0.94 | 0.74 | 0.46 | 0.75 | 0.94 | 0.80 | 0.94 | 0.76 | 0 |
+| long_faults (12-24 h) | 21 | 1.00 | 0.96 | 0.20 | 0.71 | 0.90 | 0.86 | 0.81 | 0.67 | 0 |
+| packed_faults (every 8-16 h) | 21 | 0.95 | 0.96 | 0.17 | 0.75 | 0.95 | 0.92 | 0.76 | 0.67 | 0 |
+| short_calibration (7 days) | 20 | 0.90 | 0.84 | 0.38 | 0.72 | 0.94 | 0.90 | 0.80 | 0.70 | 0 |
+
+Over all 229 faults, against `s1` (212 faults, round-7 system, other seeds):
+
+| | `s1` | `s2` |
+|---|---|---|
+| Recall | 0.98 | 0.97 |
+| Top-1 | 0.70 | 0.72 |
+| Top-3 | 0.86 | **0.94** |
+| Rule planner (always escalate) | 0.82 (0.69) | 0.86 (0.70) |
+| Unwarranted changes | 7 | 2 |
+| `late_arrival` plans correct | 3 of 16 | 7 of 16 |
+| `bad_transformation` plans correct | 10 of 17 | 15 of 20 |
+| `task_crash` plans correct | 12 of 19 | 10 of 19 |
+
+**What improved:** root cause. Top-3 is 0.90 or above in 11 of 12 scenarios (2 of 11 in `s1`),
+and short faults no longer stand out (0.94 against 0.70). Unwarranted changes fall from 7 to 2.
+
+**What did not:**
+
+1. **Undeclared sales peaks:** precision 0.38 (0.45 in `s1`). Declaring them helps (0.74) but does
+   not remove the problem: the calendar is a workaround that needs someone to keep it up to date.
+2. **Crashed tasks:** 10 of 19 planned correctly, no better than `s1`. Round 10 targets the
+   main cause (a second fault folded into the crash's incident).
+3. **Late arrivals:** 7 of 16, and 4 more are missed outright.
+4. **Traffic level:** high traffic gives 0.82 false incidents a day and loses 2 of 16 faults; low
+   traffic drops top-1 to 0.60 and the planner to 0.75.
+5. `volume_drop` holds both unwarranted changes.
+
+Each scenario is one campaign of 16-22 faults, so one fault moves a rate by about 0.05; the pooled
+figures are the ones to read. The two runs differ in seed as well as in system, so the gaps mix the
+code changes with campaign-to-campaign noise.
+
 # Stress run `s1`: the round-7 system in 11 operating conditions
 
 `scripts/run_scenarios.py all --tag s1 --seed 7001` (2026-12-01) ran the frozen round-7 system, as
@@ -171,7 +285,7 @@ in every scenario.
 2. **Short faults (1-2 h):** top-3 falls to 0.70 and recall to 0.91. A short fault leaves few
    alerts to rank. Not addressed yet.
 3. **Root cause is weaker than the held-out sets suggest:** top-3 is 0.83 even at baseline
-   (heldout7: 0.94), and overlapping faults sit between 0.50 and 0.88. Three of 11 scenarios reach
+   (heldout7: 0.94), and overlapping faults sit between 0.50 and 0.88. Two of 11 scenarios reach
    0.90.
 4. **Planner by fault kind** (all scenarios):
    - `late_arrival` is correct on 3 of 16;

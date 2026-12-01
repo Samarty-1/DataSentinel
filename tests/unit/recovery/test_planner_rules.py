@@ -6,9 +6,12 @@ import pandas as pd
 import pytest
 
 from datasentinel.contracts import Alert, Severity
+from datasentinel.evaluation.recovery_eval import outcome
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
+from datasentinel.recovery import planner
+from datasentinel.recovery.plan import PlanStep, RecoveryPlan
 from datasentinel.recovery.planner import (
     final_attempt_failed,
     late_records,
@@ -17,6 +20,8 @@ from datasentinel.recovery.planner import (
     returned_fraction,
     shortfall_only,
     task_scope,
+    unexplained,
+    with_remainder,
 )
 from tests.conftest import T0
 
@@ -172,3 +177,35 @@ def test_returned_fraction_counts_records_that_came_back_after_the_shortfall() -
     assert returned_fraction(lost, held, start + timedelta(hours=18)) == pytest.approx(0.0)
     # The counts do not reach the decision time yet.
     assert returned_fraction(rows, held, start + timedelta(hours=40)) is None
+
+
+def _rerun(task_id: str) -> RecoveryPlan:
+    return RecoveryPlan(
+        plan_id="p",
+        incident_id="i",
+        proposed_by="test",
+        rationale=f"{task_id} failed",
+        steps=(PlanStep(op="rerun_tasks", params={"task_ids": [task_id]}),),
+    )
+
+
+def test_a_repair_escalates_alerts_outside_the_repaired_task_lineage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    own = (alert("task:silver_orders", "failed", 1, 0), alert("silver.orders", "profile.rows", 20, 150))
+    other = alert("silver.payments", "profile.mean.amount", 90, 50)
+    # Nothing outside the lineage: the repair is left as it is.
+    assert with_remainder(_rerun("silver_orders"), incident(*own), "silver_orders", LINEAGE).steps == (
+        _rerun("silver_orders").steps
+    )
+    split = with_remainder(_rerun("silver_orders"), incident(*own, other), "silver_orders", LINEAGE)
+    assert [s.op for s in split.steps] == ["rerun_tasks", "escalate"]
+    assert "silver.payments" in split.steps[-1].params["reason"]
+    assert unexplained(incident(*own, other), "silver_orders", LINEAGE) == [other]
+    # A composite plan counts as both a rerun and an escalation; strict scoring sees the rerun only.
+    assert outcome(split, ["escalate"]) == "correct"
+    assert outcome(split, ["escalate"], composite=False) == "unwarranted_change"
+    assert outcome(split, ["none"]) == "unwarranted_change"
+    monkeypatch.setattr(planner, "SPLIT_REMAINDER", False)
+    kept = with_remainder(_rerun("silver_orders"), incident(*own, other), "silver_orders", LINEAGE)
+    assert len(kept.steps) == 1
