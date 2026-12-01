@@ -36,7 +36,7 @@ committed before the held-out campaign was scored.
   the noise of a 72-fault set: the gain is consistent with the 6-for-0 result on the 16 earlier
   campaigns, not proof on its own.
 - **The planner is weaker on these faults than on round 8's** (0.80 against 0.89, same planner),
-  and makes one unwarranted change (a rollback after a wrong cause guess).
+  and makes one unwarranted change (the right rollback for one fault, while a co-occurring fault got no action).
 - **The stress run is less flattering:** over 212 faults in 11 operating conditions (`s1`), top-3
   is 0.86, and 0.45 alert precision under undeclared sales peaks (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
@@ -137,6 +137,67 @@ pairs, all 14 kinds), so one fault is worth 0.014 instead of 0.03.
    35 faults.
 5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
 
+# Stress run `s2`: the round-9 system in 12 operating conditions
+
+`scripts/run_scenarios.py all --tag s2 --seed 8001 --workers 3` (2026-12-01) reran the stress suite
+on fresh campaigns with the round-9 system (round-8 detection and planner, trial 20 ranker). It adds
+one scenario, `sales_peaks` with the peaks declared in the event calendar (round 8); the undeclared
+case is `sales_peaks_undeclared`. Raw output: `docs/benchmarks/results/stress-s2.json`.
+
+**A process slip, corrected.** Each scenario imports the code when it starts. The last three
+(`long_faults`, `packed_faults`, `short_calibration`) started after the round-10 planner edit was in
+the working tree, so their first recovery scoring used that candidate. Detection and root cause are
+identical between rounds 9 and 10. Their recovery decisions were rescored with
+`SPLIT_REMAINDER = False` (the round-9 planner), so every row below is round 9. The candidate's
+scores are kept in each scenario record (`recovery_round10_candidate`): 18, 17 and 16 correct
+against 17, 16 and 16 for round 9.
+
+| Scenario | Faults | Recall | Precision | False inc/day | Top-1 | Top-3 | Overlapping top-3 | Planner | Always escalate | Unwarranted |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 18 | 1.00 | 0.92 | 0.24 | 0.72 | 1.00 | 1.00 | 0.89 | 0.78 | 0 |
+| low_traffic (30/h) | 20 | 1.00 | 0.84 | 0.39 | 0.60 | 0.85 | 0.75 | 0.75 | 0.65 | 0 |
+| high_traffic (480/h) | 16 | 0.88 | 0.74 | **0.82** | 0.71 | 1.00 | 1.00 | 0.88 | 0.75 | 0 |
+| sales_peaks (declared) | 21 | 1.00 | 0.74 | 0.61 | 0.76 | 0.90 | 0.86 | 0.90 | 0.71 | 0 |
+| sales_peaks_undeclared | 20 | 1.00 | **0.38** | 0.79 | 0.70 | 0.95 | 0.93 | 0.90 | 0.70 | 0 |
+| fast_growth (2 %/day) | 16 | 1.00 | 0.88 | 0.38 | 0.75 | 0.94 | 0.75 | 0.94 | 0.69 | 1 |
+| noisy_lateness (15 % late) | 17 | 1.00 | 0.92 | 0.20 | 0.71 | 0.94 | 1.00 | 0.94 | 0.76 | 0 |
+| dense_overlap | 22 | 0.95 | 0.86 | 0.42 | 0.71 | 0.95 | 0.93 | 0.82 | 0.64 | 1 |
+| short_faults (1-2 h) | 17 | 0.94 | 0.74 | 0.46 | 0.75 | 0.94 | 0.80 | 0.94 | 0.76 | 0 |
+| long_faults (12-24 h) | 21 | 1.00 | 0.96 | 0.20 | 0.71 | 0.90 | 0.86 | 0.81 | 0.67 | 0 |
+| packed_faults (every 8-16 h) | 21 | 0.95 | 0.96 | 0.17 | 0.75 | 0.95 | 0.92 | 0.76 | 0.67 | 0 |
+| short_calibration (7 days) | 20 | 0.90 | 0.84 | 0.38 | 0.72 | 0.94 | 0.90 | 0.80 | 0.70 | 0 |
+
+Over all 229 faults, against `s1` (212 faults, round-7 system, other seeds):
+
+| | `s1` | `s2` |
+|---|---|---|
+| Recall | 0.98 | 0.97 |
+| Top-1 | 0.70 | 0.72 |
+| Top-3 | 0.86 | **0.94** |
+| Rule planner (always escalate) | 0.82 (0.69) | 0.86 (0.70) |
+| Unwarranted changes | 7 | 2 |
+| `late_arrival` plans correct | 3 of 16 | 7 of 16 |
+| `bad_transformation` plans correct | 10 of 17 | 15 of 20 |
+| `task_crash` plans correct | 12 of 19 | 10 of 19 |
+
+**What improved:** root cause. Top-3 is 0.90 or above in 11 of 12 scenarios (2 of 11 in `s1`),
+and short faults no longer stand out (0.94 against 0.70). Unwarranted changes fall from 7 to 2.
+
+**What did not:**
+
+1. **Undeclared sales peaks:** precision 0.38 (0.45 in `s1`). Declaring them helps (0.74) but does
+   not remove the problem: the calendar is a workaround that needs someone to keep it up to date.
+2. **Crashed tasks:** 10 of 19 planned correctly, no better than `s1`. Round 10 targets the
+   main cause (a second fault folded into the crash's incident).
+3. **Late arrivals:** 7 of 16, and 4 more are missed outright.
+4. **Traffic level:** high traffic gives 0.82 false incidents a day and loses 2 of 16 faults; low
+   traffic drops top-1 to 0.60 and the planner to 0.75.
+5. `volume_drop` holds both unwarranted changes.
+
+Each scenario is one campaign of 16-22 faults, so one fault moves a rate by about 0.05; the pooled
+figures are the ones to read. The two runs differ in seed as well as in system, so the gaps mix the
+code changes with campaign-to-campaign noise.
+
 # Stress run `s1`: the round-7 system in 11 operating conditions
 
 `scripts/run_scenarios.py all --tag s1 --seed 7001` (2026-12-01) ran the frozen round-7 system, as
@@ -174,7 +235,7 @@ in every scenario.
 2. **Short faults (1-2 h):** top-3 falls to 0.70 and recall to 0.91. A short fault leaves few
    alerts to rank. Not addressed yet.
 3. **Root cause is weaker than the held-out sets suggest:** top-3 is 0.83 even at baseline
-   (heldout7: 0.94), and overlapping faults sit between 0.50 and 0.88. Three of 11 scenarios reach
+   (heldout7: 0.94), and overlapping faults sit between 0.50 and 0.88. Two of 11 scenarios reach
    0.90.
 4. **Planner by fault kind** (all scenarios):
    - `late_arrival` is correct on 3 of 16;
