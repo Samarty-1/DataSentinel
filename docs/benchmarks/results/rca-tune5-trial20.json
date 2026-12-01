@@ -1,0 +1,158 @@
+[
+ {
+  "kind": "timestamp_shift",
+  "root": "topic:orders",
+  "r8": 3,
+  "x": 3
+ },
+ {
+  "kind": "null_injection",
+  "root": "topic:inventory",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "category_shift",
+  "root": "topic:orders",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "late_arrival",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "duplicate_events",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "value_drift",
+  "root": "topic:orders",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "resource_pressure",
+  "root": "infra:compute",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "schema_drift",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "task_crash",
+  "root": "task:ingest_payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "bad_transformation",
+  "root": "task:silver_payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "invalid_values",
+  "root": "topic:inventory",
+  "r8": 3,
+  "x": 3
+ },
+ {
+  "kind": "task_slowdown",
+  "root": "task:ingest_inventory",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "volume_drop",
+  "root": "topic:shipments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "bad_transformation",
+  "root": "task:silver_payments",
+  "r8": 3,
+  "x": 3
+ },
+ {
+  "kind": "duplicate_events",
+  "root": "topic:orders",
+  "r8": 3,
+  "x": 3
+ },
+ {
+  "kind": "schema_drift",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "task_crash",
+  "root": "task:silver_payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "task_slowdown",
+  "root": "task:ingest_payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "value_drift",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "category_shift",
+  "root": "topic:shipments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "null_injection",
+  "root": "topic:payments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "invalid_values",
+  "root": "topic:inventory",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "resource_pressure",
+  "root": "infra:compute",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "volume_drop",
+  "root": "topic:shipments",
+  "r8": 1,
+  "x": 1
+ },
+ {
+  "kind": "timestamp_shift",
+  "root": "topic:payments",
+  "r8": 7,
+  "x": 7
+ },
+ {
+  "kind": "late_arrival",
+  "root": "topic:shipments",
+  "r8": 1,
+  "x": 1
+ }
+]

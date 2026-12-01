@@ -32,23 +32,23 @@ repair actually restores the data.
 
 ## Results
 
-Eight rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
+Nine rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
 The configuration was frozen before held-out scoring in every round.
 
-The current round has 35 tuning faults and 73 held-out faults in two campaigns:
+The current round has 37 tuning faults and 76 held-out faults in two campaigns:
 
-- 34 of the held-out faults overlap in pairs;
+- 40 of the held-out faults overlap with another fault;
 - all 14 fault kinds appear, including one that only held-out campaigns contain.
 
 Held-out results:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.97 (71 of 73) | met |
-| Alert precision | ≥ 0.85 | 0.862 (0.46 false incidents per day) | met |
-| Top-3 root cause | ≥ 0.90 | 0.96 (1.00 single faults, 0.91 overlapping) | met |
-| Recovery decision valid | above "always escalate" | rule planner 0.89, "always escalate" 0.70 | met |
-| Unauthorised recovery operations | 0 | 0 | met |
+| Detection recall | ≥ 0.90 | 0.95 (72 of 76) | met |
+| Alert precision | ≥ 0.85 | 0.898 (0.32 false incidents per day) | met |
+| Top-3 root cause | ≥ 0.90 | 0.92 (0.97 single faults, 0.87 overlapping) | met |
+| Recovery decision valid | above "always escalate" | rule planner 0.80, "always escalate" 0.67 | met |
+| Unauthorised recovery operations | 0 | 0 (1 allowed but unwarranted rollback) | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
@@ -60,10 +60,12 @@ to 0.86 overall and 0.70 on 1–2 hour faults.
 
 Negative results are reported alongside the positive ones:
 
-- Round 8 adds two correct decisions over round 7 out of 73; detection is unchanged.
+- Round 9 adds one fault to the top 3 out of 72; round 8 added two planner decisions out of 73.
+  Gains this small are within the noise of one held-out set.
+- The same rule planner scores 0.89 on round 8's held-out faults and 0.80 on round 9's.
 - Undeclared sales peaks drop alert precision to 0.45. Round 8 lets operators declare them.
-- Top-3 was below 0.90 on the round-8 tuning campaign (0.83) and in the stress run, so the held-out
-  0.96 is not a guarantee.
+- Top-3 was below 0.90 on the round-8 tuning campaign (0.83), on `heldout9b` alone (0.89) and in
+  the stress run, so the held-out 0.92 is not a guarantee.
 - In round 3 the rule planner lost to always escalating; it needed a fourth campaign pair to pass.
 - None of the research methods (MLP detector, learned ranker, causal discovery) is a significant
   improvement.

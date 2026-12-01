@@ -44,6 +44,10 @@ INFRA_MIN_STRESS_ORIGINS = 4
 # crashed task's retries in the scheduler queue; resource pressure makes tasks fail or run long
 # (trial 18).
 STRESS_ORIGIN_METRICS = frozenset({"failed", "attempts", "duration_s"})
+# When shared compute ranks first, the next places go to what explains the alerts compute does not:
+# anything but task run outcomes and latency. Resource pressure stresses every task at once, and a
+# data fault in the same window would otherwise rank below the tasks it made retry (trial 20).
+EXPLAIN_AWAY_INFRA = True
 
 
 @dataclass(frozen=True)
@@ -211,11 +215,38 @@ def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0
     return _normalise(scores, evidence)
 
 
+def _explain_away(
+    incident: DetectedIncident, lineage: LineageGraph, ranked: list[Hypothesis]
+) -> list[Hypothesis]:
+    """Keep the first hypothesis; if it is shared compute, rank the rest on the alerts it leaves."""
+    if not EXPLAIN_AWAY_INFRA or not ranked or node_kind(ranked[0].node) is not NodeKind.INFRA:
+        return ranked
+    task_signals = set(TASK_HEALTH_METRICS + TASK_LATENCY_METRICS)
+    left = tuple(
+        a for a in incident.alerts if not (a.entity.startswith("task:") and a.metric in task_signals)
+    )
+    if not left:
+        return ranked
+    residual = [
+        h
+        for h in _evidence(DetectedIncident(incident.incident_id, left), lineage)
+        if h.node != ranked[0].node
+    ]
+    order = [ranked[0].node] + [h.node for h in residual[:2]]
+    by_node = {h.node: h for h in ranked}
+    first = [by_node[n] for n in order if n in by_node]
+    return first + [h for h in ranked if h.node not in order]
+
+
+def _evidence_explained(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:
+    return _explain_away(incident, lineage, _evidence(incident, lineage))
+
+
 METHODS: dict[str, Callable[[DetectedIncident, LineageGraph], list[Hypothesis]]] = {
     "earliest": _earliest,
     "coverage": _coverage,
     "pagerank": _pagerank,
-    "evidence": _evidence,
+    "evidence": _evidence_explained,
 }
 
 

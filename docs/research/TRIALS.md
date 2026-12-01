@@ -1154,3 +1154,57 @@ Negative results and caveats:
    35 faults.
 5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
 
+## Trial 20: round 9, protocol (2026-12-01)
+
+**Motivation.** In the `s1` stress run, top-3 on 1-2 h faults was 0.70. Diagnosed on `s1`
+(a reporting set, so diagnosis only): 3 of the 6 short-fault misses are data faults
+(`category_shift`, `schema_drift`, `bad_transformation`) inside an incident with resource pressure.
+Shared compute correctly ranks first. Every task retries and runs long, so the tasks rank next, and
+the data fault falls to rank 4. A short fault leaves too few data-shape alerts to outweigh them.
+
+**Change P (`EXPLAIN_AWAY_INFRA`, ranker).** When shared compute ranks first, places 2 and 3 go to
+the best candidates on the alerts compute does not explain: everything except task run outcomes and
+latency. Top-1 cannot change.
+
+**Development, 15 seen campaigns (481 detected faults):**
+
+- 5 faults enter the top 3, none leave it, top-1 unchanged;
+- the five: `late_arrival` (`heldout4`), `stuck_partition` (`heldout5`), `category_shift`
+  (`tune6`), `volume_drop` (`heldout6`), `value_drift` (`heldout8b`);
+- unit test `tests/unit/rca/test_ranking.py` fails without the change.
+
+The rule planner reads only the first hypothesis, so its decisions cannot change.
+
+**Selection rule, fixed now** (`scripts/select_trial20.py`). Over the 15 seen campaigns and
+`tune9`, adopt P if more faults enter the top 3 than leave it and no top-1 result changes. The dry
+run on the seen campaigns adopts it.
+
+**Held-out:** `heldout9a` and `heldout9b`, generated from main `73f569c` before any round-9 change,
+are scored once, pooled, against the round-8 system. Targets:
+
+- recall ≥ 0.90, alert precision ≥ 0.85;
+- top-3 ≥ 0.90 and no lower than the round-8 system;
+- overlapping top-3 reported;
+- planner unchanged from round 8 by construction (reported).
+
+A stress run on a fresh seed follows, to check short faults.
+
+**Selection (`tune9`, scored once, 2026-12-01).** `tune9` (seed 2727, 37 faults, 35 detected) adds
+one entry and no exits: a `category_shift` on `topic:shipments` moves from rank 10 to rank 2. Top-1
+is 22/35 with and without the change; top-3 goes from 32 to 33.
+
+`python scripts/select_trial20.py docs/benchmarks/results <15 seen campaigns> tune9`:
+516 detected faults: 6 enter the top 3, 0 leave it, 0 top-1 changes, so the rule **adopts** P.
+`EXPLAIN_AWAY_INFRA = True` is frozen for the held-out scoring.
+
+`tune9` detection with the unchanged primary configuration: recall 0.946, alert precision 0.902,
+0.39 false incidents a day.
+
+
+**Held-out (`heldout9a` + `heldout9b`, scored once, 2026-12-01), round-9 against round-8 system:**
+76 faults, 72 detected by both. Recall 0.947, alert precision 0.898, 0.32 false incidents a day
+(unchanged). Top-3 0.917 against 0.903 (one overlapping fault on `heldout9a` enters); overlapping
+top-3 0.872 against 0.846; single-fault top-3 0.970 for both; top-1 0.750 for both. Rule planner
+0.803 for both (always-escalate 0.671), one unwarranted change for both. Every target is met.
+`heldout9b` alone has top-3 0.89. Results: `docs/benchmarks/results/heldout9{a,b}.json` (round 9),
+`heldout9{a,b}-round8.json`, `recovery-heldout9{a,b}[-round8].json`.
