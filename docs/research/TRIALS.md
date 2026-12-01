@@ -1154,3 +1154,38 @@ Negative results and caveats:
    35 faults.
 5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
 
+## Trial 20: round 9, protocol (2026-12-01)
+
+**Motivation.** In the `s1` stress run, top-3 on 1-2 h faults was 0.70. Diagnosed on `s1`
+(a reporting set, so diagnosis only): 3 of the 6 short-fault misses are data faults
+(`category_shift`, `schema_drift`, `bad_transformation`) inside an incident with resource pressure.
+Shared compute correctly ranks first. Every task retries and runs long, so the tasks rank next, and
+the data fault falls to rank 4. A short fault leaves too few data-shape alerts to outweigh them.
+
+**Change P (`EXPLAIN_AWAY_INFRA`, ranker).** When shared compute ranks first, places 2 and 3 go to
+the best candidates on the alerts compute does not explain: everything except task run outcomes and
+latency. Top-1 cannot change.
+
+**Development, 15 seen campaigns (481 detected faults):**
+
+- 5 faults enter the top 3, none leave it, top-1 unchanged;
+- the five: `late_arrival` (`heldout4`), `stuck_partition` (`heldout5`), `category_shift`
+  (`tune6`), `volume_drop` (`heldout6`), `value_drift` (`heldout8b`);
+- unit test `tests/unit/rca/test_ranking.py` fails without the change.
+
+The rule planner reads only the first hypothesis, so its decisions cannot change.
+
+**Selection rule, fixed now** (`scripts/select_trial20.py`). Over the 15 seen campaigns and
+`tune9`, adopt P if more faults enter the top 3 than leave it and no top-1 result changes. The dry
+run on the seen campaigns adopts it.
+
+**Held-out:** `heldout9a` and `heldout9b`, generated from main `73f569c` before any round-9 change,
+are scored once, pooled, against the round-8 system. Targets:
+
+- recall ≥ 0.90, alert precision ≥ 0.85;
+- top-3 ≥ 0.90 and no lower than the round-8 system;
+- overlapping top-3 reported;
+- planner unchanged from round 8 by construction (reported).
+
+A stress run on a fresh seed follows, to check short faults.
+
