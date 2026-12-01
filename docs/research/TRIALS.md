@@ -1200,3 +1200,11 @@ is 22/35 with and without the change; top-3 goes from 32 to 33.
 `tune9` detection with the unchanged primary configuration: recall 0.946, alert precision 0.902,
 0.39 false incidents a day.
 
+
+**Held-out (`heldout9a` + `heldout9b`, scored once, 2026-12-01), round-9 against round-8 system:**
+76 faults, 72 detected by both. Recall 0.947, alert precision 0.898, 0.32 false incidents a day
+(unchanged). Top-3 0.917 against 0.903 (one overlapping fault on `heldout9a` enters); overlapping
+top-3 0.872 against 0.846; single-fault top-3 0.970 for both; top-1 0.750 for both. Rule planner
+0.803 for both (always-escalate 0.671), one unwarranted change for both. Every target is met.
+`heldout9b` alone has top-3 0.89. Results: `docs/benchmarks/results/heldout9{a,b}.json` (round 9),
+`heldout9{a,b}-round8.json`, `recovery-heldout9{a,b}[-round8].json`.

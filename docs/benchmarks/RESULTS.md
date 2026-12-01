@@ -4,9 +4,11 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-01. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Eight rounds of campaigns were run:
+Nine rounds of campaigns were run:
 
-- **Round 8** (`tune8`, `heldout8a`, `heldout8b`) is current. It tests a rerun rule for crashed
+- **Round 9** (`tune9`, `heldout9a`, `heldout9b`) is current. It tests a ranker change for
+  incidents where shared compute ranks first (trial 20).
+- **Round 8** (`tune8`, `heldout8a`, `heldout8b`) tested a rerun rule for crashed
   tasks' catch-up batches, a re-check of source shortfalls, and a calendar of planned traffic
   events (trial 19). Its held-out set is twice the usual size.
 - **Round 7** (`tune7`, `heldout7`) tested a fold ratio for weak fragments, a ranker
@@ -23,23 +25,71 @@ Eight rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 7 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 8 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 8, `heldout8a` + `heldout8b`, 73 faults, against the round-7 system on the same faults):**
+**In short (round 9, `heldout9a` + `heldout9b`, 76 faults, against the round-8 system on the same faults):**
 
-- **Every target is met:** recall 0.97, alert precision 0.862, top-3 root cause 0.96 (overlapping
-  faults 0.91), rule planner 0.89 against 0.70 for always escalating, with no unwarranted changes.
-- **Round 8 adds two correct decisions** (late arrivals, now re-checked before deciding); detection
-  is unchanged from round 7.
-- **The stress run is less flattering:** over 212 faults in 11 operating conditions, top-3 is 0.86,
-  and 0.45 alert precision under undeclared sales peaks (below).
+- **Every target is met:** recall 0.95, alert precision 0.898, top-3 root cause 0.92 (overlapping
+  faults 0.87), rule planner 0.80 against 0.67 for always escalating.
+- **Round 9 adds one fault to the top 3** (0.903 → 0.917); nothing else changes. That is within
+  the noise of a 72-fault set: the gain is consistent with the 6-for-0 result on the 16 earlier
+  campaigns, not proof on its own.
+- **The planner is weaker on these faults than on round 8's** (0.80 against 0.89, same planner),
+  and makes one unwarranted change (a rollback after a wrong cause guess).
+- **The stress run is less flattering:** over 212 faults in 11 operating conditions (`s1`), top-3
+  is 0.86, and 0.45 alert precision under undeclared sales peaks (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 8 (`tune8`, `heldout8a`, `heldout8b`): current
+# Round 9 (`tune9`, `heldout9a`, `heldout9b`): current
+
+Round 9 tests one ranker change (trial 20), frozen (`f44da16`) before the held-out campaigns were
+scored. The campaigns were generated from main `73f569c`, before any round-9 code existed.
+
+- **Explain away compute (P):** when shared compute ranks first, places 2 and 3 go to the best
+  candidates on the alerts compute does not explain (everything but task run outcomes and
+  latency). Top-1 cannot change, and the planner reads only the first hypothesis, so its decisions
+  cannot change either.
+- Selection over the 15 seen campaigns and `tune9` (516 detected faults): 6 faults enter the top 3,
+  none leave it, no top-1 change, so the pre-committed rule adopted P.
+
+Detection is the round-7 primary and the planner is round 8's. The held-out set is two campaigns
+(76 faults, 40 in overlapping groups, all 14 kinds).
+
+## Targets (heldout9a + heldout9b)
+
+| Metric | Target | Round-9 system | Round-8 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.95 (72 of 76; 9a 0.90, 9b 1.00) | 0.95 | Yes |
+| Alert precision | ≥ 0.85 | 0.898 (9a 0.921, 9b 0.864) | 0.898 | Yes |
+| False incidents per day | — | 0.32 | 0.32 | |
+| Top-3 root cause | ≥ 0.90 and ≥ round 8 | 0.917 (66 of 72; 9a 0.94, 9b 0.89) | 0.903 (65 of 72) | Yes |
+| Top-3, single / overlapping faults | reported | 0.97 (33) / 0.87 (39) | 0.97 / 0.85 | |
+| Top-1 root cause | — | 0.75 | 0.75 | |
+| Recovery decisions valid (rule planner) | unchanged from round 8 | 0.80 (61 of 76), always-escalate 0.67 | 0.80 | Yes |
+| Unwarranted changes (rule planner) | unchanged from round 8 | 1 | 1 | Yes |
+
+## Negative results (round 9)
+
+1. **The gain is one fault out of 72** (an overlapping fault on `heldout9a`). A one-fault
+   difference is not significant by itself; P is kept because it never cost a fault on 16 + 2
+   campaigns and cannot change top-1 or the planner.
+2. **Top-3 on `heldout9b` alone is 0.89,** under 0.90, with and without P. Its 16 overlapping faults
+   score 0.81. Overlapping faults remain the weakest root-cause case.
+3. **The rule planner scores 0.80 here against 0.89 on `heldout8a`+`heldout8b`,** with the same
+   code. Per kind: `bad_transformation` 4 of 7, `task_crash` 3 of 5, `late_arrival` 5 of 8. The
+   round-8 figure was partly the luck of the fault draw.
+4. **One unwarranted change** (`heldout9b`, both systems): a timestamp shift on `topic:orders`
+   overlapped an incident where `silver_payments` ranked first. The planner read "abnormal output
+   from normal input" and rolled `silver.payments` back. This is the defect-7 failure mode
+   (a change planned on a wrong cause guess) recurring.
+5. Alert precision on `heldout9b` alone is 0.864, and recall on `heldout9a` alone is 0.90; the
+   pooled figures meet the targets.
+
+# Round 8 (`tune8`, `heldout8a`, `heldout8b`): superseded
 
 Round 8 tests the trial 19 changes, frozen (`0c10cea`) before the held-out campaigns were scored:
 

@@ -10,7 +10,7 @@ Last updated 2026-12-01.
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Eight rounds of campaigns have been run and scored:
+Nine rounds of campaigns have been run and scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
@@ -24,7 +24,14 @@ Eight rounds of campaigns have been run and scored:
 - round 7: `tune7` and `heldout7`, testing a fold ratio, a late-finish ranker fix and planner rules
   for late data and crashed ingest tasks (trial 18);
 - round 8: `tune8`, `heldout8a` and `heldout8b` (twice the held-out size), testing a crash
-  catch-up rule, a re-check of source shortfalls and a planned-event calendar (trial 19).
+  catch-up rule, a re-check of source shortfalls and a planned-event calendar (trial 19);
+- round 9: `tune9`, `heldout9a` and `heldout9b`, testing a ranker change that explains away
+  shared compute for places 2-3 (trial 20).
+
+On `heldout9a` + `heldout9b` (76 faults) every target is met: recall 0.95, alert precision 0.898,
+top-3 0.917 (round-8 system 0.903; overlapping 0.87 against 0.85), rule planner 0.80 against
+always-escalate 0.67 with one unwarranted change (same as round 8). `heldout9b` alone has top-3
+0.89. The planner's 0.80 is below its 0.89 on round 8's faults, with the same code.
 
 On `heldout8a` + `heldout8b` (73 faults) every target is met: recall 0.97, alert precision 0.862,
 top-3 0.96, rule planner 0.89 against always-escalate 0.70, no unwarranted changes. The round-7
@@ -154,11 +161,23 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 8, held-out)
+## Headline results (round 9, held-out)
 
-The detection configuration is the round-7 primary (unchanged). The rule planner adds the trial 19
-crash catch-up rule and the shortfall re-check, frozen (`0c10cea`) before `heldout8a` and
-`heldout8b` were scored.
+Detection is the round-7 primary and the planner is round 8's. The ranker adds the trial 20
+explain-away change, frozen (`f44da16`) before `heldout9a` and `heldout9b` were scored.
+
+| Metric | Target | `heldout9a` + `heldout9b` (76 faults) | Round-8 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.95 (72 of 76) | 0.95 | Yes |
+| Alert precision | ≥ 0.85 | 0.898 (9a 0.921, 9b 0.864) | 0.898 | Yes |
+| False incidents per day | — | 0.32 | 0.32 | |
+| Top-3 root cause | ≥ 0.90 and ≥ round 8 | 0.917 (9a 0.94, 9b 0.89) | 0.903 | Yes |
+| Top-3, single / overlapping faults | — | 0.97 (33) / 0.87 (39) | 0.97 / 0.85 | |
+| Top-1 root cause | — | 0.75 | 0.75 | |
+| Recovery decisions valid (rule planner) | unchanged | 0.80 (61 of 76), always-escalate 0.67 | 0.80 | Yes |
+| Unwarranted changes (rule planner) | unchanged | 1 | 1 | Yes |
+
+Round 8 on `heldout8a` + `heldout8b`:
 
 | Metric | Target | `heldout8a` + `heldout8b` (73 faults) | Round-7 system | Met? |
 |---|---|---|---|---|
@@ -231,11 +250,14 @@ evidence ranker.
 
 ## Next priorities
 
-1. Stress run `s2` (fresh seed) on the round-8 system, with declared and undeclared sales peaks.
-2. Short faults (1-2 h): top-3 0.70 in `s1`.
-3. `bad_transformation` blamed on its source when bronze carries a faint alert (10/17 in `s1`);
-   the relative-strength ranker change was rejected, so another signal is needed.
-4. Overlapping-fault root cause in the stress run (0.50-0.88).
+1. Stress run `s2` (fresh seed, running) on the round-8 system plus the trial 20 ranker change,
+   with declared and undeclared sales peaks.
+2. `bad_transformation` blamed on its source when bronze carries a faint alert (10/17 in `s1`,
+   4/7 on `heldout9`); the relative-strength ranker change was rejected, so another signal is needed.
+3. Planned changes on a wrong cause guess: one rollback on `heldout9b` after a timestamp shift
+   overlapped a task's incident ("abnormal output from normal input").
+4. Crashed tasks escalated instead of rerun (12/19 in `s1`, 3/5 on `heldout9`).
+5. Overlapping-fault root cause (0.81 on `heldout9b`, 0.50-0.88 in `s1`); short faults (0.70 in `s1`).
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits
