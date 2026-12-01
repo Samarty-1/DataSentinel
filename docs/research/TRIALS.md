@@ -1254,3 +1254,18 @@ change, scored once, pooled, against the round-9 system. Targets: detection and 
 construction (reported); rule planner above always-escalate and above the round-9 planner under
 composite scoring; unwarranted changes at most round 9's + 1; strict scoring and `split_plans`
 reported.
+
+## Trial 21: selection on `tune10` (2026-12-01)
+
+`tune10` (seed 3333, 34 faults, generated from `dfd3a4b`) was scored once with the round-9 planner
+and with Q (`docs/benchmarks/results/recovery-tune10-trial21.json`):
+
+- `tune10` alone: correct 33 → 33, unwarranted 0 → 0. Q splits one plan there and changes no
+  outcome; the one miss (`tune10-022-late_arrival`, escalated) is wrong under both.
+- `python scripts/select_trial21.py docs/benchmarks/results <18 seen> tune10`: 641 faults, correct
+  563 → 579 (net +16), unwarranted 6 → 3 (−3) → **ADOPT**.
+- Strict scoring (not deciding): net +7, unwarranted +6.
+
+`tune10` adds no evidence either way: the gain rests on the 18 seen campaigns the change was built
+on. The held-out pair is the real test. `SPLIT_REMAINDER = True` stays; this commit freezes the
+round-10 system before `heldout10a` and `heldout10b` are scored.
