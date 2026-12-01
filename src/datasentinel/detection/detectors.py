@@ -160,6 +160,31 @@ def scale_floor(calibration: np.ndarray) -> float:
     return float(max(1e-3, 0.05 * np.std(finite), 1e-3 * np.median(np.abs(finite))))
 
 
+# Batch quantiles (order statistics) of a column: on a column of small whole numbers they move in
+# steps, and can sit on one value for days (trial 22).
+QUANTILE_PREFIXES = ("profile.p50.", "profile.p95.")
+# A series is stepped when at least this share of calibration hours repeat the previous hour's value.
+STEPPED_SHARE = 0.5
+
+
+def step_floor(metric: str, calibration: np.ndarray) -> float:
+    """Typical step of a stepped batch quantile, from its calibration window only; 0 otherwise.
+
+    The median non-zero hour-to-hour change. Used as a minimum scale so one ordinary step of a
+    quantile that sat still for two days does not score as a large outlier.
+    """
+    if not metric.startswith(QUANTILE_PREFIXES):
+        return 0.0
+    finite = calibration[np.isfinite(calibration)]
+    if len(finite) < 48:
+        return 0.0
+    changes = np.abs(np.diff(finite))
+    moved = changes[changes > 1e-9]
+    if len(moved) == 0 or 1.0 - len(moved) / len(changes) < STEPPED_SHARE:
+        return 0.0
+    return float(np.median(moved))
+
+
 @dataclass(frozen=True)
 class Detector:
     name: str

@@ -1300,3 +1300,48 @@ Every target set for round 10 is met. Read plainly:
   `duplicate_events` escalated, one `bad_transformation` escalated.
 - Alert precision 0.846 is below the 0.85 general target. Detection is round 7's, unchanged since;
   `heldout8a` alone (0.847) and `heldout9b` alone (0.864) were near the line before.
+
+## Trial 22: round 11, protocol (2026-12-01)
+
+**Motivation.** On `heldout10a` + `heldout10b` pooled alert precision was 0.846, under the 0.85
+target. Over all 21 seen campaigns (716 faults) the primary detector raises 15,900 alerts, 2,100 of
+them false. By family, the worst are batch quantiles: `profile.p50` (343 false of 596) and
+`profile.p95` (162 of 410). Two series give 437 of those 505: `profile.p50.delta` on inventory
+(bronze and silver, 284 false, 26 true) and `profile.p95.quantity` on orders (153 false, 51 true).
+Both are order statistics of small whole numbers: the inventory median is exactly −1 in 417 of 504
+calibration hours of `tune9`, the orders p95 quantity exactly 3 in 440. After two quiet days the
+48-hour rolling deviation is zero, the scale falls to the series floor, and one ordinary step
+(−1 → −2) scores as a large outlier.
+
+**Change D (`STEP_FLOOR`, detection).** For a batch quantile (`profile.p50.*`, `profile.p95.*`)
+whose calibration hours repeat the previous hour's value at least half the time, the scale floor is
+at least the median non-zero hour-to-hour change in calibration (`detectors.step_floor`). One
+ordinary step then scores about 1; a real change still scores far above. Every other series, and
+quantiles that move every hour, are unchanged. Unit tests:
+`test_step_floor_applies_only_to_stepped_batch_quantiles`,
+`test_one_ordinary_step_after_a_quiet_spell_is_not_an_outlier`.
+
+**Development, 21 seen campaigns (716 faults), primary detector without and with D:**
+
+| | Without | With D |
+|---|---|---|
+| Faults detected | 696 | 697 |
+| Alert precision (pooled) | 0.876 | 0.894 |
+| False incidents | 495 | 377 |
+| Cause ranked first / in top 3 | 527 / 658 | 526 / 660 |
+
+Precision rises on every one of the 21 campaigns (smallest gains `heldout10a` 0.839 → 0.846,
+`tune7` 0.780 → 0.787). Per-campaign figures:
+`docs/benchmarks/results/detect-<camp>-trial22.json` (`base`, `step`).
+
+**Selection rule, fixed now** (`scripts/select_trial22.py`). Pooled over the 21 seen campaigns and
+`tune11`, adopt D if alert precision rises, at most one fault fewer is detected, at most one
+detected fault fewer has its cause in the top 3, and false incidents do not rise. The dry run on the
+seen campaigns adopts it.
+
+**Held-out:** `heldout11a` and `heldout11b`, generated from main `4f05d05` before any round-11
+change, scored once, pooled, against the round-10 system. Targets: alert precision ≥ 0.85 and above
+round 10; recall ≥ 0.90 and at most one fault below round 10; top-3 ≥ 0.90 and at most one fault
+below round 10; false incidents per day not above round 10. The planner reads the alerts, so its
+decisions can change: rule planner above always-escalate, unwarranted changes at most round 10's
++ 1, composite and strict scoring both reported.
