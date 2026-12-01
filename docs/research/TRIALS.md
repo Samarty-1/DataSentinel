@@ -1345,3 +1345,17 @@ round 10; recall ≥ 0.90 and at most one fault below round 10; top-3 ≥ 0.90 a
 below round 10; false incidents per day not above round 10. The planner reads the alerts, so its
 decisions can change: rule planner above always-escalate, unwarranted changes at most round 10's
 + 1, composite and strict scoring both reported.
+
+### Trial 22: tune11 selection (2026-12-01)
+
+`tune11` (39 faults, seed 4141, generated from `4f05d05`) scored once with D off and on.
+
+| | Without D | With D |
+|---|---|---|
+| tune11 alone: detected / precision / false incidents / top-1 / top-3 | 37 / 0.871 / 33 / 26 / 33 | 37 / 0.909 / 19 / 27 / 33 |
+| Pooled 22 campaigns (755 faults): detected | 733 | 734 |
+| Pooled: alert precision | 0.876 | 0.895 |
+| Pooled: false incidents | 528 | 396 |
+| Pooled: cause ranked first / in top 3 | 553 / 691 | 553 / 693 |
+
+Rule result: **ADOPT**. `STEP_FLOOR = True` is frozen as round 11; held-out is scored next, once.
