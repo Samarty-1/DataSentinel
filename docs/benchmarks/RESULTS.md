@@ -82,10 +82,13 @@ Detection is the round-7 primary and the planner is round 8's. The held-out set 
 3. **The rule planner scores 0.80 here against 0.89 on `heldout8a`+`heldout8b`,** with the same
    code. Per kind: `bad_transformation` 4 of 7, `task_crash` 3 of 5, `late_arrival` 5 of 8. The
    round-8 figure was partly the luck of the fault draw.
-4. **One unwarranted change** (`heldout9b`, both systems): a timestamp shift on `topic:orders`
-   overlapped an incident where `silver_payments` ranked first. The planner read "abnormal output
-   from normal input" and rolled `silver.payments` back. This is the defect-7 failure mode
-   (a change planned on a wrong cause guess) recurring.
+4. **One unwarranted change** (`heldout9b`, both systems), diagnosed after scoring: a timestamp
+   shift on `topic:orders` and a bad transformation in `silver_payments` started in the same hour
+   and were grouped into one incident (a weak `orders_fresh` alert folded into the payments
+   incident). The plan rolled `silver.payments` back, the correct repair for the bad transformation
+   (scored correct for that fault). Scored against the timestamp shift, the same rollback counts as
+   unwarranted, and that fault got no action. One plan per incident cannot handle two unrelated
+   causes; the scoring is left as it is.
 5. Alert precision on `heldout9b` alone is 0.864, and recall on `heldout9a` alone is 0.90; the
    pooled figures meet the targets.
 

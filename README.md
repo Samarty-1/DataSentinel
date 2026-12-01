@@ -48,7 +48,7 @@ Held-out results:
 | Alert precision | ≥ 0.85 | 0.898 (0.32 false incidents per day) | met |
 | Top-3 root cause | ≥ 0.90 | 0.92 (0.97 single faults, 0.87 overlapping) | met |
 | Recovery decision valid | above "always escalate" | rule planner 0.80, "always escalate" 0.67 | met |
-| Unauthorised recovery operations | 0 | 0 (1 allowed but unwarranted rollback) | met |
+| Unauthorised recovery operations | 0 | 0 (1 rollback scored unwarranted: right for one of two faults in the incident) | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |

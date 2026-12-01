@@ -254,8 +254,9 @@ evidence ranker.
    with declared and undeclared sales peaks.
 2. `bad_transformation` blamed on its source when bronze carries a faint alert (10/17 in `s1`,
    4/7 on `heldout9`); the relative-strength ranker change was rejected, so another signal is needed.
-3. Planned changes on a wrong cause guess: one rollback on `heldout9b` after a timestamp shift
-   overlapped a task's incident ("abnormal output from normal input").
+3. Two unrelated faults in one incident get one plan: on `heldout9b` a correct rollback for a bad
+   transformation is scored unwarranted against a timestamp shift folded into the same incident,
+   which got no action.
 4. Crashed tasks escalated instead of rerun (12/19 in `s1`, 3/5 on `heldout9`).
 5. Overlapping-fault root cause (0.81 on `heldout9b`, 0.50-0.88 in `s1`); short faults (0.70 in `s1`).
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
