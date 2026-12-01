@@ -54,14 +54,20 @@ from datasentinel.stores import open_event_log, open_lakehouse
 MUTATING = {"rollback_table", "rerun_downstream", "retry_task", "quarantine_partition", "pause_pipeline"}
 
 
-def plan_actions(plan: RecoveryPlan) -> set[str]:
-    """The ground-truth recovery labels a plan corresponds to."""
+def plan_actions(plan: RecoveryPlan, *, composite: bool = True) -> set[str]:
+    """The ground-truth recovery labels a plan corresponds to.
+
+    A plan can repair one cause and escalate the rest of its incident (trial 21). With
+    ``composite``, its escalate step counts as an escalation too; without it (the scoring used
+    through round 9), a plan is labelled by its most invasive step only.
+    """
     ops = {step.op for step in plan.steps}
+    escalates = {"escalate"} if composite and "escalate" in ops else set()
     if "rollback_table" in ops:
-        return {"rollback_table"}
+        return {"rollback_table"} | escalates
     if "rerun_tasks" in ops:
         # A rerun of the failed task and its dependants is both a retry and a downstream rerun.
-        return {"retry_task", "rerun_downstream"}
+        return {"retry_task", "rerun_downstream"} | escalates
     if "escalate" in ops:
         return {"escalate"}
     return {"none"}
@@ -93,9 +99,9 @@ def _plan_for(
     }
 
 
-def outcome(plan: RecoveryPlan, valid: Any) -> str:
+def outcome(plan: RecoveryPlan, valid: Any, *, composite: bool = True) -> str:
     """``correct`` if the plan's action is a valid recovery; a wrong change is ``unwarranted_change``."""
-    actions = plan_actions(plan)
+    actions = plan_actions(plan, composite=composite)
     if actions & set(valid):
         return "correct"
     return "unwarranted_change" if actions & MUTATING else "wrong"
@@ -183,6 +189,8 @@ def evaluate_recovery_decisions(
                 {
                     **row,
                     "outcome": outcome(plan, fault.valid_recoveries),
+                    # The same plan scored by its most invasive step only (the scoring through round 9).
+                    "outcome_strict": outcome(plan, fault.valid_recoveries, composite=False),
                     "top_hypothesis": hypotheses[0].node if hypotheses else None,
                     "plan_ops": [s.op for s in plan.steps],
                     "rationale": plan.rationale,
@@ -223,6 +231,10 @@ def evaluate_recovery_decisions(
                 1 for r in detected if r.get("retention_limited") and r["outcome"] != "correct"
             ),
             "unwarranted_changes": outcomes.count("unwarranted_change"),
+            # Scored without credit for a repair plan's escalate step (as through round 9).
+            "outcomes_strict": dict(Counter(r.get("outcome_strict", r["outcome"]) for r in rows)),
+            # Repair plans that also escalate alerts outside the repaired task's lineage.
+            "split_plans": sum(1 for r in detected if "escalate" in r["plan_ops"] and len(r["plan_ops"]) > 1),
             # Decisions held back to re-check a source shortfall, and how long they waited.
             "rechecked_decisions": sum(1 for r in detected if r.get("decision_wait_hours")),
             "recheck_wait_hours": [w for r in detected if (w := r.get("decision_wait_hours"))],

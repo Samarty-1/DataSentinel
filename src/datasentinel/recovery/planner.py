@@ -55,6 +55,10 @@ RETURNED = 0.5
 # Allow a crashed task's catch-up batches (trial 19); with CRASH_SCOPE, judge only its own lineage.
 CATCH_UP = True
 CRASH_SCOPE = False
+# Repair what one task explains and escalate the rest of the incident (trial 21): a repair plan for a
+# task also escalates every alert outside that task's lineage, and a crashed task is rerun when its
+# own lineage shows only missed runs, whatever else the incident holds.
+SPLIT_REMAINDER = True
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -461,6 +465,33 @@ def task_scope(lineage: LineageGraph, task_id: str) -> set[str]:
     return lineage.upstream(node) | lineage.downstream(node) | {node}
 
 
+def unexplained(incident: DetectedIncident, task_id: str, lineage: LineageGraph) -> list[Alert]:
+    """Alerts outside the task's lineage: nothing the task did can have caused them."""
+    scope = task_scope(lineage, task_id)
+    return [a for a in incident.alerts if a.entity not in scope]
+
+
+def with_remainder(
+    plan: RecoveryPlan, incident: DetectedIncident, task_id: str, lineage: LineageGraph
+) -> RecoveryPlan:
+    """``plan`` repairs ``task_id``; escalate whatever the incident holds outside its lineage.
+
+    Two unrelated faults can land in one incident. A repair for one of them says nothing about the
+    other, so its alerts go to a human instead of being left behind by the repair.
+    """
+    rest = unexplained(incident, task_id, lineage)
+    if not SPLIT_REMAINDER or not rest:
+        return plan
+    entities = sorted({a.entity for a in rest})
+    reason = f"alerts outside {task_id}'s lineage are not explained by it: {', '.join(entities)}"
+    return plan.model_copy(
+        update={
+            "rationale": f"{plan.rationale}; escalate the rest: {reason}",
+            "steps": (*plan.steps, PlanStep(op="escalate", params={"reason": reason})),
+        }
+    )
+
+
 def final_attempt_failed(incident: DetectedIncident, task_id: str) -> bool:
     """The task's final attempt failed during the incident, so an interval's output is missing."""
     return FINAL_ATTEMPT_FAILED in _own(incident, task_id)
@@ -479,7 +510,7 @@ def _failed_run_plan(
     evidence: tuple[str, ...],
 ) -> RecoveryPlan:
     """An ingest or silver task whose final attempt failed during the incident."""
-    scope = task_scope(lineage, task_id) if CRASH_SCOPE else None
+    scope = task_scope(lineage, task_id) if CRASH_SCOPE or SPLIT_REMAINDER else None
     if not only_missing_runs(incident, scope, catch_up=CATCH_UP):
         return _escalate(
             incident,
@@ -488,7 +519,7 @@ def _failed_run_plan(
         )
     # Its checkpoint lets the next scheduled run resume, but that run may be hours away and nothing
     # downstream refreshes until then: rerun it now (trial 18).
-    return rerun_plan(
+    plan = rerun_plan(
         incident,
         [task_id],
         dag,
@@ -496,6 +527,7 @@ def _failed_run_plan(
         evidence,
         f"{task_id} failed during the incident: rerun it rather than wait for its next run",
     )
+    return with_remainder(plan, incident, task_id, lineage)
 
 
 def plan_recovery(
@@ -543,12 +575,12 @@ def plan_recovery(
         plan = rebuild_plan(incident, task_id, lineage, lakehouse, dag, now, evidence)
         if plan is None:
             return _escalate(incident, f"no snapshot of {table} from before the incident", evidence)
-        return plan
+        return with_remainder(plan, incident, task_id, lineage)
     if task_id.startswith("gold_"):
         # A gold model recomputes whole intervals: rerun only what a failed run left missing.
         own = _own(incident, task_id)
         if FINAL_ATTEMPT_FAILED in own:
-            return rerun_plan(
+            plan = rerun_plan(
                 incident,
                 [task_id],
                 dag,
@@ -556,6 +588,7 @@ def plan_recovery(
                 evidence,
                 f"{task_id} failed during the incident: recompute the dates it missed",
             )
+            return with_remainder(plan, incident, task_id, lineage)
         if own & RAN_LATE:
             return monitor_plan(
                 incident, task_id, evidence, rationale=f"{task_id} ran late but finished: monitor"

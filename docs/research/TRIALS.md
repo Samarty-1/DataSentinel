@@ -1208,3 +1208,49 @@ top-3 0.872 against 0.846; single-fault top-3 0.970 for both; top-1 0.750 for bo
 0.803 for both (always-escalate 0.671), one unwarranted change for both. Every target is met.
 `heldout9b` alone has top-3 0.89. Results: `docs/benchmarks/results/heldout9{a,b}.json` (round 9),
 `heldout9{a,b}-round8.json`, `recovery-heldout9{a,b}[-round8].json`.
+
+## Trial 21: round 10, protocol (2026-12-01)
+
+**Motivation.** The current rule planner, run on all 18 seen campaigns (607 faults), is correct on
+530. The largest group of misses is crashed tasks escalated with "data values changed too" (10).
+Diagnosis (seen campaigns only): in almost every case the changed values sit outside the crashed
+task's lineage. They come from a second, unrelated fault folded into the same incident (for example
+payments rows dead-lettered during an `ingest_inventory` crash). The round-9 unwarranted change on
+`heldout9b` has the same cause the other way round: a correct rollback for one fault, while a
+co-occurring fault on another source got no action. Trial 19's `CRASH_SCOPE` judged only the
+task's lineage, but simply ignored the rest: +9 correct, +6 unwarranted, rejected.
+
+**Change Q (`SPLIT_REMAINDER`, rule planner).** A repair plan for a task (a crash rerun, a gold
+rerun, a silver rebuild) also escalates every alert outside that task's lineage, with the entities
+named. A crashed task is rerun when its own lineage shows only missed runs, whatever else the
+incident holds. Incidents with nothing outside the lineage get exactly the round-9 plan.
+
+**Scoring change S (`recovery_eval.plan_actions`).** Through round 9 a plan was labelled by its most
+invasive step only, so a plan that repairs and escalates could only count as the repair. With S,
+its escalate step also counts as an escalation. Plans without both kinds of step score exactly as
+before. None of the round-9 planner's 588 plans on the 18 seen campaigns mixes the two, so S changes none of its outcomes. Every row
+also records `outcome_strict` (the old labelling), and every summary `outcomes_strict` and
+`split_plans`, so both scorings are reported from here on.
+
+**Development, 18 seen campaigns (607 faults), round-9 planner against Q:**
+
+- composite scoring: correct 530 → 546 (+16), unwarranted changes 6 → 3;
+- strict scoring: correct +7, unwarranted +6 (the rerun counted against the co-occurring fault);
+- 39 repair plans also escalate something: added human work, reported as `split_plans`;
+- one decision gets worse: `heldout5-009` (re-sent payments, valid `none`) now sees an
+  `ingest_orders` rerun in its incident and is scored unwarranted;
+- unit test `test_a_repair_escalates_alerts_outside_the_repaired_task_lineage` fails without Q/S.
+
+Per-fault outcomes: `docs/benchmarks/results/recovery-<camp>-trial21.json` (`base`, `q`,
+`q_strict`).
+
+**Selection rule, fixed now** (`scripts/select_trial21.py`). Over the 18 seen campaigns and
+`tune10`, adopt Q if net correct decisions (composite) > 0 and the added unwarranted changes are at
+most half the net. The dry run on the seen campaigns adopts it. Strict figures are reported but do
+not decide.
+
+**Held-out:** `heldout10a` and `heldout10b`, generated from main `dfd3a4b` before any round-10
+change, scored once, pooled, against the round-9 system. Targets: detection and RCA unchanged by
+construction (reported); rule planner above always-escalate and above the round-9 planner under
+composite scoring; unwarranted changes at most round 9's + 1; strict scoring and `split_plans`
+reported.
