@@ -1189,3 +1189,14 @@ are scored once, pooled, against the round-8 system. Targets:
 
 A stress run on a fresh seed follows, to check short faults.
 
+**Selection (`tune9`, scored once, 2026-12-01).** `tune9` (seed 2727, 37 faults, 35 detected) adds
+one entry and no exits: a `category_shift` on `topic:shipments` moves from rank 10 to rank 2. Top-1
+is 22/35 with and without the change; top-3 goes from 32 to 33.
+
+`python scripts/select_trial20.py docs/benchmarks/results <15 seen campaigns> tune9`:
+516 detected faults: 6 enter the top 3, 0 leave it, 0 top-1 changes, so the rule **adopts** P.
+`EXPLAIN_AWAY_INFRA = True` is frozen for the held-out scoring.
+
+`tune9` detection with the unchanged primary configuration: recall 0.946, alert precision 0.902,
+0.39 false incidents a day.
+
