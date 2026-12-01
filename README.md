@@ -32,40 +32,42 @@ repair actually restores the data.
 
 ## Results
 
-Nine rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
+Ten rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
 The configuration was frozen before held-out scoring in every round.
 
-The current round has 37 tuning faults and 76 held-out faults in two campaigns:
+The current round has 34 tuning faults and 75 held-out faults in two campaigns:
 
-- 40 of the held-out faults overlap with another fault;
+- 38 of the held-out faults overlap with another fault;
 - all 14 fault kinds appear, including one that only held-out campaigns contain.
 
 Held-out results:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.95 (72 of 76) | met |
-| Alert precision | ≥ 0.85 | 0.898 (0.32 false incidents per day) | met |
-| Top-3 root cause | ≥ 0.90 | 0.92 (0.97 single faults, 0.87 overlapping) | met |
-| Recovery decision valid | above "always escalate" | rule planner 0.80, "always escalate" 0.67 | met |
-| Unauthorised recovery operations | 0 | 0 (1 rollback scored unwarranted: right for one of two faults in the incident) | met |
+| Detection recall | ≥ 0.90 | 0.99 (74 of 75) | met |
+| Alert precision | ≥ 0.85 | 0.846 (0.48 false incidents per day) | **missed** |
+| Top-3 root cause | ≥ 0.90 | 0.96 (1.00 single faults, 0.92 overlapping) | met |
+| Recovery decision valid | above "always escalate" | rule planner 0.91, "always escalate" 0.71 | met |
+| Unauthorised recovery operations | 0 | 0 (no unwarranted changes) | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
 
-A stress suite also runs the frozen system under 11 operating conditions: traffic levels, sales
-peaks, growth, noisy lateness, overlap, fault length and spacing, and short calibration. Over 212
-faults it keeps recall at 0.98 and the planner ahead of always escalating everywhere, but top-3 falls
-to 0.86 overall and 0.70 on 1–2 hour faults.
+A stress suite also runs the frozen system under 12 operating conditions: traffic levels, declared
+and undeclared sales peaks, growth, noisy lateness, overlap, fault length and spacing, and short
+calibration. Over 229 faults (round-9 system) recall is 0.97, top-3 0.94 and the planner 0.86
+against 0.70 for always escalating; undeclared sales peaks drop alert precision to 0.38.
 
 Negative results are reported alongside the positive ones:
 
-- Round 9 adds one fault to the top 3 out of 72; round 8 added two planner decisions out of 73.
-  Gains this small are within the noise of one held-out set.
-- The same rule planner scores 0.89 on round 8's held-out faults and 0.80 on round 9's.
-- Undeclared sales peaks drop alert precision to 0.45. Round 8 lets operators declare them.
+- Alert precision on the round-10 held-out pair is 0.846, under the 0.85 target.
+- Round 10's planner gains one decision out of 75, and only under a scoring change that credits a
+  plan for escalating what its repair does not cover; scored the old way it ties round 9. Round 9
+  added one fault to the top 3 out of 72. Gains this small are within the noise of one held-out set.
+- The same rule planner scored 0.89 on round 8's held-out faults and 0.80 on round 9's.
+- Undeclared sales peaks drop alert precision to 0.38. Round 8 lets operators declare them (0.74).
 - Top-3 was below 0.90 on the round-8 tuning campaign (0.83), on `heldout9b` alone (0.89) and in
-  the stress run, so the held-out 0.92 is not a guarantee.
+  the first stress run (0.86), so the held-out 0.96 is not a guarantee.
 - In round 3 the rule planner lost to always escalating; it needed a fourth campaign pair to pass.
 - None of the research methods (MLP detector, learned ranker, causal discovery) is a significant
   improvement.

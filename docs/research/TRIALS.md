@@ -1269,3 +1269,34 @@ and with Q (`docs/benchmarks/results/recovery-tune10-trial21.json`):
 `tune10` adds no evidence either way: the gain rests on the 18 seen campaigns the change was built
 on. The held-out pair is the real test. `SPLIT_REMAINDER = True` stays; this commit freezes the
 round-10 system before `heldout10a` and `heldout10b` are scored.
+
+## Trial 21: held-out result (2026-12-01)
+
+`heldout10a` (seed 3535) and `heldout10b` (seed 3737), generated from `dfd3a4b` before any round-10
+code, scored once with the frozen round-10 system (`1b3ec71`) and the round-9 system (worktree at
+`dfd3a4b`). 75 faults, 38 in overlapping groups, all 14 kinds in each campaign.
+
+| | Round 10 | Round 9 | Target | Met? |
+|---|---|---|---|---|
+| Recall | 0.987 (74 of 75) | 0.987 | unchanged | Yes |
+| Alert precision | 0.846 (10a 0.839, 10b 0.852) | 0.846 | unchanged (general target ≥ 0.85) | Unchanged; **0.85 missed** |
+| Top-3 (single / overlapping) | 0.959 (1.00 / 0.92) | 0.959 | unchanged | Yes |
+| Rule planner, composite | 0.907 (68 of 75) | 0.893 (67) | above always-escalate (0.707) and round 9 | Yes |
+| Unwarranted changes, composite | 0 | 1 | at most round 9 + 1 | Yes |
+| Rule planner, strict | 67 correct, 1 unwarranted | 67, 1 | reported | no change |
+| `split_plans` | 5 | 0 | reported | |
+
+Every target set for round 10 is met. Read plainly:
+
+- **The one gained decision exists only under scoring change S.** `heldout10a-008-stuck_partition`
+  shares an incident with `heldout10a-008b-bad_transformation`. Round 9 rolls back the table and
+  reruns, right for 008b and unwarranted for 008; round 10 makes the same repair and escalates the
+  rest, which S credits for 008. Under the round-9 scoring, round 10 and round 9 are identical
+  here (67 correct, 1 unwarranted).
+- Five plans split (repair + escalate); four of them were already correct, so on this pair the
+  change mostly adds escalations for people to read.
+- The planner misses 7: three `late_arrival` (escalated or missed where no action or a downstream
+  rerun was right), two `volume_drop` monitored where escalation was needed, one
+  `duplicate_events` escalated, one `bad_transformation` escalated.
+- Alert precision 0.846 is below the 0.85 general target. Detection is round 7's, unchanged since;
+  `heldout8a` alone (0.847) and `heldout9b` alone (0.864) were near the line before.

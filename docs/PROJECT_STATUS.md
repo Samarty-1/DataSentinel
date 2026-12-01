@@ -10,7 +10,7 @@ Last updated 2026-12-01.
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Nine rounds of campaigns have been run and scored:
+Ten rounds of campaigns have been run and scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
@@ -26,7 +26,15 @@ Nine rounds of campaigns have been run and scored:
 - round 8: `tune8`, `heldout8a` and `heldout8b` (twice the held-out size), testing a crash
   catch-up rule, a re-check of source shortfalls and a planned-event calendar (trial 19);
 - round 9: `tune9`, `heldout9a` and `heldout9b`, testing a ranker change that explains away
-  shared compute for places 2-3 (trial 20).
+  shared compute for places 2-3 (trial 20);
+- round 10: `tune10`, `heldout10a` and `heldout10b`, testing a planner change that repairs one task
+  and escalates the alerts outside its lineage, with a scoring change that credits both (trial 21).
+
+On `heldout10a` + `heldout10b` (75 faults) recall is 0.99, top-3 0.96 (overlapping 0.92) and the
+rule planner 0.91 against always-escalate 0.71 with no unwarranted changes. **Alert precision is
+0.846, under the 0.85 target**, with detection unchanged since round 7. Round 10's planner gains one
+decision over round 9, and only under the new scoring; scored the old way the two are identical
+here (67 of 75, one unwarranted change).
 
 On `heldout9a` + `heldout9b` (76 faults) every target is met: recall 0.95, alert precision 0.898,
 top-3 0.917 (round-8 system 0.903; overlapping 0.87 against 0.85), rule planner 0.80 against
@@ -43,13 +51,14 @@ detection and top-3 on this campaign; round 7 gains one fault on top-1 (0.74 →
 the planner (0.86 → 0.89).
 
 A stress suite (`scripts/run_scenarios.py`, `datasentinel.simulation.stress`) runs the frozen system
-under 11 operating conditions (traffic levels, sales peaks, growth, noisy lateness, overlap, fault
-length and spacing, short calibration). Its first run (`s1`, 212 faults, round-7 system) shows:
+under 12 operating conditions (traffic levels, declared and undeclared sales peaks, growth, noisy
+lateness, overlap, fault length and spacing, short calibration). Its second run (`s2`, 229 faults,
+round-9 system) shows:
 
-- recall 0.98 and the planner ahead of always escalating everywhere;
-- alert precision 0.45 under undeclared sales peaks;
-- top-3 0.70 on 1-2 h faults, and 0.83 even at baseline;
-- `late_arrival` planned correctly 3/16, `task_crash` 12/19, `bad_transformation` 10/17.
+- recall 0.97, top-3 0.94 (`s1`, round 7: 0.86), 0.90 or above in 11 of 12 conditions;
+- the planner at 0.86 against 0.70 for always escalating, with 2 unwarranted changes (`s1`: 7);
+- alert precision 0.38 under undeclared sales peaks, 0.74 when they are declared;
+- `task_crash` planned correctly 10/19, `late_arrival` 7/16, `bad_transformation` 15/20.
 
 Details: [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Results and target misses:
 [`docs/benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
@@ -161,7 +170,24 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 9, held-out)
+## Headline results (round 10, held-out)
+
+Detection and root cause are round 9's. The planner adds the trial 21 change (`SPLIT_REMAINDER`),
+frozen (`1b3ec71`) before `heldout10a` and `heldout10b` were scored.
+
+| Metric | Target | `heldout10a` + `heldout10b` (75 faults) | Round-9 system | Met? |
+|---|---|---|---|---|
+| Detection recall | ≥ 0.90 | 0.99 (74 of 75) | 0.99 | Yes |
+| Alert precision | ≥ 0.85 | 0.846 (10a 0.839, 10b 0.852) | 0.846 | **No** |
+| False incidents per day | — | 0.48 | 0.48 | |
+| Top-3 root cause | ≥ 0.90 | 0.96 (10a 0.97, 10b 0.95) | 0.96 | Yes |
+| Top-3, single / overlapping faults | — | 1.00 (36) / 0.92 (38) | 1.00 / 0.92 | |
+| Top-1 root cause | — | 0.80 | 0.80 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.71) and round 9 | 0.91 (68 of 75) | 0.89 (67) | Yes |
+| Unwarranted changes (composite) | at most round 9 + 1 | 0 | 1 | Yes |
+| Valid / unwarranted, strict scoring | reported | 67 / 1 | 67 / 1 | |
+
+Round 9 on `heldout9a` + `heldout9b`:
 
 Detection is the round-7 primary and the planner is round 8's. The ranker adds the trial 20
 explain-away change, frozen (`f44da16`) before `heldout9a` and `heldout9b` were scored.
@@ -250,15 +276,15 @@ evidence ranker.
 
 ## Next priorities
 
-1. Stress run `s2` (fresh seed, running) on the round-8 system plus the trial 20 ranker change,
-   with declared and undeclared sales peaks.
-2. `bad_transformation` blamed on its source when bronze carries a faint alert (10/17 in `s1`,
-   4/7 on `heldout9`); the relative-strength ranker change was rejected, so another signal is needed.
-3. Two unrelated faults in one incident get one plan: on `heldout9b` a correct rollback for a bad
-   transformation is scored unwarranted against a timestamp shift folded into the same incident,
-   which got no action.
-4. Crashed tasks escalated instead of rerun (12/19 in `s1`, 3/5 on `heldout9`).
-5. Overlapping-fault root cause (0.81 on `heldout9b`, 0.50-0.88 in `s1`); short faults (0.70 in `s1`).
+1. Alert precision under 0.85 on `heldout10a` (0.839) and pooled (0.846); undeclared sales peaks at
+   0.38 in `s2`. Look at the false alerts on the tuning sets (task finish delays and silver
+   profile percentiles lead on `tune10`).
+2. Crashed tasks escalated instead of rerun (10/19 in `s2`). Round 10 splits off unrelated alerts,
+   but `s2` ran the round-9 planner; the next stress run will show whether it helps outside the
+   campaigns it was built on.
+3. Late arrivals (7/16 in `s2`, 2/5 on `heldout10`): incidents an hour long or with a noisy partial
+   return. A return-fraction threshold gained about 2 decisions on edge values and was not adopted.
+4. `bad_transformation` blamed on its source when bronze carries a faint alert (15/20 in `s2`).
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits
