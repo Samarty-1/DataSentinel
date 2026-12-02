@@ -1359,3 +1359,24 @@ decisions can change: rule planner above always-escalate, unwarranted changes at
 | Pooled: cause ranked first / in top 3 | 553 / 691 | 553 / 693 |
 
 Rule result: **ADOPT**. `STEP_FLOOR = True` is frozen as round 11; held-out is scored next, once.
+
+### Trial 22: held-out result (2026-12-02)
+
+`heldout11a` (seed 4343, 36 faults) and `heldout11b` (seed 4545, 37 faults), generated from
+`4f05d05`, scored once: round 11 from `15a6095`, round 10 from a worktree at `4f05d05`.
+(A first scoring attempt on 2026-12-01 was stopped by Claude Code for low memory within a minute,
+before any result was written; the rerun ran two jobs at a time.)
+
+| | Round 11 | Round 10 | Target | Met |
+|---|---|---|---|---|
+| Alert precision | 0.920 | 0.897 | ≥ 0.85 and above round 10 | Yes |
+| Recall | 0.986 (72/73) | 0.986 | ≥ 0.90, ≤ 1 fault below | Yes |
+| Top-3 | 0.931 (67/72) | 0.944 (68) | ≥ 0.90, ≤ 1 fault below | Yes, at the limit |
+| False incidents per day | 0.27 | 0.38 | not above round 10 | Yes |
+| Planner composite / always-escalate | 0.877 / 0.726 | 0.890 | above always-escalate | Yes |
+| Unwarranted (composite) | 2 | 2 | ≤ round 10 + 1 | Yes |
+| Strict correct / unwarranted | 63 / 3 | 64 / 3 | reported | |
+
+All targets met; D is merged. Negatives: top-3 loses one overlapping fault; the planner loses one
+decision (`heldout11a-002-duplicate_events`, none → escalate). Results:
+`docs/benchmarks/results/heldout11{a,b}.json`, `-round10.json`, `recovery-heldout11{a,b}*.json`.
