@@ -30,7 +30,14 @@ Ten rounds of campaigns have been run and scored:
 - round 10: `tune10`, `heldout10a` and `heldout10b`, testing a planner change that repairs one task
   and escalates the alerts outside its lineage, with a scoring change that credits both (trial 21);
 - round 11: `tune11`, `heldout11a` and `heldout11b`, testing a scale floor for batch quantiles that
-  move in steps (trial 22).
+  move in steps (trial 22);
+- round 12: `tune12`, `heldout12a` and `heldout12b`, testing a wider symptom inhibition for the
+  orphan rules (trial 23).
+
+On `heldout12a` + `heldout12b` (65 faults) every target is met, by small margins: alert precision
+0.894 (round-11 system 0.892), false incidents per day 0.27 (0.28), recall 0.97, top-3 0.905 (both;
+overlapping 0.78), rule planner 0.88 against always-escalate 0.69 with 1 unwarranted change. The
+change removed 5 alerts on these faults, 2 of them true.
 
 On `heldout11a` + `heldout11b` (73 faults) every target is met: alert precision 0.920 (round 10
 system 0.897), false incidents per day 0.27 (0.38), recall 0.99, top-3 0.93 (one fault below round
@@ -177,7 +184,25 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 11, held-out)
+## Headline results (round 12, held-out)
+
+The planner and ranker are round 10's, detection round 11's plus the trial 23 orphan-rule
+inhibition (`INHIBIT_PARENT_UPSTREAM`), frozen (`29cd078`) before `heldout12a` and `heldout12b`
+were scored.
+
+| Metric | Target | `heldout12a` + `heldout12b` (65 faults) | Round-11 system | Met? |
+|---|---|---|---|---|
+| Alert precision | ≥ 0.85 and above round 11 | 0.894 (12a 0.918, 12b 0.872) | 0.892 | Yes |
+| Detection recall | ≥ 0.90 | 0.97 (63 of 65) | 0.97 | Yes |
+| False incidents per day | not above round 11 | 0.27 | 0.28 | Yes |
+| Top-3 root cause | ≥ 0.90, ≤ 1 fault below round 11 | 0.905 (57 of 63) | 0.905 | Yes |
+| Top-3, single / overlapping faults | — | 0.96 (45) / 0.78 (18) | 0.96 / 0.78 | |
+| Top-1 root cause | — | 0.78 | 0.78 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.69) | 0.88 (57 of 65) | 0.86 (56) | Yes |
+| Unwarranted changes (composite) | at most round 11 + 1 | 1 | 1 | Yes |
+| Valid / unwarranted, strict scoring | reported | 57 / 1 | 56 / 1 | |
+
+Round 11 on `heldout11a` + `heldout11b`:
 
 The planner and ranker are round 10's. Detection adds the trial 22 step floor (`STEP_FLOOR`),
 frozen (`15a6095`) before `heldout11a` and `heldout11b` were scored.
@@ -300,18 +325,17 @@ evidence ranker.
 
 ## Next priorities
 
-1. Orphan-rule false alerts: `rule.shipments_have_orders` was false 47 times in 47 and
-   `rule.payments_have_orders` 99 in 122 over the seen campaigns, mostly lingering after a problem
-   already reported upstream of the orders table. Trial 23 (branch `improve/round-12`) also lets
-   alerts on the orders raw table and tasks inhibit them; a quick what-if removes 67 false and 19
-   true alerts with no fault lost. Not yet evaluated properly.
-2. Late arrivals: 31 of 48 correct over the seen campaigns, misses almost all escalations.
+1. Late arrivals: 31 of 48 correct over the seen campaigns, 2 of 4 on `heldout12`; misses are
+   almost all escalations. Many incidents are shorter than the shortfall, so the planner sees too
+   small a deficit to judge the return. A what-if that extends the deficit window while counts stay
+   below usual moves 4 late arrivals and 1 volume drop to monitor on the seen campaigns (round 13).
+2. Top-3 on overlapping faults (0.78 on `heldout12`, 0.88 on `heldout11`).
 3. Freshness-rule false alerts (about 200 over the seen campaigns). Inhibiting them after an alert
    on the same table in the previous day was tried and rejected: it drops 151 true alerts for 38
    false.
 4. Undeclared sales peaks (precision 0.38 in `s2`), crashed tasks under stress (10/19 in `s2`; 42
    of 46 on the normal campaigns), `bad_transformation` blamed on its source (15/20 in `s2`). A
-   new stress run with the round-11 system is due.
+   new stress run with the current system is due.
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits

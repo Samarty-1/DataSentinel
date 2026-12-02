@@ -35,18 +35,18 @@ repair actually restores the data.
 Ten rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
 The configuration was frozen before held-out scoring in every round.
 
-The current round (11) has 39 tuning faults and 73 held-out faults in two campaigns; 34 of the
+The current round (12) has 35 tuning faults and 65 held-out faults in two campaigns; 18 of the
 held-out faults overlap with another fault.
 
 Held-out results:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.99 (72 of 73) | met |
-| Alert precision | ≥ 0.85 | 0.920 (0.27 false incidents per day; round 10 missed at 0.846) | met |
-| Top-3 root cause | ≥ 0.90 | 0.93 (0.97 single faults, 0.88 overlapping) | met |
-| Recovery decision valid | above "always escalate" | rule planner 0.88, "always escalate" 0.73 | met |
-| Unauthorised recovery operations | 0 in the security suite | 0 (on held-out faults the planner proposed 2 changes that were not needed) | met |
+| Detection recall | ≥ 0.90 | 0.97 (63 of 65) | met |
+| Alert precision | ≥ 0.85 | 0.894 (0.27 false incidents per day; round 11's pair 0.920, round 10's 0.846) | met |
+| Top-3 root cause | ≥ 0.90 | 0.905 (0.96 single faults, 0.78 overlapping) | met |
+| Recovery decision valid | above "always escalate" | rule planner 0.88, "always escalate" 0.69 | met |
+| Unauthorised recovery operations | 0 in the security suite | 0 (on held-out faults the planner proposed 1 change that was not needed) | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
@@ -60,7 +60,8 @@ Negative results are reported alongside the positive ones:
 
 - Alert precision on the round-10 held-out pair was 0.846, under the 0.85 target. Round 11's step
   floor lifts it to 0.920 on its own held-out pair (round-10 system 0.897), at the cost of one
-  fault out of the top 3 and one planner decision.
+  fault out of the top 3 and one planner decision. Round 12's orphan-rule inhibition removed 128
+  alerts in development but only 5 on its held-out pair, 2 of them true.
 - Round 10's planner gains one decision out of 75, and only under a scoring change that credits a
   plan for escalating what its repair does not cover; scored the old way it ties round 9. Round 9
   added one fault to the top 3 out of 72. Gains this small are within the noise of one held-out set.

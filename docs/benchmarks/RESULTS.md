@@ -1,12 +1,14 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-02. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-03. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Eleven rounds of campaigns were run:
+Twelve rounds of campaigns were run:
 
-- **Round 11** (`tune11`, `heldout11a`, `heldout11b`) is current. It tests a scale floor for
+- **Round 12** (`tune12`, `heldout12a`, `heldout12b`) is current. It tests a wider symptom
+  inhibition for the orphan rules, to cut false alerts (trial 23).
+- **Round 11** (`tune11`, `heldout11a`, `heldout11b`) tested a scale floor for
   batch quantiles that move in steps, to cut false alerts (trial 22).
 - **Round 10** (`tune10`, `heldout10a`, `heldout10b`) tested a planner change that
   repairs one task and escalates the alerts outside its lineage (trial 21).
@@ -29,19 +31,19 @@ Eleven rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 10 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 11 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 11, `heldout11a` + `heldout11b`, 73 faults, against the round-10 system on the same faults):**
+**In short (round 12, `heldout12a` + `heldout12b`, 65 faults, against the round-11 system on the same faults):**
 
-- **Alert precision 0.920, up from 0.897**, and false incidents per day 0.27, down from 0.38. Round
-  10's own held-out set had missed the 0.85 target (0.846); this one clears it on both campaigns.
-- **Recall 0.99 and top-3 root cause 0.93**, both within the allowed one fault of round 10. Top-3
-  lost exactly one fault (68 → 67), all of it on overlapping faults (0.91 → 0.88).
-- **Rule planner 0.88 against 0.73 for always escalating**, 2 unwarranted changes. That is one
-  decision worse than round 10 (0.89): a duplicate-events fault is now escalated instead of left
-  alone.
-- **The stress run predates rounds 10 and 11:** over 229 faults in 12 operating conditions (`s2`,
+- **Every target is met, but round 12's own gain is small:** alert precision 0.894 against 0.892,
+  false incidents per day 0.27 against 0.28. On the 22 seen development campaigns it removed 128 alerts
+  (precision 0.895 → 0.900); here it removed 5, 2 of them true.
+- **Recall 0.97 and top-3 root cause 0.905** for both systems; top-3 on overlapping faults is 0.78
+  (18 faults), the weakest figure in this round.
+- **Rule planner 0.88 against 0.69 for always escalating**, 1 unwarranted change (round 11 0.86).
+- **Round 11** (step floor) lifted precision from 0.897 to 0.920 on its own held-out pair.
+- **The stress run predates rounds 10 to 12:** over 229 faults in 12 operating conditions (`s2`,
   round-9 system), top-3 is 0.94 but undeclared sales peaks drop alert precision to 0.38, and
   crashed tasks are planned correctly 10 times in 19 (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
@@ -49,7 +51,46 @@ committed before the held-out campaign was scored.
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 11 (`tune11`, `heldout11a`, `heldout11b`): current
+# Round 12 (`tune12`, `heldout12a`, `heldout12b`): current
+
+Round 12 tests one detector change (trial 23), frozen (`29cd078`) before the held-out campaigns
+were scored. The campaigns were generated from main `d0d8d34`, before any round-12 code existed.
+
+- **Parent-upstream inhibition (I):** an orphan-rule alert (`rule.payments_have_orders`,
+  `rule.shipments_have_orders`) is dropped when the orders raw table or the orders ingest or build
+  task alerted within the rule's look-back, as it already was when `silver.orders` alerted. Over the
+  21 seen campaigns these rules were false 146 times in 169.
+- Selection over the 22 seen campaigns and `tune12` (790 faults): precision 0.896 → 0.902, false
+  incidents 411 → 392, detected, top-1 and top-3 unchanged, so the pre-committed rule adopted I.
+
+Root cause and the planner are round 10's. The held-out set is two campaigns (65 faults, 18 in
+overlapping groups).
+
+## Targets (heldout12a + heldout12b)
+
+| Metric | Target | Round-12 system | Round-11 system | Met? |
+|---|---|---|---|---|
+| Alert precision | ≥ 0.85 and above round 11 | 0.894 (12a 0.918, 12b 0.872) | 0.892 | Yes, by 0.002 |
+| Detection recall | ≥ 0.90, at most one fault below round 11 | 0.969 (63 of 65; 12b 0.94) | 0.969 | Yes |
+| Top-3 root cause | ≥ 0.90, at most one fault below round 11 | 0.905 (57 of 63) | 0.905 | Yes |
+| Top-3, single / overlapping faults | reported | 0.96 (45) / 0.78 (18) | 0.96 / 0.78 | |
+| False incidents per day | not above round 11 | 0.27 | 0.28 | Yes |
+| Top-1 root cause | — | 0.78 | 0.78 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.69) | 0.877 (57 of 65) | 0.862 (56) | Yes |
+| Unwarranted changes (composite) | at most round 11 + 1 | 1 | 1 | Yes |
+| Recovery decisions valid / unwarranted (strict) | reported | 57 / 1 | 56 / 1 | |
+
+## Negative results (round 12)
+
+1. **The change barely shows on held-out faults.** It removed 5 alerts (all on `heldout12a`), and
+   2 of the 5 were true. Precision rose by 0.002; `heldout12b` is unchanged.
+2. **The planner gain is not the change's own:** `heldout12a-002-duplicate_events` moved from
+   escalate to none because the alerts changed, the reverse of round 11's loss on the same kind.
+3. **Top-3 on overlapping faults is 0.78** for both systems, and top-3 overall is 0.905, just over
+   the line.
+4. **Late arrivals stay weak:** 2 of 4 correct.
+
+# Round 11 (`tune11`, `heldout11a`, `heldout11b`)
 
 Round 11 tests one detector change (trial 22), frozen (`15a6095`) before the held-out campaigns
 were scored. The campaigns were generated from main `4f05d05`, before any round-11 code existed.
