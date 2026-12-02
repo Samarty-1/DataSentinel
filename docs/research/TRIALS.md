@@ -1409,8 +1409,8 @@ table in the previous day. On the seen alert dumps it would drop 151 true alerts
 | False incidents | 396 | 377 |
 | Cause ranked first / in top 3 | 553 / 693 | 553 / 693 |
 
-Precision rises on 13 campaigns, is unchanged on 8 and falls on one (`tune3` 0.857 → 0.855: 7
-alerts removed, 1 of them true). A sanity run of the code with I off reproduces round 11 on `tune8`
+Precision rises on 12 campaigns, is unchanged on 8 and falls slightly on two (`tune3` 0.857 →
+0.855, 7 alerts removed, 1 of them true; `heldout10b` 0.8785 → 0.8778, 4 removed, 1 true). A sanity run of the code with I off reproduces round 11 on `tune8`
 exactly. Per-campaign figures: `docs/benchmarks/results/detect-<camp>-trial23.json` (`base`, `inh`).
 
 **Selection rule, fixed now** (`scripts/select_trial23.py`, the trial 22 rule). Pooled over the 22
