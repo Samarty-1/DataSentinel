@@ -49,7 +49,7 @@ import pandas as pd
 from datasentinel.contracts import Alert, Severity
 from datasentinel.core.clock import ensure_utc
 from datasentinel.core.ids import stable_id
-from datasentinel.detection.detectors import DETECTORS, scale_floor, transform_for
+from datasentinel.detection.detectors import DETECTORS, scale_floor, step_floor, transform_for
 from datasentinel.detection.inhibition import Inhibition, default_inhibitions, inhibit
 from datasentinel.storage import OperationalStore
 
@@ -62,6 +62,9 @@ PRIMARY_DETECTORS: tuple[str, ...] = ("rolling_z",)
 # Platform-wide false-incident budget of the primary configuration (None: per-series budget only).
 # No budgeted config reached the 0.90 recall gate on tune2, so the primary has none.
 PRIMARY_INCIDENTS_PER_DAY: float | None = None
+# Trial 22: a stepped batch quantile's typical step is its minimum scale (detectors.step_floor).
+STEP_FLOOR = True
+
 # Fixed platform-wide threshold multiplier of the primary configuration, chosen by the trial 14 rule
 # on tune2r and tune3 (docs/research/TRIALS.md) before heldout3 was scored.
 PRIMARY_THRESHOLD_MULTIPLIER: float = 1.5
@@ -199,6 +202,8 @@ class AlertEngine:
             floor = self.floors.get(s.key)
             if floor is None:
                 floor = scale_floor(x[s.index < cutoff])
+                if STEP_FLOOR:
+                    floor = max(floor, step_floor(s.metric, x[s.index < cutoff]))
                 self.floors[s.key] = floor
             n_train = int(np.sum(s.index < cutoff))
             scores = {d: DETECTORS[d](x, floor, n_train) for d in self.detectors_for(s.metric)}

@@ -10,7 +10,8 @@ from hypothesis import strategies as st
 
 from datasentinel.contracts import Alert, Severity
 from datasentinel.detection import DETECTORS, AlertEngine, Inhibition, Series, default_inhibitions, inhibit
-from datasentinel.detection.detectors import scale_floor, transform_for
+from datasentinel.detection import engine as engine_module
+from datasentinel.detection.detectors import scale_floor, step_floor, transform_for
 from datasentinel.incidents import DetectedIncident as Incident
 from datasentinel.incidents import Grouping, build_incidents, group_alerts
 from datasentinel.lineage import build_lineage
@@ -67,6 +68,31 @@ def test_transform_is_chosen_by_metric_name_not_data() -> None:
 def test_scale_floor_never_zero() -> None:
     assert scale_floor(np.zeros(100)) > 0
     assert scale_floor(np.array([])) > 0
+
+
+def test_step_floor_applies_only_to_stepped_batch_quantiles() -> None:
+    stepped = np.where(np.arange(24 * 14) % 10 == 0, -2.0, -1.0)
+    smooth = np.random.default_rng(1).normal(20.0, 1.0, 24 * 14)
+    assert step_floor("profile.p50.delta", stepped) == pytest.approx(1.0)
+    assert step_floor("profile.mean.delta", stepped) == 0.0  # not a quantile
+    assert step_floor("profile.p50.unit_price", smooth) == 0.0  # not stepped
+    assert step_floor("profile.p50.delta", stepped[:24]) == 0.0  # too short to judge
+
+
+def test_one_ordinary_step_after_a_quiet_spell_is_not_an_outlier(monkeypatch: pytest.MonkeyPatch) -> None:
+    values = np.where(np.arange(24 * 21) % 10 == 0, -2.0, -1.0)
+    values[24 * 15 : 24 * 18] = -1.0  # three quiet days after calibration
+    values[24 * 18] = -2.0  # one ordinary step
+    values[24 * 19] = -40.0  # a real change
+    series = make_series(values, entity="bronze.inventory_raw", metric="profile.p50.delta")
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    monkeypatch.setattr(engine_module, "STEP_FLOOR", False)
+    plain = AlertEngine(("rolling_z",), calibration_end=cutoff).score([series])[0].scores["rolling_z"]
+    monkeypatch.setattr(engine_module, "STEP_FLOOR", True)
+    floored = AlertEngine(("rolling_z",), calibration_end=cutoff).score([series])[0].scores["rolling_z"]
+    assert plain[24 * 18] > 10  # without the floor, the step looks like a huge outlier
+    assert floored[24 * 18] <= 1.0 + 1e-9
+    assert floored[24 * 19] > 5  # a real change still stands out
 
 
 def make_series(values: np.ndarray, entity: str = "silver.orders", metric: str = "rows_valid") -> Series:

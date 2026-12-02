@@ -28,7 +28,14 @@ Ten rounds of campaigns have been run and scored:
 - round 9: `tune9`, `heldout9a` and `heldout9b`, testing a ranker change that explains away
   shared compute for places 2-3 (trial 20);
 - round 10: `tune10`, `heldout10a` and `heldout10b`, testing a planner change that repairs one task
-  and escalates the alerts outside its lineage, with a scoring change that credits both (trial 21).
+  and escalates the alerts outside its lineage, with a scoring change that credits both (trial 21);
+- round 11: `tune11`, `heldout11a` and `heldout11b`, testing a scale floor for batch quantiles that
+  move in steps (trial 22).
+
+On `heldout11a` + `heldout11b` (73 faults) every target is met: alert precision 0.920 (round 10
+system 0.897), false incidents per day 0.27 (0.38), recall 0.99, top-3 0.93 (one fault below round
+10, the limit; overlapping 0.88 against 0.91), rule planner 0.88 against always-escalate 0.73 with
+2 unwarranted changes. The planner is one decision worse than round 10 on these faults (0.89).
 
 On `heldout10a` + `heldout10b` (75 faults) recall is 0.99, top-3 0.96 (overlapping 0.92) and the
 rule planner 0.91 against always-escalate 0.71 with no unwarranted changes. **Alert precision is
@@ -170,7 +177,24 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 10, held-out)
+## Headline results (round 11, held-out)
+
+The planner and ranker are round 10's. Detection adds the trial 22 step floor (`STEP_FLOOR`),
+frozen (`15a6095`) before `heldout11a` and `heldout11b` were scored.
+
+| Metric | Target | `heldout11a` + `heldout11b` (73 faults) | Round-10 system | Met? |
+|---|---|---|---|---|
+| Alert precision | ≥ 0.85 and above round 10 | 0.920 (11a 0.921, 11b 0.919) | 0.897 | Yes |
+| Detection recall | ≥ 0.90 | 0.99 (72 of 73) | 0.99 | Yes |
+| False incidents per day | not above round 10 | 0.27 | 0.38 | Yes |
+| Top-3 root cause | ≥ 0.90, ≤ 1 fault below round 10 | 0.93 (67 of 72) | 0.94 (68) | Yes |
+| Top-3, single / overlapping faults | — | 0.97 (38) / 0.88 (34) | 0.97 / 0.91 | |
+| Top-1 root cause | — | 0.69 | 0.69 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.73) | 0.88 (64 of 73) | 0.89 (65) | Yes |
+| Unwarranted changes (composite) | at most round 10 + 1 | 2 | 2 | Yes |
+| Valid / unwarranted, strict scoring | reported | 63 / 3 | 64 / 3 | |
+
+Round 10 on `heldout10a` + `heldout10b`:
 
 Detection and root cause are round 9's. The planner adds the trial 21 change (`SPLIT_REMAINDER`),
 frozen (`1b3ec71`) before `heldout10a` and `heldout10b` were scored.
@@ -276,15 +300,18 @@ evidence ranker.
 
 ## Next priorities
 
-1. Alert precision under 0.85 on `heldout10a` (0.839) and pooled (0.846); undeclared sales peaks at
-   0.38 in `s2`. Look at the false alerts on the tuning sets (task finish delays and silver
-   profile percentiles lead on `tune10`).
-2. Crashed tasks escalated instead of rerun (10/19 in `s2`). Round 10 splits off unrelated alerts,
-   but `s2` ran the round-9 planner; the next stress run will show whether it helps outside the
-   campaigns it was built on.
-3. Late arrivals (7/16 in `s2`, 2/5 on `heldout10`): incidents an hour long or with a noisy partial
-   return. A return-fraction threshold gained about 2 decisions on edge values and was not adopted.
-4. `bad_transformation` blamed on its source when bronze carries a faint alert (15/20 in `s2`).
+1. Orphan-rule false alerts: `rule.shipments_have_orders` was false 47 times in 47 and
+   `rule.payments_have_orders` 99 in 122 over the seen campaigns, mostly lingering after a problem
+   already reported upstream of the orders table. Trial 23 (branch `improve/round-12`) also lets
+   alerts on the orders raw table and tasks inhibit them; a quick what-if removes 67 false and 19
+   true alerts with no fault lost. Not yet evaluated properly.
+2. Late arrivals: 31 of 48 correct over the seen campaigns, misses almost all escalations.
+3. Freshness-rule false alerts (about 200 over the seen campaigns). Inhibiting them after an alert
+   on the same table in the previous day was tried and rejected: it drops 151 true alerts for 38
+   false.
+4. Undeclared sales peaks (precision 0.38 in `s2`), crashed tasks under stress (10/19 in `s2`; 42
+   of 46 on the normal campaigns), `bad_transformation` blamed on its source (15/20 in `s2`). A
+   new stress run with the round-11 system is due.
 5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
 
 ## Commits

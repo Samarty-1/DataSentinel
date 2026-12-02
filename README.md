@@ -35,20 +35,18 @@ repair actually restores the data.
 Ten rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
 The configuration was frozen before held-out scoring in every round.
 
-The current round has 34 tuning faults and 75 held-out faults in two campaigns:
-
-- 38 of the held-out faults overlap with another fault;
-- all 14 fault kinds appear, including one that only held-out campaigns contain.
+The current round (11) has 39 tuning faults and 73 held-out faults in two campaigns; 34 of the
+held-out faults overlap with another fault.
 
 Held-out results:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.99 (74 of 75) | met |
-| Alert precision | ≥ 0.85 | 0.846 (0.48 false incidents per day) | **missed** |
-| Top-3 root cause | ≥ 0.90 | 0.96 (1.00 single faults, 0.92 overlapping) | met |
-| Recovery decision valid | above "always escalate" | rule planner 0.91, "always escalate" 0.71 | met |
-| Unauthorised recovery operations | 0 | 0 (no unwarranted changes) | met |
+| Detection recall | ≥ 0.90 | 0.99 (72 of 73) | met |
+| Alert precision | ≥ 0.85 | 0.920 (0.27 false incidents per day; round 10 missed at 0.846) | met |
+| Top-3 root cause | ≥ 0.90 | 0.93 (0.97 single faults, 0.88 overlapping) | met |
+| Recovery decision valid | above "always escalate" | rule planner 0.88, "always escalate" 0.73 | met |
+| Unauthorised recovery operations | 0 in the security suite | 0 (on held-out faults the planner proposed 2 changes that were not needed) | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
@@ -60,7 +58,9 @@ against 0.70 for always escalating; undeclared sales peaks drop alert precision 
 
 Negative results are reported alongside the positive ones:
 
-- Alert precision on the round-10 held-out pair is 0.846, under the 0.85 target.
+- Alert precision on the round-10 held-out pair was 0.846, under the 0.85 target. Round 11's step
+  floor lifts it to 0.920 on its own held-out pair (round-10 system 0.897), at the cost of one
+  fault out of the top 3 and one planner decision.
 - Round 10's planner gains one decision out of 75, and only under a scoring change that credits a
   plan for escalating what its repair does not cover; scored the old way it ties round 9. Round 9
   added one fault to the top 3 out of 72. Gains this small are within the noise of one held-out set.

@@ -1,12 +1,14 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-01. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-02. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Ten rounds of campaigns were run:
+Eleven rounds of campaigns were run:
 
-- **Round 10** (`tune10`, `heldout10a`, `heldout10b`) is current. It tests a planner change that
+- **Round 11** (`tune11`, `heldout11a`, `heldout11b`) is current. It tests a scale floor for
+  batch quantiles that move in steps, to cut false alerts (trial 22).
+- **Round 10** (`tune10`, `heldout10a`, `heldout10b`) tested a planner change that
   repairs one task and escalates the alerts outside its lineage (trial 21).
 - **Round 9** (`tune9`, `heldout9a`, `heldout9b`) tested a ranker change for
   incidents where shared compute ranks first (trial 20).
@@ -27,27 +29,69 @@ Ten rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 9 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 10 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 10, `heldout10a` + `heldout10b`, 75 faults, against the round-9 system on the same faults):**
+**In short (round 11, `heldout11a` + `heldout11b`, 73 faults, against the round-10 system on the same faults):**
 
-- **Recall 0.99, top-3 root cause 0.96** (overlapping faults 0.92), rule planner 0.91 against 0.71
-  for always escalating, no unwarranted changes.
-- **Alert precision is 0.846, just under the 0.85 target.** Detection has not changed since round 7.
-- **Round 10's planner gain is one decision, and only under a new scoring rule** that credits a
-  plan for escalating what its repair does not cover. Scored the old way, rounds 9 and 10 are
-  identical on these faults. Over all 641 faults seen in development it is +16 (composite) or +7
-  (strict).
-- **The stress run is less flattering:** over 229 faults in 12 operating conditions (`s2`, round-9
-  system), top-3 is 0.94 but undeclared sales peaks drop alert precision to 0.38, and crashed tasks
-  are planned correctly 10 times in 19 (below).
+- **Alert precision 0.920, up from 0.897**, and false incidents per day 0.27, down from 0.38. Round
+  10's own held-out set had missed the 0.85 target (0.846); this one clears it on both campaigns.
+- **Recall 0.99 and top-3 root cause 0.93**, both within the allowed one fault of round 10. Top-3
+  lost exactly one fault (68 → 67), all of it on overlapping faults (0.91 → 0.88).
+- **Rule planner 0.88 against 0.73 for always escalating**, 2 unwarranted changes. That is one
+  decision worse than round 10 (0.89): a duplicate-events fault is now escalated instead of left
+  alone.
+- **The stress run predates rounds 10 and 11:** over 229 faults in 12 operating conditions (`s2`,
+  round-9 system), top-3 is 0.94 but undeclared sales peaks drop alert precision to 0.38, and
+  crashed tasks are planned correctly 10 times in 19 (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 10 (`tune10`, `heldout10a`, `heldout10b`): current
+# Round 11 (`tune11`, `heldout11a`, `heldout11b`): current
+
+Round 11 tests one detector change (trial 22), frozen (`15a6095`) before the held-out campaigns
+were scored. The campaigns were generated from main `4f05d05`, before any round-11 code existed.
+
+- **Step floor (D):** batch quantiles (`profile.p50.*`, `profile.p95.*`) whose calibration hours
+  mostly repeat the previous value move in steps. Their scale floor is raised to the median
+  non-zero hour-to-hour change, so one ordinary step no longer scores as an outlier. These two
+  series families held 505 of about 2,100 false alerts in the 21 seen campaigns.
+- Selection over the 21 seen campaigns and `tune11` (755 faults): precision 0.876 → 0.895, false
+  incidents 528 → 396, detected 733 → 734, top-3 691 → 693, so the pre-committed rule adopted D.
+  `tune11` alone: precision 0.871 → 0.909, false incidents 33 → 19, nothing lost.
+
+Root cause and the planner are round 10's. The held-out set is two campaigns (73 faults, 34 in
+overlapping groups).
+
+## Targets (heldout11a + heldout11b)
+
+| Metric | Target | Round-11 system | Round-10 system | Met? |
+|---|---|---|---|---|
+| Alert precision | ≥ 0.85 and above round 10 | 0.920 (11a 0.921, 11b 0.919) | 0.897 | Yes |
+| Detection recall | ≥ 0.90, at most one fault below round 10 | 0.986 (72 of 73) | 0.986 | Yes |
+| Top-3 root cause | ≥ 0.90, at most one fault below round 10 | 0.931 (67 of 72) | 0.944 (68) | Yes, at the limit |
+| Top-3, single / overlapping faults | reported | 0.97 (38) / 0.88 (34) | 0.97 / 0.91 | |
+| False incidents per day | not above round 10 | 0.27 | 0.38 | Yes |
+| Top-1 root cause | — | 0.69 | 0.69 | |
+| Recovery decisions valid (rule planner, composite) | above always-escalate (0.73) | 0.877 (64 of 73) | 0.890 (65) | Yes |
+| Unwarranted changes (composite) | at most round 10 + 1 | 2 | 2 | Yes |
+| Recovery decisions valid / unwarranted (strict) | reported | 63 / 3 | 64 / 3 | |
+
+## Negative results (round 11)
+
+1. **Top-3 lost one fault**, the most the target allows, and it is an overlapping fault
+   (overlapping 0.91 → 0.88). With fewer false alerts some incidents group differently.
+2. **The planner is one decision worse.** `heldout11a-002-duplicate_events` was correctly left
+   alone by round 10 and is escalated by round 11: the planner reads the alerts, and they changed.
+   Escalating is the safe direction, but it is still a wrong call.
+3. **Top-1 is 0.69 on this set** (0.80 on round 10's), for both systems: these faults are harder to
+   rank, not the change.
+4. **Late arrivals stay weak:** 3 of 4 correct here, 31 of 48 on all seen campaigns, where the
+   misses are almost all escalations.
+
+# Round 10 (`tune10`, `heldout10a`, `heldout10b`)
 
 Round 10 tests one planner change (trial 21), frozen (`1b3ec71`) before the held-out campaigns were
 scored. The campaigns were generated from main `dfd3a4b`, before any round-10 code existed.
