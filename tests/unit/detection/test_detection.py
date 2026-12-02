@@ -226,15 +226,33 @@ def test_orphan_alerts_that_repeat_a_parent_problem_are_inhibited() -> None:
     alerts = [earlier, parent, within, other, later]
     assert inhibit(alerts, [rule]) == [earlier, parent, other, later]
     assert inhibit(alerts, []) == alerts
-    # The packaged rules give one inhibition per referential rule, over the rule's own look-back.
+    # The packaged rules inhibit each referential rule on its parent and the parent's upstream
+    # (raw table, ingest and build tasks), over the rule's own look-back.
+    parents = ("silver.orders", "bronze.orders_raw", "task:ingest_orders", "task:silver_orders")
     assert {(i.entity, i.metric, i.source, i.window) for i in default_inhibitions()} == {
-        ("silver.payments", "rule.payments_have_orders", "silver.orders", timedelta(days=2)),
-        ("silver.shipments", "rule.shipments_have_orders", "silver.orders", timedelta(days=2)),
+        (child, f"rule.{name}", source, timedelta(days=2))
+        for child, name in (
+            ("silver.payments", "payments_have_orders"),
+            ("silver.shipments", "shipments_have_orders"),
+        )
+        for source in parents
     }
     cutoff = INDEX[24 * 14].to_pydatetime()
     engine = AlertEngine(("rolling_z",), calibration_end=cutoff, inhibitions=[rule])
     engine.fit(engine.score([make_series(seasonal())]))
     assert AlertEngine.from_state(engine.state()).inhibitions == (rule,)
+
+
+def test_an_alert_upstream_of_the_parent_also_inhibits_orphan_alerts() -> None:
+    rules = [
+        Inhibition("silver.payments", "rule.payments_have_orders", source, timedelta(days=2))
+        for source in ("silver.orders", "bronze.orders_raw")
+    ]
+    raw = _alert("bronze.orders_raw", "profile.rows", 10)  # the raw table alerted, silver.orders did not
+    within = _alert("silver.payments", "rule.payments_have_orders", 30)
+    alone = _alert("silver.payments", "rule.payments_have_orders", 100)  # nothing upstream alerted
+    assert inhibit([raw, within, alone], rules) == [raw, alone]
+    assert inhibit([raw, within, alone], rules[:1]) == [raw, within, alone]
 
 
 def test_seasonal_window_compares_the_trailing_mean_with_the_same_hours_on_earlier_days() -> None:

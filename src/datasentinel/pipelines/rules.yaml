@@ -6,6 +6,7 @@ rules:
     time_column: payment_ts
     parent_table: silver.orders
     parent_column: order_id
+    parent_sources: [bronze.orders_raw, task:ingest_orders, task:silver_orders]
     max_orphan_rate: 0.01
   - name: shipments_have_orders
     kind: referential
@@ -17,6 +18,7 @@ rules:
     lookback_days: 2
     parent_lookback_days: 7
     partition_slack_days: 3
+    parent_sources: [bronze.orders_raw, task:ingest_orders, task:silver_orders]
     max_orphan_rate: 0.01
   - name: orders_unique
     kind: unique

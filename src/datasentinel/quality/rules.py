@@ -43,6 +43,9 @@ class ReferentialRule(_Rule):
     # When the child table is partitioned by something other than its time column (shipments by
     # promised date), read this many extra days of partitions so no child in the window is missed.
     partition_slack_days: int = Field(default=0, ge=0)
+    # Nodes upstream of the parent table (its raw table and tasks). An alert there also orphans the
+    # children, so the detector treats it like an alert on the parent itself (symptom inhibition).
+    parent_sources: list[str] = Field(default_factory=list)
 
 
 class UniquenessRule(_Rule):
