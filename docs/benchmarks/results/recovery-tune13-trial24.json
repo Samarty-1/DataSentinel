@@ -1,0 +1,470 @@
+[
+ {
+  "fault": "tune13-000-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "ext_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-001-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "ext_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-002-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-002b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-003-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "wrong",
+  "ext": "wrong",
+  "base_strict": "wrong",
+  "ext_strict": "wrong",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-004-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-005-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-006-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-007-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-007b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-008-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "ext_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-009-late_arrival",
+  "kind": "late_arrival",
+  "base": "missed",
+  "ext": "missed",
+  "base_strict": "missed",
+  "ext_strict": "missed",
+  "base_ops": null,
+  "ext_ops": null
+ },
+ {
+  "fault": "tune13-010-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-010b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-011-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "unwarranted_change",
+  "ext_strict": "unwarranted_change",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "ext_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-011b-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "ext_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-012-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-012b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-013-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "ext_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-014-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-014b-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-015-late_arrival",
+  "kind": "late_arrival",
+  "base": "wrong",
+  "ext": "correct",
+  "base_strict": "wrong",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-016-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "rerun_tasks"
+  ],
+  "ext_ops": [
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-017-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-018-volume_drop",
+  "kind": "volume_drop",
+  "base": "wrong",
+  "ext": "wrong",
+  "base_strict": "wrong",
+  "ext_strict": "wrong",
+  "base_ops": [
+   "none"
+  ],
+  "ext_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-019-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-020-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-021-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-022-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-023-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-024-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "ext_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-025-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "ext_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-025b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "ext": "correct",
+  "base_strict": "correct",
+  "ext_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "ext_ops": [
+   "escalate"
+  ]
+ }
+]

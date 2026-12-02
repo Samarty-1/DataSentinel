@@ -1497,3 +1497,17 @@ generated from main `65484f0` before any round-13 change, scored once, pooled, a
 system. Targets: rule planner (composite) at least round 12 and above always-escalate; unwarranted
 changes at most round 12's; strict scoring reported. Detection is unchanged by construction; its
 figures are reported against the standing targets (recall, top-3 ≥ 0.90, precision ≥ 0.85).
+
+### Trial 24: tune13 selection (2026-12-03)
+
+`tune13` (33 faults, seed 6161, generated from `65484f0`) scored once with E off and on.
+
+| | Without E | With E |
+|---|---|---|
+| tune13 alone: correct / unwarranted (composite) | 29 / 0 | 30 / 0 |
+| tune13 alone: correct / unwarranted (strict) | 28 / 1 | 29 / 1 |
+| Pooled 28 campaigns (961 faults): correct / unwarranted (composite) | 864 / 6 | 868 / 6 |
+| Pooled: correct / unwarranted (strict) | 850 / 20 | 854 / 20 |
+
+The one `tune13` change is `tune13-015-late_arrival`, escalate to monitor (right). Rule result:
+**ADOPT**. `EXTEND_SHORTFALL = True` is frozen as round 13; held-out is scored next, once.
