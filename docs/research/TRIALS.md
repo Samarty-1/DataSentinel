@@ -1459,3 +1459,41 @@ All targets met; I is merged. The effect on these faults is small: I removed 5 a
 `heldout12a`, and 2 of the 5 were true (none was a fault's only alert). `heldout12b` is unchanged.
 The planner gains `heldout12a-002-duplicate_events` (escalate → none), as alerts changed.
 Results: `docs/benchmarks/results/heldout12{a,b}.json`, `-round11.json`, `recovery-heldout12{a,b}*.json`.
+
+## Trial 24: round 13, protocol (2026-12-03)
+
+**Motivation.** Over the seen campaigns the rule planner gets 31 of 48 late arrivals right, and the
+misses are almost all escalations. Several come from incidents shorter than the shortfall: the
+alerts cover an hour while the source sends too little for several. The trial 19 re-check measures
+the deficit only while the incident lasts, finds less than an hour's usual volume missing, gives no
+verdict, and the planner escalates.
+
+**Change E (`EXTEND_SHORTFALL`).** `returned_fraction` keeps counting the deficit past the
+incident's end for as long as the hourly counts stay below usual, and counts the return from there.
+Everything else in the re-check (18 hours from the incident's start, monitor if at least half came
+back) is unchanged. Detection and root cause are untouched, so only recovery decisions can change.
+Unit test: `test_a_shortfall_that_outlasts_its_incident_is_counted_until_the_counts_recover`.
+
+**Development, 27 seen campaigns (928 faults), round-12 planner without and with E:**
+
+| | Round 12 | With E |
+|---|---|---|
+| Correct (composite) | 835 | 838 |
+| Unwarranted changes (composite) | 6 | 6 |
+| Correct / unwarranted (strict) | 822 / 19 | 825 / 19 |
+
+Five decisions change, all from escalate to monitor (`none`): four late arrivals become right
+(`heldout2-026`, `tune4-018`, `tune5-003`, `heldout6-019`) and one volume drop becomes wrong
+(`heldout5-017`, whose counts came back above usual after the drop). Per-fault rows:
+`docs/benchmarks/results/recovery-<camp>-trial24.json`.
+
+**Selection rule, fixed now** (`scripts/select_trial24.py`). Pooled over the 27 seen campaigns and
+`tune13`, adopt E if composite correct decisions rise, composite unwarranted changes do not rise,
+strict correct decisions do not fall and strict unwarranted changes do not rise. The dry run on the
+seen campaigns adopts it.
+
+**Held-out:** `heldout13a` (seed 6363) and `heldout13b` (seed 6565), with `tune13` (seed 6161),
+generated from main `65484f0` before any round-13 change, scored once, pooled, against the round-12
+system. Targets: rule planner (composite) at least round 12 and above always-escalate; unwarranted
+changes at most round 12's; strict scoring reported. Detection is unchanged by construction; its
+figures are reported against the standing targets (recall, top-3 ≥ 0.90, precision ≥ 0.85).
