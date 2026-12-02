@@ -1380,3 +1380,47 @@ before any result was written; the rerun ran two jobs at a time.)
 All targets met; D is merged. Negatives: top-3 loses one overlapping fault; the planner loses one
 decision (`heldout11a-002-duplicate_events`, none → escalate). Results:
 `docs/benchmarks/results/heldout11{a,b}.json`, `-round10.json`, `recovery-heldout11{a,b}*.json`.
+
+## Trial 23: round 12, protocol (2026-12-03)
+
+**Motivation.** Over the 21 seen campaigns the orphan rules are mostly false:
+`rule.shipments_have_orders` 47 false of 47, `rule.payments_have_orders` 99 of 122. Most come
+within a day of a real fault and repeat a problem already reported upstream of the orders table
+(its raw table or its ingest and build tasks) while `silver.orders` itself stayed quiet, so the
+trial 15 inhibition, which only looks at `silver.orders`, keeps them.
+
+**Change I (`INHIBIT_PARENT_UPSTREAM`).** A referential rule lists `parent_sources`, the nodes
+upstream of its parent table (`bronze.orders_raw`, `task:ingest_orders`, `task:silver_orders`). An
+alert on any of them within the rule's look-back inhibits a later orphan alert, as an alert on the
+parent table already did. An orphan alert with nothing upstream before it still fires. The rule's
+measured values do not change, so the change can be scored on existing campaigns. Unit test:
+`test_an_alert_upstream_of_the_parent_also_inhibits_orphan_alerts`.
+
+Also tried, and rejected before any code: inhibiting freshness alerts after an alert on the same
+table in the previous day. On the seen alert dumps it would drop 151 true alerts to remove 38 false.
+
+**Development, 22 seen campaigns (21 + `tune11`, 755 faults), round 11 primary without and with I:**
+
+| | Round 11 | With I |
+|---|---|---|
+| Faults detected | 734 | 734 |
+| Alert precision (pooled) | 0.895 | 0.900 |
+| Alerts | 15,814 | 15,686 |
+| False incidents | 396 | 377 |
+| Cause ranked first / in top 3 | 553 / 693 | 553 / 693 |
+
+Precision rises on 13 campaigns, is unchanged on 8 and falls on one (`tune3` 0.857 → 0.855: 7
+alerts removed, 1 of them true). A sanity run of the code with I off reproduces round 11 on `tune8`
+exactly. Per-campaign figures: `docs/benchmarks/results/detect-<camp>-trial23.json` (`base`, `inh`).
+
+**Selection rule, fixed now** (`scripts/select_trial23.py`, the trial 22 rule). Pooled over the 22
+seen campaigns and `tune12`, adopt I if alert precision rises, at most one fault fewer is detected,
+at most one detected fault fewer has its cause in the top 3, and false incidents do not rise. The dry
+run on the seen campaigns adopts it.
+
+**Held-out:** `heldout12a` (seed 5353) and `heldout12b` (seed 5555), with `tune12` (seed 5151),
+generated from main `d0d8d34` before any round-12 change, scored once, pooled, against the round-11
+system. Targets: alert precision ≥ 0.85 and above round 11; recall ≥ 0.90 and at most one fault
+below round 11; top-3 ≥ 0.90 and at most one fault below round 11; false incidents per day not
+above round 11. Rule planner above always-escalate, unwarranted changes at most round 11's + 1,
+composite and strict scoring both reported.

@@ -1,0 +1,26 @@
+{
+ "base": {
+  "faults": 33,
+  "detected": 31,
+  "alerts": 897,
+  "alert_precision": 0.8907469342251951,
+  "incidents": 45,
+  "incident_precision": 0.6444444444444445,
+  "false_incidents_per_day": 0.2541363335539378,
+  "recall": 0.9393939393939394,
+  "top1": 0.7419354838709677,
+  "top3": 0.967741935483871
+ },
+ "inh": {
+  "faults": 33,
+  "detected": 31,
+  "alerts": 896,
+  "alert_precision": 0.8917410714285714,
+  "incidents": 45,
+  "incident_precision": 0.6444444444444445,
+  "false_incidents_per_day": 0.2541363335539378,
+  "recall": 0.9393939393939394,
+  "top1": 0.7419354838709677,
+  "top3": 0.967741935483871
+ }
+}
