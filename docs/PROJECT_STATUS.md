@@ -32,7 +32,14 @@ Ten rounds of campaigns have been run and scored:
 - round 11: `tune11`, `heldout11a` and `heldout11b`, testing a scale floor for batch quantiles that
   move in steps (trial 22);
 - round 12: `tune12`, `heldout12a` and `heldout12b`, testing a wider symptom inhibition for the
-  orphan rules (trial 23).
+  orphan rules (trial 23);
+- round 13: `tune13`, `heldout13a` and `heldout13b`, testing a planner change for late arrivals
+  whose shortfall outlasts the incident (trial 24).
+
+On `heldout13a` + `heldout13b` (77 faults) every target is met, but the change altered no held-out
+decision: rule planner 0.909 for both systems against always-escalate 0.70, 0 unwarranted changes;
+recall 0.97, alert precision 0.877, top-3 0.933 (overlapping 0.88). Its gain is in development and
+tuning only: 864 → 868 correct decisions of 961.
 
 On `heldout12a` + `heldout12b` (65 faults) every target is met, by small margins: alert precision
 0.894 (round-11 system 0.892), false incidents per day 0.27 (0.28), recall 0.97, top-3 0.905 (both;
@@ -184,7 +191,23 @@ CI runs the suite on Ubuntu and Windows × Python 3.12/3.13. A `standard-profile
 Compose stack, runs the live tests (and fails if any of them skip), builds the image and renders the
 Kubernetes manifests.
 
-## Headline results (round 12, held-out)
+## Headline results (round 13, held-out)
+
+Detection and ranking are round 12's, the planner round 10's plus the trial 24 extended shortfall
+(`EXTEND_SHORTFALL`), frozen (`53ead90`) before `heldout13a` and `heldout13b` were scored.
+
+| Metric | Target | `heldout13a` + `heldout13b` (77 faults) | Round-12 system | Met? |
+|---|---|---|---|---|
+| Recovery decisions valid (rule planner, composite) | ≥ round 12, above always-escalate (0.70) | 0.91 (70 of 77) | 0.91 | Yes (tie) |
+| Unwarranted changes (composite) | at most round 12 | 0 | 0 | Yes |
+| Valid / unwarranted, strict scoring | reported | 68 / 2 | 68 / 2 | |
+| Detection recall | ≥ 0.90 | 0.97 (75 of 77) | same | Yes |
+| Alert precision | ≥ 0.85 | 0.877 (13a 0.933, 13b 0.838) | same | Yes |
+| False incidents per day | reported | 0.37 | same | |
+| Top-3 root cause | ≥ 0.90 | 0.933 (70 of 75) | same | Yes |
+| Top-3, single / overlapping faults | — | 1.00 (33) / 0.88 (42) | same | |
+
+Round 12 on `heldout12a` + `heldout12b`:
 
 The planner and ranker are round 10's, detection round 11's plus the trial 23 orphan-rule
 inhibition (`INHIBIT_PARENT_UPSTREAM`), frozen (`29cd078`) before `heldout12a` and `heldout12b`
@@ -325,11 +348,10 @@ evidence ranker.
 
 ## Next priorities
 
-1. Late arrivals: 31 of 48 correct over the seen campaigns, 2 of 4 on `heldout12`; misses are
-   almost all escalations. Many incidents are shorter than the shortfall, so the planner sees too
-   small a deficit to judge the return. A what-if that extends the deficit window while counts stay
-   below usual moves 4 late arrivals and 1 volume drop to monitor on the seen campaigns (round 13).
-2. Top-3 on overlapping faults (0.78 on `heldout12`, 0.88 on `heldout11`).
+1. Late arrivals: round 13's extended shortfall gained 4 decisions in development and tuning but
+   none on `heldout13` (4 of 6 right). The remaining misses are mostly late arrivals that share an
+   incident with a fault that changed values; separating them needs per-source incident splitting.
+2. Top-3 on overlapping faults (0.88 on `heldout13`, 0.78 on `heldout12`, 0.88 on `heldout11`).
 3. Freshness-rule false alerts (about 200 over the seen campaigns). Inhibiting them after an alert
    on the same table in the previous day was tried and rejected: it drops 151 true alerts for 38
    false.

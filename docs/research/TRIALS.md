@@ -1511,3 +1511,25 @@ figures are reported against the standing targets (recall, top-3 ≥ 0.90, preci
 
 The one `tune13` change is `tune13-015-late_arrival`, escalate to monitor (right). Rule result:
 **ADOPT**. `EXTEND_SHORTFALL = True` is frozen as round 13; held-out is scored next, once.
+
+### Trial 24: held-out result (2026-12-03)
+
+`heldout13a` + `heldout13b` (77 faults, 42 in overlapping groups) scored once, round-13 system
+(`53ead90`) against round 12 (`65484f0`).
+
+| | Round 13 (E on) | Round 12 |
+|---|---|---|
+| Rule planner correct (composite) | 70 of 77 (0.909) | 70 of 77 (0.909) |
+| Unwarranted changes (composite) | 0 | 0 |
+| Correct / unwarranted (strict) | 68 / 2 | 68 / 2 |
+| Always escalate | 0.701 | 0.701 |
+| Detection: recall / precision / false incidents per day | 0.974 / 0.877 / 0.37 | same |
+| Root cause: top-1 / top-3 (single 33, overlapping 42) | 0.68 / 0.933 (1.00 / 0.88) | same |
+
+Targets met (planner at least round 12 and above always-escalate, unwarranted not above round 12),
+but **E changed no held-out decision**. It is live: the measured return on three late arrivals that
+were already right moved (190% vs 212%, 97% vs 89%, 54% vs 50%). Late arrivals are 4 of 6 right on
+these faults: `heldout13a-027` is not detected, and `heldout13b-016` overlaps a bad transformation
+(`heldout13b-016b`) whose changed values put both in one incident, so the shortfall check never
+applies and the planner escalates. E's evidence is the development and tuning gain (864 → 868 of
+961), not this held-out pair.

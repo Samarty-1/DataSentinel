@@ -4,9 +4,11 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-03. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Twelve rounds of campaigns were run:
+Thirteen rounds of campaigns were run:
 
-- **Round 12** (`tune12`, `heldout12a`, `heldout12b`) is current. It tests a wider symptom
+- **Round 13** (`tune13`, `heldout13a`, `heldout13b`) is current. It tests a planner change for
+  late arrivals whose shortfall outlasts the incident (trial 24).
+- **Round 12** (`tune12`, `heldout12a`, `heldout12b`) tested a wider symptom
   inhibition for the orphan rules, to cut false alerts (trial 23).
 - **Round 11** (`tune11`, `heldout11a`, `heldout11b`) tested a scale floor for
   batch quantiles that move in steps, to cut false alerts (trial 22).
@@ -31,19 +33,20 @@ Twelve rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 11 are kept below as history. In every round the primary configuration was frozen and
+Rounds 1 to 12 are kept below as history. In every round the primary configuration was frozen and
 committed before the held-out campaign was scored.
 
-**In short (round 12, `heldout12a` + `heldout12b`, 65 faults, against the round-11 system on the same faults):**
+**In short (round 13, `heldout13a` + `heldout13b`, 77 faults, against the round-12 system on the same faults):**
 
-- **Every target is met, but round 12's own gain is small:** alert precision 0.894 against 0.892,
-  false incidents per day 0.27 against 0.28. On the 22 seen development campaigns it removed 128 alerts
-  (precision 0.895 → 0.900); here it removed 5, 2 of them true.
-- **Recall 0.97 and top-3 root cause 0.905** for both systems; top-3 on overlapping faults is 0.78
-  (18 faults), the weakest figure in this round.
-- **Rule planner 0.88 against 0.69 for always escalating**, 1 unwarranted change (round 11 0.86).
-- **Round 11** (step floor) lifted precision from 0.897 to 0.920 on its own held-out pair.
-- **The stress run predates rounds 10 to 12:** over 229 faults in 12 operating conditions (`s2`,
+- **Every target is met, but round 13 changed nothing on held-out faults:** the rule planner is
+  0.909 (70 of 77) for both systems, against 0.70 for always escalating, with 0 unwarranted
+  changes. Over the 27 seen campaigns and `tune13` (961 faults) the change gained 4 decisions
+  (864 → 868) and lost 1.
+- **Detection is unchanged by construction:** recall 0.97, alert precision 0.877 (13a 0.933, 13b
+  0.838), 0.37 false incidents per day, top-3 root cause 0.933 (single faults 1.00, overlapping
+  0.88 over 42 faults).
+- **Round 12** (orphan-rule inhibition) lifted precision only from 0.892 to 0.894 on its pair.
+- **The stress run predates rounds 10 to 13:** over 229 faults in 12 operating conditions (`s2`,
   round-9 system), top-3 is 0.94 but undeclared sales peaks drop alert precision to 0.38, and
   crashed tasks are planned correctly 10 times in 19 (below).
 - **LLM diagnosis and planning** (local Gemma 4 12B, round 4): neither beats the non-LLM methods.
@@ -51,7 +54,47 @@ committed before the held-out campaign was scored.
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
 
-# Round 12 (`tune12`, `heldout12a`, `heldout12b`): current
+# Round 13 (`tune13`, `heldout13a`, `heldout13b`): current
+
+Round 13 tests one planner change (trial 24), frozen (`53ead90`) before the held-out campaigns were
+scored. The campaigns were generated from main `65484f0`, before any round-13 code existed.
+
+- **Extended shortfall (E):** when a source sends too few records for longer than its incident
+  lasts, the late-arrival re-check keeps counting the deficit while the hourly counts stay below
+  usual, then counts how much of it came back. Before, a one-hour incident over a five-hour
+  shortfall saw under an hour's deficit, gave no verdict, and the planner escalated.
+- Selection over the 27 seen campaigns and `tune13` (961 faults): correct decisions 864 → 868,
+  unwarranted 6 → 6; strict 850 → 854, unwarranted 20 → 20. Five late arrivals move from escalate
+  to monitor (right) and one volume drop does the same (wrong). The pre-committed rule adopted E.
+
+Detection and root cause are round 12's. The held-out set is two campaigns (77 faults, 42 in
+overlapping groups).
+
+## Targets (heldout13a + heldout13b)
+
+| Metric | Target | Round-13 system | Round-12 system | Met? |
+|---|---|---|---|---|
+| Recovery decisions valid (rule planner, composite) | at least round 12, above always-escalate (0.70) | 0.909 (70 of 77) | 0.909 | Yes (tie) |
+| Unwarranted changes (composite) | at most round 12 | 0 | 0 | Yes |
+| Recovery decisions valid / unwarranted (strict) | reported | 68 / 2 | 68 / 2 | |
+| Detection recall | ≥ 0.90 | 0.974 (75 of 77) | same | Yes |
+| Alert precision | ≥ 0.85 | 0.877 (13a 0.933, 13b 0.838) | same | Yes |
+| False incidents per day | reported | 0.37 | same | |
+| Top-3 root cause | ≥ 0.90 | 0.933 (70 of 75) | same | Yes |
+| Top-3, single / overlapping faults | reported | 1.00 (33) / 0.88 (42) | same | |
+| Top-1 root cause | — | 0.68 | same | |
+
+## Negative results (round 13)
+
+1. **No held-out decision changed.** E is live (the measured return on three late arrivals that
+   were already right moved), but none of the 77 decisions differs from round 12's.
+2. **Late arrivals are 4 of 6 right:** `heldout13a-027` is not detected, and `heldout13b-016`
+   shares an incident with a bad transformation, so the shortfall check never applies.
+3. **Bad transformations are 4 of 7 right**; all three misses rank the wrong task or source first.
+4. **`heldout13b` alert precision is 0.838**, under 0.85 on its own; the pair is 0.877. False
+   incidents per day are 0.37, against 0.27 on round 12's pair with the same detector on different faults.
+
+# Round 12 (`tune12`, `heldout12a`, `heldout12b`)
 
 Round 12 tests one detector change (trial 23), frozen (`29cd078`) before the held-out campaigns
 were scored. The campaigns were generated from main `d0d8d34`, before any round-12 code existed.
