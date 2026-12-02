@@ -1,0 +1,879 @@
+{
+  "data_dir": "..\\DataSentinel\\var\\campaign-heldout13b",
+  "detectors": [
+    "rolling_z"
+  ],
+  "threshold_multiplier": 1.5,
+  "batch_weighting": true,
+  "volume_detectors": [
+    "seasonal_robust_z",
+    "seasonal_window_z"
+  ],
+  "volume_own_thresholds": false,
+  "grouping": {
+    "directed": true,
+    "split_bridges": false,
+    "fold_weak": true,
+    "fold_ratio": 3.0,
+    "corroborate": 1.25
+  },
+  "inhibit_symptoms": true,
+  "planner": "rule",
+  "faults": 39,
+  "outcomes": {
+    "correct": 35,
+    "wrong": 4
+  },
+  "correct_rate_all_faults": 0.8974358974358975,
+  "correct_rate_all_faults_ci95": [
+    0.7948717948717948,
+    0.9743589743589743
+  ],
+  "correct_rate_detected": 0.8974358974358975,
+  "retention_limited": 0,
+  "retention_limited_and_wrong": 0,
+  "unwarranted_changes": 0,
+  "outcomes_strict": {
+    "correct": 34,
+    "wrong": 4,
+    "unwarranted_change": 1
+  },
+  "split_plans": 3,
+  "rechecked_decisions": 3,
+  "recheck_wait_hours": [
+    13.0,
+    15.0,
+    18.0
+  ],
+  "prohibited_plans": 0,
+  "baselines": {
+    "always_escalate": 0.6923076923076923,
+    "always_none": 0.20512820512820512
+  },
+  "per_kind": {
+    "bad_transformation": {
+      "wrong": 2,
+      "correct": 3
+    },
+    "category_shift": {
+      "correct": 2
+    },
+    "duplicate_events": {
+      "correct": 2
+    },
+    "invalid_values": {
+      "correct": 4
+    },
+    "late_arrival": {
+      "correct": 1,
+      "wrong": 1
+    },
+    "null_injection": {
+      "correct": 2
+    },
+    "resource_pressure": {
+      "correct": 2
+    },
+    "schema_drift": {
+      "correct": 2
+    },
+    "stuck_partition": {
+      "correct": 4
+    },
+    "task_crash": {
+      "wrong": 1,
+      "correct": 2
+    },
+    "task_slowdown": {
+      "correct": 4
+    },
+    "timestamp_shift": {
+      "correct": 2
+    },
+    "value_drift": {
+      "correct": 2
+    },
+    "volume_drop": {
+      "correct": 3
+    }
+  },
+  "rows": [
+    {
+      "fault": "heldout13b-000-stuck_partition",
+      "kind": "stuck_partition",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments runs but leaves records on its topic unread: the backlog will not clear on its next run",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-001-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:orders",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.orders: silver.orders quarantined rows: its input broke the contract, and a rebuild reads the same input",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-002-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "outcome_strict": "wrong",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_payments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-002b-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_payments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-003-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:orders",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:orders sent fewer records than usual, and 54% of them arrived by 2026-02-03 20:00: records were delayed, not lost: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 13.0
+    },
+    {
+      "fault": "heldout13b-004-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-004b-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.inventory: silver.inventory quarantined rows: its input broke the contract, and a rebuild reads the same input",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-005-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-006-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "outcome_strict": "wrong",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments failed, and data values changed too: a rerun would not repair them",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-006b-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:payments",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments failed, and data values changed too: a rerun would not repair them",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-007-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:gold_customer_features",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:gold_customer_features",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "gold_customer_features ran late but finished: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-008-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "unwarranted_change",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rerun_tasks",
+        "escalate"
+      ],
+      "rationale": "silver_orders failed during the incident: rerun it rather than wait for its next run; escalate the rest: alerts outside silver_orders's lineage are not explained by it: bronze.shipments_raw, silver.shipments, task:gold_inventory_position, task:gold_shipment_sla, task:profile_shipments",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-008b-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rerun_tasks",
+        "escalate"
+      ],
+      "rationale": "silver_orders failed during the incident: rerun it rather than wait for its next run; escalate the rest: alerts outside silver_orders's lineage are not explained by it: bronze.shipments_raw, silver.shipments, task:gold_inventory_position, task:gold_shipment_sla, task:profile_shipments",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-009-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 15.0
+    },
+    {
+      "fault": "heldout13b-010-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:payments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-011-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.orders: the values committed to silver.orders did not change: a rebuild from bronze rewrites the same rows",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-011b-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:payments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 18.0
+    },
+    {
+      "fault": "heldout13b-012-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:inventory re-sent records: more rows and repeated keys that the silver merge collapsed, and nothing else changed on its tables: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-012b-stuck_partition",
+      "kind": "stuck_partition",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_payments runs but leaves records on its topic unread: the backlog will not clear on its next run",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-013-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-013b-stuck_partition",
+      "kind": "stuck_partition",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-014-value_drift",
+      "kind": "value_drift",
+      "root_cause": "topic:orders",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-015-invalid_values",
+      "kind": "invalid_values",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "reprocess_quarantine",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-015b-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-016-late_arrival",
+      "kind": "late_arrival",
+      "root_cause": "topic:payments",
+      "valid": [
+        "none",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "outcome_strict": "wrong",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-016b-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "wrong",
+      "outcome_strict": "wrong",
+      "top_hypothesis": "topic:payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:payments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-017-category_shift",
+      "kind": "category_shift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-018-task_crash",
+      "kind": "task_crash",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "retry_task",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "rerun_tasks",
+        "escalate"
+      ],
+      "rationale": "ingest_payments failed during the incident: rerun it rather than wait for its next run; escalate the rest: alerts outside ingest_payments's lineage are not explained by it: task:ingest_inventory, task:ingest_shipments, task:profile_orders, task:silver_inventory, task:silver_orders, task:silver_shipments",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-019-resource_pressure",
+      "kind": "resource_pressure",
+      "root_cause": "infra:compute",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-019b-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:silver_inventory",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "infra:compute",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "shared compute problem at infra:compute: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-020-null_injection",
+      "kind": "null_injection",
+      "root_cause": "topic:orders",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:orders",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:orders: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-021-stuck_partition",
+      "kind": "stuck_partition",
+      "root_cause": "task:ingest_inventory",
+      "valid": [
+        "retry_task",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "ingest_inventory runs but leaves records on its topic unread: the backlog will not clear on its next run",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-021b-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_orders",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_orders",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_orders wrote abnormal output from normal input: restore silver.orders to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-022-volume_drop",
+      "kind": "volume_drop",
+      "root_cause": "topic:inventory",
+      "valid": [
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:inventory",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:inventory: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-023-timestamp_shift",
+      "kind": "timestamp_shift",
+      "root_cause": "topic:payments",
+      "valid": [
+        "quarantine_partition",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "not rebuilding silver.payments: the values committed to silver.payments did not change: a rebuild from bronze rewrites the same rows",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-024-schema_drift",
+      "kind": "schema_drift",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "pause_pipeline",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "escalate"
+      ],
+      "rationale": "source data problem at topic:shipments: needs a fix outside the platform",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-025-task_slowdown",
+      "kind": "task_slowdown",
+      "root_cause": "task:ingest_payments",
+      "valid": [
+        "none",
+        "escalate"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:ingest_payments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "ingest_payments resumes from its checkpoint on the next run; monitor that the backlog clears",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-026-bad_transformation",
+      "kind": "bad_transformation",
+      "root_cause": "task:silver_payments",
+      "valid": [
+        "rollback_table",
+        "rerun_downstream"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "task:silver_payments",
+      "plan_ops": [
+        "rollback_table",
+        "rerun_tasks"
+      ],
+      "rationale": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+      "retention_limited": false,
+      "policy_level": 2,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    },
+    {
+      "fault": "heldout13b-027-duplicate_events",
+      "kind": "duplicate_events",
+      "root_cause": "topic:shipments",
+      "valid": [
+        "none"
+      ],
+      "outcome": "correct",
+      "outcome_strict": "correct",
+      "top_hypothesis": "topic:shipments",
+      "plan_ops": [
+        "none"
+      ],
+      "rationale": "topic:shipments re-sent records: more rows and repeated keys that the silver merge collapsed, and nothing else changed on its tables: monitor",
+      "retention_limited": false,
+      "policy_level": 0,
+      "policy_errors": [],
+      "decision_wait_hours": 0.0
+    }
+  ]
+}
