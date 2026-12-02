@@ -1439,3 +1439,23 @@ composite and strict scoring both reported.
 
 Rule result: **ADOPT**. `INHIBIT_PARENT_UPSTREAM = True` is frozen as round 12; held-out is scored
 next, once.
+
+### Trial 23: held-out result (2026-12-03)
+
+`heldout12a` (seed 5353, 34 faults) and `heldout12b` (seed 5555, 31 faults), generated from
+`d0d8d34`, scored once: round 12 from `29cd078`, round 11 from main `d0d8d34`.
+
+| | Round 12 | Round 11 | Target | Met |
+|---|---|---|---|---|
+| Alert precision | 0.894 (1,326 of 1,483) | 0.892 (1,328 of 1,488) | ≥ 0.85 and above round 11 | Yes, barely |
+| Recall | 0.969 (63/65) | 0.969 | ≥ 0.90, ≤ 1 fault below | Yes |
+| Top-3 | 0.905 (57/63) | 0.905 | ≥ 0.90, ≤ 1 fault below | Yes |
+| False incidents per day | 0.27 | 0.28 | not above round 11 | Yes |
+| Planner composite / always-escalate | 0.877 / 0.692 | 0.862 | above always-escalate | Yes |
+| Unwarranted (composite) | 1 | 1 | ≤ round 11 + 1 | Yes |
+| Strict correct / unwarranted | 57 / 1 | 56 / 1 | reported | |
+
+All targets met; I is merged. The effect on these faults is small: I removed 5 alerts, all on
+`heldout12a`, and 2 of the 5 were true (none was a fault's only alert). `heldout12b` is unchanged.
+The planner gains `heldout12a-002-duplicate_events` (escalate → none), as alerts changed.
+Results: `docs/benchmarks/results/heldout12{a,b}.json`, `-round11.json`, `recovery-heldout12{a,b}*.json`.
