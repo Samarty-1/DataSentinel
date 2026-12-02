@@ -179,6 +179,24 @@ def test_returned_fraction_counts_records_that_came_back_after_the_shortfall() -
     assert returned_fraction(rows, held, start + timedelta(hours=40)) is None
 
 
+def test_a_shortfall_that_outlasts_its_incident_is_counted_until_the_counts_recover(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    usual = [100.0] * 24 * 7
+    # One alert at hour 0, but 60 records missing in each of 5 hours; all 300 arrive in hours 8-10.
+    rows = _hourly(usual + [40.0] * 5 + [100.0] * 3 + [200.0] * 3 + [100.0] * 13)
+    start = rows.index[24 * 7].to_pydatetime()
+    short = incident(alert("bronze.orders_raw", "records_polled", 40, 100).model_copy(update={"ts": start}))
+    monkeypatch.setattr(planner, "EXTEND_SHORTFALL", False)
+    # Within the one-hour incident only 60 records are missing, under an hour's volume: no verdict.
+    assert returned_fraction(rows, short, start + timedelta(hours=18)) is None
+    monkeypatch.setattr(planner, "EXTEND_SHORTFALL", True)
+    assert returned_fraction(rows, short, start + timedelta(hours=18)) == pytest.approx(1.0)
+    # Lost records still do not come back.
+    lost = _hourly(usual + [40.0] * 5 + [100.0] * 19)
+    assert returned_fraction(lost, short, start + timedelta(hours=18)) == pytest.approx(0.0)
+
+
 def _rerun(task_id: str) -> RecoveryPlan:
     return RecoveryPlan(
         plan_id="p",

@@ -52,6 +52,9 @@ RAN_LATE = frozenset({"duration_s", "finish_delay_s", "attempts"})
 RECHECK = True
 RECHECK_AFTER = timedelta(hours=18)
 RETURNED = 0.5
+# Count the deficit for as long as the counts stay below usual, not only while the incident lasts:
+# an incident can be an hour long while the source sends too little for several (trial 24).
+EXTEND_SHORTFALL = True
 # Allow a crashed task's catch-up batches (trial 19); with CRASH_SCOPE, judge only its own lineage.
 CATCH_UP = True
 CRASH_SCOPE = False
@@ -339,7 +342,8 @@ def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: da
     against the usual level while the incident lasted; the return is the net count above the usual
     level from the incident's end to ``decide_at``. ``None`` when the counts do not reach
     ``decide_at`` yet, or when less than an hour's usual volume went missing (too little to tell a
-    return from noise).
+    return from noise). With ``EXTEND_SHORTFALL`` the deficit runs on past the incident's end for as
+    long as the counts stay below usual, and the return is counted from there.
     """
     index, values = rows.index, rows.to_numpy(dtype=float)
     if len(index) == 0 or index[-1] < pd.Timestamp(decide_at):
@@ -353,9 +357,13 @@ def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: da
         return 0.0 if usual is None or not np.isfinite(values[i]) else values[i] - usual
 
     gaps = [gap(i) for i in range(first, stop)]
-    during, after = gaps[: last - first + 1], gaps[last - first + 1 :]
+    split = last - first + 1
+    if EXTEND_SHORTFALL:
+        while split < len(gaps) and gaps[split] < 0:
+            split += 1
+    during, after = gaps[:split], gaps[split:]
     deficit = -sum(min(g, 0.0) for g in during)
-    usual = [u for i in range(first, last + 1) if (u := expected_value(values, i)) is not None]
+    usual = [u for i in range(first, first + split) if (u := expected_value(values, i)) is not None]
     hourly = float(np.median(usual)) if usual else 0.0
     if deficit <= 0 or deficit < hourly:
         return None
