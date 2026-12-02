@@ -1424,3 +1424,18 @@ system. Targets: alert precision ≥ 0.85 and above round 11; recall ≥ 0.90 an
 below round 11; top-3 ≥ 0.90 and at most one fault below round 11; false incidents per day not
 above round 11. Rule planner above always-escalate, unwarranted changes at most round 11's + 1,
 composite and strict scoring both reported.
+
+### Trial 23: tune12 selection (2026-12-03)
+
+`tune12` (35 faults, seed 5151, generated from `d0d8d34`) scored once with I off and on.
+
+| | Without I | With I |
+|---|---|---|
+| tune12 alone: detected / precision / false incidents / top-1 / top-3 | 34 / 0.927 / 15 / 28 / 32 | 34 / 0.934 / 15 / 28 / 32 |
+| Pooled 23 campaigns (790 faults): detected | 768 | 768 |
+| Pooled: alert precision | 0.896 | 0.902 |
+| Pooled: false incidents | 411 | 392 |
+| Pooled: cause ranked first / in top 3 | 581 / 725 | 581 / 725 |
+
+Rule result: **ADOPT**. `INHIBIT_PARENT_UPSTREAM = True` is frozen as round 12; held-out is scored
+next, once.
