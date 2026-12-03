@@ -1,0 +1,334 @@
+{
+ "base": {
+  "faults": 31,
+  "detected": 29,
+  "alerts": 739,
+  "tp": 651,
+  "incidents": 48,
+  "false_incidents": 18,
+  "top1": 27,
+  "top3": 29
+ },
+ "new": {
+  "faults": 31,
+  "detected": 29,
+  "alerts": 697,
+  "tp": 636,
+  "incidents": 46,
+  "false_incidents": 16,
+  "top1": 27,
+  "top3": 29
+ },
+ "per_fault": {
+  "heldout12b-000-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-001-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-002-timestamp_shift": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "heldout12b-003-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-003b-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-004-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-005-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-006-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-007-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-008-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-009-volume_drop": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "heldout12b-010-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-011-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-012-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-013-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-014-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-015-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-015b-bad_transformation": {
+   "base": [
+    true,
+    3
+   ],
+   "new": [
+    true,
+    3
+   ]
+  },
+  "heldout12b-016-value_drift": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "heldout12b-016b-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-017-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-018-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-019-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-020-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-021-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-022-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-023-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-024-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-025-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-026-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout12b-027-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  }
+ }
+}

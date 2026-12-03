@@ -1,0 +1,424 @@
+{
+ "base": {
+  "faults": 40,
+  "detected": 37,
+  "alerts": 973,
+  "tp": 910,
+  "incidents": 45,
+  "false_incidents": 8,
+  "top1": 32,
+  "top3": 35
+ },
+ "new": {
+  "faults": 40,
+  "detected": 37,
+  "alerts": 921,
+  "tp": 887,
+  "incidents": 40,
+  "false_incidents": 3,
+  "top1": 32,
+  "top3": 35
+ },
+ "per_fault": {
+  "heldout9a-000-category_shift": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "heldout9a-001-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-002-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-003-invalid_values": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "heldout9a-003b-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-004-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-004b-late_arrival": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "heldout9a-005-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-006-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-007-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-008-volume_drop": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "heldout9a-009-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-009b-bad_transformation": {
+   "base": [
+    true,
+    5
+   ],
+   "new": [
+    true,
+    7
+   ]
+  },
+  "heldout9a-010-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-010b-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-011-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-012-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-012b-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-013-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-013b-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-014-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-015-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-016-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-017-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-017b-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-018-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-018b-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-019-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-020-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-021-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-022-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-022b-task_slowdown": {
+   "base": [
+    true,
+    4
+   ],
+   "new": [
+    true,
+    4
+   ]
+  },
+  "heldout9a-023-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-023b-late_arrival": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "heldout9a-024-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-025-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-026-late_arrival": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "heldout9a-026b-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-027-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout9a-027b-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  }
+ }
+}
