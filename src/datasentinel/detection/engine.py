@@ -64,6 +64,13 @@ PRIMARY_DETECTORS: tuple[str, ...] = ("rolling_z",)
 PRIMARY_INCIDENTS_PER_DAY: float | None = None
 # Trial 22: a stepped batch quantile's typical step is its minimum scale (detectors.step_floor).
 STEP_FLOOR = True
+# Trial 27: an hour is not alerted when the series reached at least as extreme a value at the same
+# hour of day on at least SAME_HOUR_SEEN of the previous SAME_HOUR_DAYS days. Daily patterns (an
+# evening restock moving a batch median, records ageing overnight) are then normal for their hour,
+# while one earlier anomaly at that hour cannot hide a new one.
+SAME_HOUR_GATE = True
+SAME_HOUR_DAYS = 14
+SAME_HOUR_SEEN = 2
 
 # Fixed platform-wide threshold multiplier of the primary configuration, chosen by the trial 14 rule
 # on tune2r and tune3 (docs/research/TRIALS.md) before heldout3 was scored.
@@ -393,6 +400,8 @@ class AlertEngine:
             strength = stacked.max(axis=0)
             hits = np.flatnonzero((votes >= self.min_votes) & (s.index >= start))
             for i in hits:
+                if SAME_HOUR_GATE and seen_at_this_hour(s.values, int(i)):
+                    continue
                 ts = s.index[i].to_pydatetime()
                 best = self.detectors_for(s.metric)[int(np.argmax(stacked[:, i]))]
                 expected = expected_value(s.values, int(i))
@@ -412,6 +421,29 @@ class AlertEngine:
                 )
         out.sort(key=lambda a: (a.ts, -a.score))
         return inhibit(out, self.inhibitions)
+
+
+def seen_at_this_hour(values: np.ndarray, i: int, days: int | None = None, seen: int | None = None) -> bool:
+    """Whether point ``i`` is no more extreme than the same hour on ``seen`` of the previous ``days`` days.
+
+    Extreme is measured on the side of the usual level (``expected_value``) the point lies on, so a
+    high value is matched only by values as high or higher. Hourly series are assumed.
+    """
+    days = SAME_HOUR_DAYS if days is None else days
+    seen = SAME_HOUR_SEEN if seen is None else seen
+    x = values[i]
+    if not np.isfinite(x):
+        return False
+    lags = [i - 24 * d for d in range(1, days + 1) if i - 24 * d >= 0]
+    past = values[lags] if lags else np.array([])
+    past = past[np.isfinite(past)]
+    if len(past) < seen:
+        return False
+    usual = float(np.median(past))
+    if x == usual:
+        return True
+    beyond = past >= x if x > usual else past <= x
+    return int(np.sum(beyond)) >= seen
 
 
 def expected_value(values: np.ndarray, i: int, days: int = 7) -> float | None:

@@ -527,3 +527,44 @@ def test_every_method_returns_a_ranking_with_confidences() -> None:
         ranking = rank_root_causes(incident, LINEAGE, method)
         assert ranking
         assert sum(h.confidence for h in ranking) == pytest.approx(1.0)
+
+
+def test_seen_at_this_hour_needs_two_days_at_least_as_extreme_on_the_same_side() -> None:
+    values = np.zeros(24 * 15)
+    i = 24 * 14 + 18
+    values[i] = 9.0
+    assert not engine_module.seen_at_this_hour(values, i)  # never this high at 18:00
+    values[24 * 3 + 18] = 12.0
+    assert not engine_module.seen_at_this_hour(values, i)  # one earlier anomaly cannot hide it
+    values[24 * 9 + 18] = 9.0
+    assert engine_module.seen_at_this_hour(values, i)  # twice as high at this hour: normal for 18:00
+    # The same history does not excuse a value as far the other way, nor one at another hour.
+    values[i] = -9.0
+    assert not engine_module.seen_at_this_hour(values, i)
+    values[i - 1] = 9.0
+    assert not engine_module.seen_at_this_hour(values, i - 1)
+    values[i] = float("nan")
+    assert not engine_module.seen_at_this_hour(values, i)
+
+
+def test_a_new_daily_pattern_stops_alerting_once_it_has_recurred(monkeypatch: pytest.MonkeyPatch) -> None:
+    values = np.random.default_rng(3).normal(10.0, 1.0, 24 * 21)
+    for day in range(15, 21):
+        values[24 * day + 18] = 30.0  # from day 15, every 18:00 is high (an evening batch, say)
+    values[24 * 20 + 9] = 30.0  # and one 09:00 value is high, never seen at 09:00 before
+    series = make_series(values, entity="silver.inventory", metric="profile.p50.delta")
+    cutoff = INDEX[24 * 14].to_pydatetime()
+
+    def alert_days(gate: bool) -> set[tuple[int, int]]:
+        monkeypatch.setattr(engine_module, "SAME_HOUR_GATE", gate)
+        engine = AlertEngine(("rolling_z",), calibration_end=cutoff)
+        scored = engine.score([series])
+        engine.fit(scored)
+        return {((a.ts - INDEX[0].to_pydatetime()).days, a.ts.hour) for a in engine.alerts(scored)}
+
+    ungated, gated = alert_days(False), alert_days(True)
+    assert {(day, 18) for day in range(15, 21)} <= ungated
+    # The first two evenings still alert; from the third, 18:00 has been this high twice before.
+    assert {(15, 18), (16, 18)} <= gated
+    assert not {(day, 18) for day in range(17, 21)} & gated
+    assert (20, 9) in gated
