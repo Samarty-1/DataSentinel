@@ -63,3 +63,54 @@ def test_a_data_fault_beside_shared_compute_ranks_next(monkeypatch: pytest.Monke
     monkeypatch.setattr(ranking, "EXPLAIN_AWAY_INFRA", False)
     before = [h.node for h in ranking.rank_root_causes(pressure_and_category_shift(), LINEAGE)[:3]]
     assert "topic:orders" not in before
+
+
+def _top(incident: DetectedIncident) -> str:
+    return ranking.rank_root_causes(incident, LINEAGE)[0].node
+
+
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        ("rows_quarantined", "quarantine_rate"),  # records that broke the contract on arrival
+        ("rule.orders_fresh",),  # event times shifted into the past
+        ("late_rows", "partitions_touched"),
+    ],
+)
+def test_input_symptoms_on_a_healthy_build_point_at_the_source(
+    monkeypatch: pytest.MonkeyPatch, metrics: tuple[str, ...]
+) -> None:
+    incident = DetectedIncident("i", tuple(alert("silver.orders", m, 4.0) for m in metrics))
+    monkeypatch.setattr(ranking, "RELOCATE_INPUT_SYMPTOMS", False)
+    assert _top(incident) == "task:silver_orders"
+    monkeypatch.setattr(ranking, "RELOCATE_INPUT_SYMPTOMS", True)
+    assert _top(incident) == "topic:orders"
+
+
+def test_a_build_that_changed_values_keeps_the_blame(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ranking, "RELOCATE_INPUT_SYMPTOMS", True)
+    # A buggy build scales a column; a stale-data alert on the same table must not move the blame.
+    incident = DetectedIncident(
+        "i",
+        (
+            alert("silver.orders", "profile.mean.unit_price", 6.0),
+            alert("silver.orders", "rule.orders_fresh", 3.0),
+        ),
+    )
+    assert _top(incident) == "task:silver_orders"
+
+
+def test_a_crashed_build_keeps_its_catch_up_symptoms(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ranking, "RELOCATE_INPUT_SYMPTOMS", True)
+    # The resumed run reads a backlog of old and repeated records: that is the crash's doing.
+    incident = DetectedIncident(
+        "i",
+        (
+            alert("task:silver_orders", "failed", 5.0),
+            alert("silver.orders", "late_rows", 4.0),
+            alert("silver.orders", "duplicates_merged", 4.0),
+        ),
+    )
+    relocated = ranking.relocate_input_symptoms(incident, LINEAGE)
+    assert relocated is incident
+    assert _top(incident) == "task:silver_orders"
