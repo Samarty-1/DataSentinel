@@ -1533,3 +1533,82 @@ these faults: `heldout13a-027` is not detected, and `heldout13b-016` overlaps a 
 (`heldout13b-016b`) whose changed values put both in one incident, so the shortfall check never
 applies and the planner escalates. E's evidence is the development and tuning gain (864 → 868 of
 961), not this held-out pair.
+
+## Trials 25 and 26: round 14, protocol (2026-12-03)
+
+Round 14 tests two independent changes, developed in parallel on separate branches against the
+round-13 system (`2cf2dc3`) and judged separately by rules fixed before `tune14` is scored. The
+held-out campaigns `heldout14a` (seed 7373) and `heldout14b` (seed 7575), with `tune14` (seed 7171),
+were generated from main `2cf2dc3` before any round-14 change. Development used the 30 seen
+campaigns: the 28 earlier ones and `heldout13a`/`heldout13b`, scored once in round 13 (1,038 faults).
+
+### Trial 25: evidence ranker, input symptoms on the inputs
+
+**Motivation.** Bad source records alert only on the silver table, on metrics that describe what the
+silver task read: rows it quarantined, old event times (freshness rules), late rows, partitions
+touched, duplicates merged. The topic, the ingest task and the silver task cover these alerts
+equally; the silver task wins on specificity and its "inputs normal" bonus, and the topic scores
+low because its bronze table shows nothing. On the seen campaigns timestamp shifts were ranked first
+2 times in 67 and invalid values 20 times in 77.
+
+**Change R (`RELOCATE_INPUT_SYMPTOMS`, `rca/ranking.py`).** When the producing task has no failure,
+retry or latency alert and its table's committed values did not move, the ranker places these
+input-describing alerts on the task's input tables before scoring. Volume metrics stay neutral.
+Nothing is keyed to fault kinds. Detection is untouched.
+
+**Development (30 seen campaigns, 1,010 detected faults), round-13 system against R:**
+
+| | Round 13 | With R |
+|---|---|---|
+| Root cause ranked first | 755 | 878 |
+| Root cause in top 3 | 948 | 969 |
+| Planner correct / unwarranted (composite) | 938 / 6 | 939 / 6 |
+| Planner correct / unwarranted (strict) | 922 / 22 | 923 / 22 |
+
+Ranked first by kind: timestamp shifts 2 → 53 (of 67), invalid values 20 → 66 (77), duplicate
+events 40 → 63 (70); bad transformations unchanged at 65 of 81. No fault loses first place; one
+(`heldout5-009-duplicate_events`) falls from 3rd to 4th.
+
+**Selection rule, fixed now** (`scripts/select_trial25.py`): pooled over the 30 seen campaigns and
+`tune14`, adopt R if faults ranked first rise, top-3 falls by at most one fault, detected faults are
+unchanged, composite correct decisions do not fall and composite unwarranted changes do not rise.
+The dry run adopts it.
+
+### Trial 26: rule planner, three mechanisms
+
+**Motivation.** Wrong decisions on late arrivals, volume drops and duplicate events come from (1)
+delayed or re-sent records making the tasks that read them run long and finish late, alerts that
+counted as changed data; (2) a source already above its usual level keeping it after a loss, read by
+the trial 19 re-check as records coming back; (3) the ranker naming a task that reads a source
+instead of the source, so the source checks never run.
+
+**Changes (`recovery/planner.py`):** `TASK_TIMING` (duration, finish delay and attempts on the
+source's own tasks count as timing; `failed` does not), `PRE_LEVEL` (shortfall and return measured
+against the source's level over the 6 hours before the incident, floored at usual) and
+`TASK_SOURCE` (a non-failed task that reads one source gets that source's checks).
+
+**Development (30 seen campaigns, 1,038 faults), round-13 planner and ranker:**
+
+| | Round 13 | T | L | S | All three |
+|---|---|---|---|---|---|
+| Correct / unwarranted (composite) | 938 / 6 | 940 / 6 | 940 / 6 | 939 / 6 | 944 / 6 |
+| Correct / unwarranted (strict) | 922 / 22 | 924 / 22 | 924 / 22 | 923 / 22 | 928 / 22 |
+
+Eight decisions become right (four volume drops, two late arrivals, two duplicate events). Two late
+arrivals become wrong under `PRE_LEVEL` (`heldout7-007`, `tune4-018`): their source was above usual
+before the shortfall. The window was not tuned to rescue them.
+
+**Selection rule, fixed now** (`scripts/select_trial26.py`): each flag passes alone against the
+round-13 planner if, pooled over the 30 seen campaigns and `tune14`, composite correct decisions
+rise, composite unwarranted changes do not rise, strict correct decisions do not fall and strict
+unwarranted changes do not rise. Passing flags are adopted together if their combination passes the
+same test, otherwise the best single flag. The dry run adopts all three.
+
+### Held-out (round 14)
+
+The round-14 system is the round-13 system plus whatever trials 25 and 26 adopt. `heldout14a` +
+`heldout14b` are scored once, pooled, against the round-13 system (main `2cf2dc3`). Targets: root
+cause ranked first at least round 13's; top-3 ≥ 0.90 and at most one fault below round 13; rule
+planner (composite) at least round 13's and above always-escalate; unwarranted changes not above
+round 13's; strict scoring reported; detection reported against the standing targets (recall ≥ 0.90,
+precision ≥ 0.85).
