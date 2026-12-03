@@ -36,6 +36,22 @@ Ten rounds of campaigns have been run and scored:
 - round 13: `tune13`, `heldout13a` and `heldout13b`, testing a planner change for late arrivals
   whose shortfall outlasts the incident (trial 24).
 
+**Rounds 14 and 15 are merged but not yet scored on tuning or held-out data** (2026-12-04). Their
+campaigns (`tune14`, `heldout14a/b`, `tune15`, `heldout15a/b`) were generated from main `2cf2dc3`
+before any of their code existed. Each change is behind a flag, set on because it passed its
+committed rule on the 30 seen campaigns (1,038 faults):
+
+| Trial | Change (flag) | Seen campaigns, before → after |
+|---|---|---|
+| 25 | Rank input symptoms at the input of a healthy build (`RELOCATE_INPUT_SYMPTOMS`) | top-1 755 → 878, top-3 948 → 969 |
+| 26 | Planner: task timing, pre-incident level, task source (`TASK_TIMING`, `PRE_LEVEL`, `TASK_SOURCE`) | correct 938 → 944, unwarranted 6 → 6 |
+| 27 | Same-hour gate for daily patterns (`SAME_HOUR_GATE`) | false incidents 532 → 417, precision 0.901 → 0.912, detected 1,010 → 1,009 |
+| 28 | A task that only finished late is not blamed (`WAITING_IS_NOT_LATENCY`) | top-1 878 → 887, top-3 969 → 974, planner 944 → 946 |
+
+These are development numbers on campaigns that earlier rounds were also tuned on; they are not
+evidence until `tune14`/`tune15` selection and the one-time held-out scoring are done (trials 25-28
+in `docs/research/TRIALS.md`). Any flag its tuning rule rejects is set back off before held-out.
+
 On `heldout13a` + `heldout13b` (77 faults) every target is met, but the change altered no held-out
 decision: rule planner 0.909 for both systems against always-escalate 0.70, 0 unwarranted changes;
 recall 0.97, alert precision 0.877, top-3 0.933 (overlapping 0.88). Its gain is in development and
@@ -328,7 +344,7 @@ evidence ranker.
 | 9 | The earliest-alert baseline broke ties in set order, so its scores depended on the hash seed | **Fixed** (`120bf79`); round-2 files re-scored, primary metrics unchanged |
 | 10 | Kafka poll waited its full 10 s timeout on every non-empty poll | **Fixed** (`67e1612`): contract tests 84.6 s → 8.7 s |
 | 12 | Kafka deleted the platform's records by itself. Records carry simulated timestamps, and the broker's default 7-day retention deleted past-dated records at its next check (within 5 minutes; within 6 s on a broker checking every second). Kafka 4.1 also rejects records stamped over 1 hour in the future. Showed up as an intermittent CI failure | **Fixed** (`ae52c84`): the platform's topics are created with `retention.ms=-1` and no future-timestamp limit; retention stays with `apply_retention`. Regression test fails without the fix |
-| 13 | Snapshot expiry never deleted files. `pyiceberg` expiry drops snapshots from the table metadata only, so every overwritten data file, manifest and manifest list stayed in storage: in a 90-day campaign 2.7 of 3.1 GB of table files (87%) were reachable from no snapshot | **Fixed** (2026-12-03): expiry now deletes the files that only the expired snapshots reached, as Iceberg's Java `expireSnapshots` does, so an uncommitted write is never touched. `scripts/remove_orphan_files.py` cleans finished campaigns; rescoring `heldout13a` after cleaning gives identical detection, root-cause and recovery results. A 20-day simulation takes 330 MB instead of 834 MB, with identical output, and runs 6% slower (1,724 s against 1,622 s) |
+| 21 | Snapshot expiry never deleted files. `pyiceberg` expiry drops snapshots from the table metadata only, so every overwritten data file, manifest and manifest list stayed in storage: in a 90-day campaign 2.7 of 3.1 GB of table files (87%) were reachable from no snapshot | **Fixed** (2026-12-03): expiry now deletes the files that only the expired snapshots reached, as Iceberg's Java `expireSnapshots` does, so an uncommitted write is never touched. `scripts/remove_orphan_files.py` cleans finished campaigns; rescoring `heldout13a` after cleaning gives identical detection, root-cause and recovery results. A 20-day simulation takes 330 MB instead of 834 MB, with identical output, and runs 6% slower (1,724 s against 1,622 s) |
 | 13 | New Kafka topics were not immediately usable: `create_topics` returns before brokers serve the partitions. 23 of 40 immediate offset queries failed with NOT_LEADER_FOR_PARTITION, and after a broker restart a new topic was briefly unknown | **Fixed** (`ae52c84`): `create_topic` waits for leaders, and offset queries retry those transient errors for up to 10 s. 40/40 on a warm and a just-restarted broker |
 | 11 | Tests were not hermetic. Exporting `DS_KAFKA_BOOTSTRAP` (as the contract tests once required) moved every test onto one shared, unprefixed Kafka namespace. 3 tests failed on each other's leftover records, including the development side of the reproducibility check | **Fixed**: the contract tests use `DS_TEST_KAFKA`; an autouse fixture clears `DS_*` (except `DS_TEST_*`) and `.env` for every test. Verified by a full run with `DS_KAFKA_BOOTSTRAP` exported |
 | 15 | Volume drops were mostly missed: partial drops (about half the rows for 3–6 hours) sat under a pooled threshold set by the noisiest series | **Fixed** (trial 16): seasonal detectors on row and record counts. 4/4 on `heldout5` (3/4 before) |

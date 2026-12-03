@@ -1612,3 +1612,27 @@ cause ranked first at least round 13's; top-3 ≥ 0.90 and at most one fault bel
 planner (composite) at least round 13's and above always-escalate; unwarranted changes not above
 round 13's; strict scoring reported; detection reported against the standing targets (recall ≥ 0.90,
 precision ≥ 0.85).
+
+## Status on 2026-12-04: rounds 14 and 15 merged before scoring
+
+Rounds 14 (trials 25, 26) and 15 (trials 27, 28) were merged to main with their flags on, as passed
+on the 30 seen campaigns, so that work in progress is saved. Nothing about `tune14`, `tune15` or
+the held-out campaigns has been read. Still to do, in order: score `tune14` and run
+`select_trial25.py`/`select_trial26.py`; set rejected flags off and commit; score `heldout14a` +
+`heldout14b` once against `2cf2dc3`. Then commit the trial 27-28 protocol before scoring `tune15`,
+and score `heldout15a` + `heldout15b` once against the round-14 system.
+
+## Trials 29 and 30: round 16, rejected on development (2026-12-04)
+
+Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by
+their committed rules. Their code stays on branches `improve/round16-split` (`45b1013`) and
+`improve/round16-delay` (`3ef11dd`) and is not merged.
+
+- **Trial 29, split overlapping faults where a waiting task joins two incidents
+  (`SPLIT_OVERLAPS`).** Rejected: unwarranted planner changes rose from 6 to 7.
+- **Trial 30, inhibit queue-wait alerts that an upstream delay explains (`INHIBIT_QUEUE_WAIT`).**
+  Detection improved (alert precision 0.938, false incidents 417 → 344), but the rule planner fell
+  from 947 to 943 correct and unwarranted changes rose from 6 to 9, so the rule rejects it. Most of
+  the planner loss is composite credit that came from escalating false alerts, so part of the loss
+  may be a scoring artefact; this was not tested further.
+
