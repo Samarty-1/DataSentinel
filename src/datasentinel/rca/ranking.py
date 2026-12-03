@@ -58,6 +58,12 @@ EXPLAIN_AWAY_INFRA = True
 # the producer's input tables. Without this, a source sending invalid or shifted records is blamed
 # on the build task that quarantined them (trial 25).
 RELOCATE_INPUT_SYMPTOMS = True
+# A task that only finished late, without running longer, failing or retrying, may just have waited
+# behind a slow or crashed task in the scheduler queue: finishing late is not evidence that the task
+# itself is at fault (the same reason as STRESS_ORIGIN_METRICS, trial 18). Without this a slowed task's
+# sibling, which waited for it, is blamed whenever it explains slightly more alerts (trial 28).
+WAITING_IS_NOT_LATENCY = True
+WAIT_METRICS = frozenset({"finish_delay_s"})
 INPUT_SYMPTOM_METRICS = frozenset(
     {"rows_quarantined", "quarantine_rate", "late_rows", "partitions_touched", "duplicates_merged"}
 )
@@ -151,7 +157,10 @@ def _task_evidence(
     own = by_entity.get(candidate, set())
     if own & set(TASK_HEALTH_METRICS):
         return 2.0, f"own failures/retries: {sorted(own & set(TASK_HEALTH_METRICS))}"
-    if own & set(TASK_LATENCY_METRICS):
+    latency = own & set(TASK_LATENCY_METRICS)
+    if WAITING_IS_NOT_LATENCY and latency and latency <= WAIT_METRICS:
+        return 1.0, "only finished late: may have waited for another task"
+    if latency:
         return 1.5, f"own latency: {sorted(own & set(TASK_LATENCY_METRICS))}"
     if _lagging(candidate, lineage, by_entity):
         return 1.5, "own consumer lag: records on its topic left unread"

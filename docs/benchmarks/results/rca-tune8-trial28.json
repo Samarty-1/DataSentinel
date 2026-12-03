@@ -1,0 +1,352 @@
+[
+ {
+  "fault": "tune8-000-task_crash",
+  "kind": "task_crash",
+  "root_cause": "task:gold_inventory_position",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:gold_inventory_position",
+  "new_top": "task:gold_inventory_position"
+ },
+ {
+  "fault": "tune8-000b-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 2,
+  "new": 2,
+  "base_top": "task:gold_inventory_position",
+  "new_top": "task:gold_inventory_position"
+ },
+ {
+  "fault": "tune8-001-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "detected": true,
+  "base": 3,
+  "new": 3,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-001b-invalid_values",
+  "kind": "invalid_values",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-002-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "tune8-002b-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:shipments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "tune8-003-task_slowdown",
+  "kind": "task_slowdown",
+  "root_cause": "task:silver_payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:silver_payments",
+  "new_top": "task:silver_payments"
+ },
+ {
+  "fault": "tune8-004-late_arrival",
+  "kind": "late_arrival",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "tune8-005-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:shipments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "tune8-006-null_injection",
+  "kind": "null_injection",
+  "root_cause": "topic:payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "tune8-007-category_shift",
+  "kind": "category_shift",
+  "root_cause": "topic:shipments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "tune8-008-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "tune8-008b-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 2,
+  "new": 2,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "tune8-009-invalid_values",
+  "kind": "invalid_values",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-010-value_drift",
+  "kind": "value_drift",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-011-schema_drift",
+  "kind": "schema_drift",
+  "root_cause": "topic:payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "tune8-012-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-013-task_crash",
+  "kind": "task_crash",
+  "root_cause": "task:silver_orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "tune8-014-task_slowdown",
+  "kind": "task_slowdown",
+  "root_cause": "task:gold_shipment_sla",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:gold_shipment_sla",
+  "new_top": "task:gold_shipment_sla"
+ },
+ {
+  "fault": "tune8-015-late_arrival",
+  "kind": "late_arrival",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-016-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "tune8-016b-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:silver_payments",
+  "new_top": "task:silver_payments"
+ },
+ {
+  "fault": "tune8-017-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "task:silver_payments",
+  "new_top": "task:silver_payments"
+ },
+ {
+  "fault": "tune8-018-category_shift",
+  "kind": "category_shift",
+  "root_cause": "topic:shipments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "tune8-018b-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 4,
+  "new": 4,
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "tune8-019-invalid_values",
+  "kind": "invalid_values",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-020-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:payments",
+  "detected": true,
+  "base": 11,
+  "new": 11,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "tune8-020b-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "tune8-021-null_injection",
+  "kind": "null_injection",
+  "root_cause": "topic:inventory",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "tune8-021b-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-022-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:orders",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "tune8-023-schema_drift",
+  "kind": "schema_drift",
+  "root_cause": "topic:payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "tune8-024-value_drift",
+  "kind": "value_drift",
+  "root_cause": "topic:payments",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "tune8-025-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "detected": true,
+  "base": 1,
+  "new": 1,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "tune8-025b-task_slowdown",
+  "kind": "task_slowdown",
+  "root_cause": "task:gold_customer_features",
+  "detected": true,
+  "base": 19,
+  "new": 19,
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ }
+]
