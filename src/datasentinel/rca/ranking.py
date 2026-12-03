@@ -24,12 +24,15 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
 
 import networkx as nx
 
 from datasentinel.contracts import Alert
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lineage import INFRA_NODE, LineageGraph, NodeKind, node_kind
+from datasentinel.quality.rules import FreshnessRule, QualityRules
 
 TASK_HEALTH_METRICS = ("failed", "attempts")
 TASK_LATENCY_METRICS = ("duration_s", "finish_delay_s")
@@ -48,6 +51,25 @@ STRESS_ORIGIN_METRICS = frozenset({"failed", "attempts", "duration_s"})
 # anything but task run outcomes and latency. Resource pressure stresses every task at once, and a
 # data fault in the same window would otherwise rank below the tasks it made retry (trial 20).
 EXPLAIN_AWAY_INFRA = True
+# Some table metrics describe the records the producing task *read*, not what it computed: rows it
+# rejected as breaking the contract, rows whose event time is old, how many event dates a batch
+# spans, keys repeated in the batch, and freshness rules (the newest event time). When the producer
+# itself ran normally, such an alert is evidence about its input, so it is ranked as if it were on
+# the producer's input tables. Without this, a source sending invalid or shifted records is blamed
+# on the build task that quarantined them (trial 25).
+RELOCATE_INPUT_SYMPTOMS = True
+# A task that only finished late, without running longer, failing or retrying, may just have waited
+# behind a slow or crashed task in the scheduler queue: finishing late is not evidence that the task
+# itself is at fault (the same reason as STRESS_ORIGIN_METRICS, trial 18). Without this a slowed task's
+# sibling, which waited for it, is blamed whenever it explains slightly more alerts (trial 28).
+WAITING_IS_NOT_LATENCY = True
+WAIT_METRICS = frozenset({"finish_delay_s"})
+INPUT_SYMPTOM_METRICS = frozenset(
+    {"rows_quarantined", "quarantine_rate", "late_rows", "partitions_touched", "duplicates_merged"}
+)
+# How many rows were read or kept: they follow the input, so they neither move nor pin an alert.
+VOLUME_METRICS = frozenset({"profile.rows", "rows_valid", "bronze_rows_read"})
+RULES_PATH = Path(__file__).resolve().parents[1] / "pipelines" / "rules.yaml"
 
 
 @dataclass(frozen=True)
@@ -135,7 +157,10 @@ def _task_evidence(
     own = by_entity.get(candidate, set())
     if own & set(TASK_HEALTH_METRICS):
         return 2.0, f"own failures/retries: {sorted(own & set(TASK_HEALTH_METRICS))}"
-    if own & set(TASK_LATENCY_METRICS):
+    latency = own & set(TASK_LATENCY_METRICS)
+    if WAITING_IS_NOT_LATENCY and latency and latency <= WAIT_METRICS:
+        return 1.0, "only finished late: may have waited for another task"
+    if latency:
         return 1.5, f"own latency: {sorted(own & set(TASK_LATENCY_METRICS))}"
     if _lagging(candidate, lineage, by_entity):
         return 1.5, "own consumer lag: records on its topic left unread"
@@ -167,7 +192,57 @@ def _stress_origins(stressed: set[str], lineage: LineageGraph) -> set[str]:
     return stressed - below
 
 
+@cache
+def _freshness_metrics() -> frozenset[str]:
+    rules = QualityRules.load(RULES_PATH)
+    return frozenset(f"rule.{r.name}" for r in rules.rules if isinstance(r, FreshnessRule))
+
+
+def _input_symptom(metric: str) -> bool:
+    return metric in INPUT_SYMPTOM_METRICS or metric in _freshness_metrics()
+
+
+def relocate_input_symptoms(incident: DetectedIncident, lineage: LineageGraph) -> DetectedIncident:
+    """Move input-describing alerts from a table to its producer's input tables.
+
+    Only when the producing task has no failure, retry or latency alert in the incident: a task that
+    crashed and caught up also reads old or repeated records, and that is its own doing.
+    """
+    stressed = {
+        a.entity
+        for a in incident.alerts
+        if a.entity.startswith("task:") and a.metric in TASK_HEALTH_METRICS + TASK_LATENCY_METRICS
+    }
+    # A table whose committed values also moved keeps its alerts: its producer may have changed them.
+    computed = {
+        a.entity for a in incident.alerts if not _input_symptom(a.metric) and a.metric not in VOLUME_METRICS
+    }
+    moved: list[Alert] = []
+    changed = False
+    for alert in incident.alerts:
+        graph = lineage.graph
+        producers = (
+            [p for p in graph.predecessors(alert.entity) if node_kind(p) is NodeKind.TASK]
+            if alert.entity in graph and _input_symptom(alert.metric)
+            else []
+        )
+        inputs = sorted(
+            {i for p in producers for i in graph.predecessors(p) if node_kind(i) is NodeKind.TABLE}
+        )
+        if producers and inputs and not stressed & set(producers) and alert.entity not in computed:
+            moved.extend(
+                alert.model_copy(update={"entity": table, "alert_id": f"{alert.alert_id}@{table}"})
+                for table in inputs
+            )
+            changed = True
+        else:
+            moved.append(alert)
+    return DetectedIncident(incident.incident_id, tuple(moved)) if changed else incident
+
+
 def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0.5) -> list[Hypothesis]:
+    if RELOCATE_INPUT_SYMPTOMS:
+        incident = relocate_input_symptoms(incident, lineage)
     weights = _weights(incident)
     total = sum(weights.values()) or 1.0
     observable = {n for n in lineage.graph.nodes if node_kind(n) in (NodeKind.TABLE, NodeKind.TASK)}

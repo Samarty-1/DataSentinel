@@ -1,0 +1,866 @@
+[
+ {
+  "fault": "tune13-000-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "TLS_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-001-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "TLS_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-002-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-002b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-003-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "wrong",
+  "T": "wrong",
+  "L": "wrong",
+  "S": "correct",
+  "TL": "wrong",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "wrong",
+  "T_strict": "wrong",
+  "L_strict": "wrong",
+  "S_strict": "correct",
+  "TL_strict": "wrong",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-004-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-005-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-006-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-007-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-007b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-008-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "TLS_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-009-late_arrival",
+  "kind": "late_arrival",
+  "base": "missed",
+  "T": "missed",
+  "L": "missed",
+  "S": "missed",
+  "TL": "missed",
+  "TS": "missed",
+  "LS": "missed",
+  "TLS": "missed",
+  "base_strict": "missed",
+  "T_strict": "missed",
+  "L_strict": "missed",
+  "S_strict": "missed",
+  "TL_strict": "missed",
+  "TS_strict": "missed",
+  "LS_strict": "missed",
+  "TLS_strict": "missed",
+  "base_ops": null,
+  "TLS_ops": null
+ },
+ {
+  "fault": "tune13-010-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-010b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-011-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "unwarranted_change",
+  "T_strict": "unwarranted_change",
+  "L_strict": "unwarranted_change",
+  "S_strict": "unwarranted_change",
+  "TL_strict": "unwarranted_change",
+  "TS_strict": "unwarranted_change",
+  "LS_strict": "unwarranted_change",
+  "TLS_strict": "unwarranted_change",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "TLS_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-011b-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "TLS_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-012-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-012b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-013-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "TLS_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-014-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-014b-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-015-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "TLS_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-016-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "rerun_tasks"
+  ],
+  "TLS_ops": [
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-017-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-018-volume_drop",
+  "kind": "volume_drop",
+  "base": "wrong",
+  "T": "wrong",
+  "L": "correct",
+  "S": "wrong",
+  "TL": "correct",
+  "TS": "wrong",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "wrong",
+  "T_strict": "wrong",
+  "L_strict": "correct",
+  "S_strict": "wrong",
+  "TL_strict": "correct",
+  "TS_strict": "wrong",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-019-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-020-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-021-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-022-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-023-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune13-024-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "TLS_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune13-025-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "TLS_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune13-025b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "T": "correct",
+  "L": "correct",
+  "S": "correct",
+  "TL": "correct",
+  "TS": "correct",
+  "LS": "correct",
+  "TLS": "correct",
+  "base_strict": "correct",
+  "T_strict": "correct",
+  "L_strict": "correct",
+  "S_strict": "correct",
+  "TL_strict": "correct",
+  "TS_strict": "correct",
+  "LS_strict": "correct",
+  "TLS_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "TLS_ops": [
+   "escalate"
+  ]
+ }
+]

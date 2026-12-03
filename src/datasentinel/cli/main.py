@@ -148,7 +148,11 @@ def _campaign(args: argparse.Namespace, settings: Settings) -> int:
     plan = run_campaign(spec, settings, Path(args.truth), config, on_day=progress)
     if config.peaks and scenario.declare_peaks:
         # The business schedules its sales in advance and tells the platform (operator input).
-        from datasentinel.detection.calendar import CALENDAR_FILE, PlannedEvent, save_calendar  # noqa: PLC0415
+        from datasentinel.detection.calendar import (  # noqa: PLC0415
+            CALENDAR_FILE,
+            PlannedEvent,
+            save_calendar,
+        )
 
         events = [PlannedEvent(p.start, p.end, p.multiplier, "planned sale") for p in config.peaks]
         save_calendar(settings.data_dir / CALENDAR_FILE, events)
