@@ -10,6 +10,7 @@ from datasentinel.evaluation.recovery_eval import outcome
 from datasentinel.incidents import DetectedIncident
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
+from datasentinel.rca import Hypothesis
 from datasentinel.recovery import planner
 from datasentinel.recovery.plan import PlanStep, RecoveryPlan
 from datasentinel.recovery.planner import (
@@ -227,3 +228,74 @@ def test_a_repair_escalates_alerts_outside_the_repaired_task_lineage(
     monkeypatch.setattr(planner, "SPLIT_REMAINDER", False)
     kept = with_remainder(_rerun("silver_orders"), incident(*own, other), "silver_orders", LINEAGE)
     assert len(kept.steps) == 1
+
+
+def test_late_runs_on_the_source_lineage_count_as_timing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Delayed records arrive in a burst; the tasks reading them run long and finish late.
+    inc = incident(
+        alert("bronze.orders_raw", "records_polled", 20, 150),
+        alert("bronze.orders_raw", "records_polled", 300, 150),
+        alert("task:silver_orders", "duration_s", 900, 60),
+        alert("task:silver_orders", "finish_delay_s", 1800, 400),
+    )
+    monkeypatch.setattr(planner, "TASK_TIMING", False)
+    assert not late_records(inc, "topic:orders", LINEAGE)
+    monkeypatch.setattr(planner, "TASK_TIMING", True)
+    assert late_records(inc, "topic:orders", LINEAGE)
+    # A failed run is not timing: the interval's output is missing.
+    failed = incident(*inc.alerts, alert("task:silver_orders", "failed", 1, 0))
+    assert not late_records(failed, "topic:orders", LINEAGE)
+    # Nor is a run-time alert on a task that is not on the source's lineage a reason to monitor it.
+    slow = incident(alert("task:silver_orders", "duration_s", 900, 60))
+    assert not shortfall_only(slow, "topic:orders", LINEAGE)
+
+
+def test_a_return_is_measured_against_the_level_the_source_ran_at_before(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    usual = [100.0] * 24 * 7
+    # The source already ran 20% above usual; 4 hours lose 100 records each and are never resent,
+    # and the counts go back to the same 20% above usual.
+    rows = _hourly(usual + [120.0] * 6 + [20.0] * 4 + [120.0] * 20)
+    start = rows.index[24 * 7 + 6].to_pydatetime()
+    lost = incident(
+        alert("bronze.orders_raw", "records_polled", 20, 100).model_copy(update={"ts": start}),
+        alert("bronze.orders_raw", "records_polled", 20, 100).model_copy(
+            update={"ts": start + timedelta(hours=3), "alert_id": "b"}
+        ),
+    )
+    decide = start + timedelta(hours=18)
+    monkeypatch.setattr(planner, "PRE_LEVEL", False)
+    # Against usual, the level above it reads as records coming back.
+    assert returned_fraction(rows, lost, decide) == pytest.approx(15 * 20 / 320)  # hours 4-18 after the start
+    monkeypatch.setattr(planner, "PRE_LEVEL", True)
+    assert returned_fraction(rows, lost, decide) == pytest.approx(0.0)
+    # A source running below usual beforehand is not credited with extra returns (floored at usual).
+    low = _hourly(usual + [80.0] * 6 + [20.0] * 4 + [100.0] * 20)
+    monkeypatch.setattr(planner, "PRE_LEVEL", False)
+    unadjusted = returned_fraction(low, lost, decide)
+    monkeypatch.setattr(planner, "PRE_LEVEL", True)
+    assert returned_fraction(low, lost, decide) == unadjusted
+
+
+def test_a_task_hypothesis_gets_its_source_explanations(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Re-sent records: the ranker blames the silver task that collapsed them, not the source.
+    resent = incident(
+        alert("silver.orders", "duplicates_merged", 86, 0),
+        alert("bronze.orders_raw", "records_polled", 300, 150),
+        alert("silver.payments", "rule.payments_have_orders", 0.02, 0.001),  # not on the source
+    )
+    top = [Hypothesis("task:silver_orders", 1.0, 0.4)]
+    assert planner.source_of("task:silver_orders", LINEAGE) == "topic:orders"
+    plan = planner.plan_recovery(resent, top, LINEAGE, None, None, T0)  # type: ignore[arg-type]
+    assert [s.op for s in plan.steps] == ["none"]
+    assert "re-sent records" in plan.rationale
+    # A task whose run failed is not excused by its source: its interval's output is missing.
+    # It falls through to the task path, which needs the DAG (absent here).
+    crashed = incident(*resent.alerts, alert("task:silver_orders", "failed", 1, 0))
+    with pytest.raises(AttributeError):
+        planner.plan_recovery(crashed, top, LINEAGE, None, None, T0)  # type: ignore[arg-type]
+    # So does any task hypothesis without the flag.
+    monkeypatch.setattr(planner, "TASK_SOURCE", False)
+    with pytest.raises(AttributeError):
+        planner.plan_recovery(resent, top, LINEAGE, None, None, T0)  # type: ignore[arg-type]

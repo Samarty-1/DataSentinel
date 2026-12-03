@@ -55,6 +55,12 @@ RETURNED = 0.5
 # Count the deficit for as long as the counts stay below usual, not only while the incident lasts:
 # an incident can be an hour long while the source sends too little for several (trial 24).
 EXTEND_SHORTFALL = True
+# Measure the shortfall and its return against the level the source ran at in the hours before the
+# incident, when that is above usual (trial 26). A source already sending more than usual keeps doing
+# so after a loss, which otherwise reads as lost records coming back. Never below usual, so this can
+# only shrink a return: it never turns an escalation into monitoring.
+PRE_LEVEL = True
+PRE_LEVEL_HOURS = 6
 # Allow a crashed task's catch-up batches (trial 19); with CRASH_SCOPE, judge only its own lineage.
 CATCH_UP = True
 CRASH_SCOPE = False
@@ -62,6 +68,14 @@ CRASH_SCOPE = False
 # task also escalates every alert outside that task's lineage, and a crashed task is rerun when its
 # own lineage shows only missed runs, whatever else the incident holds.
 SPLIT_REMAINDER = True
+# Count a task's late or retried runs on the source's own lineage as timing signals when judging a
+# source (trial 26): a burst of delayed or re-sent records makes the tasks that read it run longer
+# and finish later, which changes no data.
+TASK_TIMING = True
+# When the top hypothesis is a task that reads one source and did not fail, test that source's
+# explanations (re-sent records, delayed records, a shortfall that came back) as if the source were
+# the top hypothesis (trial 26): the ranker cannot always tell a source from the task reading it.
+TASK_SOURCE = True
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -264,8 +278,10 @@ def _repeated_key(a: Alert) -> bool:
 
 
 def _timing(a: Alert) -> bool:
-    return a.metric in REPEAT_SIGNALS or (
-        a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1])
+    return (
+        a.metric in REPEAT_SIGNALS
+        or (a.metric.startswith(FRESHNESS_RULE[0]) and a.metric.endswith(FRESHNESS_RULE[1]))
+        or (TASK_TIMING and node_kind(a.entity) is NodeKind.TASK and a.metric in RAN_LATE)
     )
 
 
@@ -335,6 +351,16 @@ def shortfall_only(incident: DetectedIncident, topic: str, lineage: LineageGraph
     return any(fewer(a) for a in own) and all(a.metric in VOLUME_METRICS or _timing(a) for a in own)
 
 
+def _pre_level(values: np.ndarray, first: int) -> float:
+    """The source's count relative to usual over the hours before ``first``, floored at 1."""
+    ratios = [
+        values[i] / usual
+        for i in range(max(0, first - PRE_LEVEL_HOURS), first)
+        if (usual := expected_value(values, i)) and np.isfinite(values[i])
+    ]
+    return max(1.0, float(np.median(ratios))) if ratios else 1.0
+
+
 def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: datetime) -> float | None:
     """How much of a source's shortfall came back by ``decide_at``.
 
@@ -352,9 +378,11 @@ def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: da
     last = int(index.searchsorted(pd.Timestamp(incident.end)))
     stop = int(index.searchsorted(pd.Timestamp(decide_at), side="right"))
 
+    level = _pre_level(values, first) if PRE_LEVEL else 1.0
+
     def gap(i: int) -> float:
         usual = expected_value(values, i)
-        return 0.0 if usual is None or not np.isfinite(values[i]) else values[i] - usual
+        return 0.0 if usual is None or not np.isfinite(values[i]) else values[i] - level * usual
 
     gaps = [gap(i) for i in range(first, stop)]
     split = last - first + 1
@@ -407,11 +435,42 @@ def _source_plan(
     return _recheck_shortfall(incident, topic, lineage, source_rows, evidence)
 
 
+def source_of(task_node: str, lineage: LineageGraph) -> str | None:
+    """The one source a task reads, directly or through bronze; ``None`` for none or several."""
+    topics = {n for n in lineage.upstream(task_node) if node_kind(n) is NodeKind.TOPIC}
+    return next(iter(topics)) if len(topics) == 1 else None
+
+
+def _hypothesis_source_plan(
+    incident: DetectedIncident,
+    node: str,
+    lineage: LineageGraph,
+    source_rows: Callable[[str], pd.Series | None] | None,
+    evidence: tuple[str, ...],
+) -> RecoveryPlan | None:
+    """The source's monitor plan for a source hypothesis, or (``TASK_SOURCE``) for a task that reads
+    one source and did not fail."""
+    kind = node_kind(node)
+    if kind is NodeKind.TOPIC:
+        return _source_plan(incident, node, lineage, source_rows, evidence)
+    if (
+        kind is not NodeKind.TASK
+        or not TASK_SOURCE
+        or _own(incident, node.removeprefix("task:")) & RUN_FAILED
+    ):
+        return None
+    topic = source_of(node, lineage)
+    return None if topic is None else _source_plan(incident, topic, lineage, source_rows, evidence)
+
+
 def recheck_wait(incident: DetectedIncident, hypotheses: list[Hypothesis], lineage: LineageGraph) -> float:
     """Hours past the incident's end that the rule planner waits before deciding (0 if it does not)."""
     if not RECHECK or not hypotheses or hypotheses[0].confidence < CONFIDENCE_FLOOR:
         return 0.0
     top = hypotheses[0].node
+    if node_kind(top) is NodeKind.TASK and TASK_SOURCE:
+        failed = _own(incident, top.removeprefix("task:")) & RUN_FAILED
+        top = (source_of(top, lineage) or top) if not failed else top
     if node_kind(top) is not NodeKind.TOPIC or duplicates_absorbed(incident):
         return 0.0
     if _source_recovered(incident, top, lineage) or not shortfall_only(incident, top, lineage):
@@ -568,7 +627,7 @@ def plan_recovery(
             rationale="every alert is a repeated key that the silver merge collapsed, and nothing downstream "
             "changed: monitor",
         )
-    if kind is NodeKind.TOPIC and (plan := _source_plan(incident, top.node, lineage, source_rows, evidence)):
+    if plan := _hypothesis_source_plan(incident, top.node, lineage, source_rows, evidence):
         return plan
     if kind is not NodeKind.TASK:
         what = "source data problem" if kind is NodeKind.TOPIC else "shared compute problem"
