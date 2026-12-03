@@ -1,0 +1,470 @@
+[
+ {
+  "fault": "tune7-001-task_crash",
+  "kind": "task_crash",
+  "base": "missed",
+  "new": "missed",
+  "base_strict": null,
+  "new_strict": null,
+  "base_ops": null,
+  "new_ops": null
+ },
+ {
+  "fault": "tune7-002-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-003-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-003b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-004-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-004b-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-005-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-005b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-006-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-007-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-008-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-008b-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-009-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-010-volume_drop",
+  "kind": "volume_drop",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-010b-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-011-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-012-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ]
+ },
+ {
+  "fault": "tune7-013-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-014-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-015-null_injection",
+  "kind": "null_injection",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-015b-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-016-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-016b-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-017-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-018-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-019-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-020-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-020b-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "unwarranted_change",
+  "new_strict": "unwarranted_change",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rerun_tasks",
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-021-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ },
+ {
+  "fault": "tune7-022-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-023-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-024-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ]
+ },
+ {
+  "fault": "tune7-025-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ]
+ }
+]
