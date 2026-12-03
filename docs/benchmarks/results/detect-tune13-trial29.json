@@ -1,0 +1,360 @@
+{
+ "base": {
+  "faults": 33,
+  "detected": 32,
+  "alerts": 654,
+  "tp": 586,
+  "incidents": 47,
+  "false_incidents": 15,
+  "top1": 29,
+  "top3": 31,
+  "ov_detected": 14,
+  "ov_top3": 13,
+  "ov_top1": 11
+ },
+ "new": {
+  "faults": 33,
+  "detected": 32,
+  "alerts": 654,
+  "tp": 586,
+  "incidents": 49,
+  "false_incidents": 16,
+  "top1": 29,
+  "top3": 31,
+  "ov_detected": 14,
+  "ov_top3": 13,
+  "ov_top1": 11
+ },
+ "per_fault": {
+  "tune13-000-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-001-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-002-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-002b-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-003-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-004-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-005-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-006-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-007-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-007b-category_shift": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "tune13-008-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-009-late_arrival": {
+   "base": [
+    false,
+    null
+   ],
+   "new": [
+    false,
+    null
+   ]
+  },
+  "tune13-010-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-010b-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-011-category_shift": {
+   "base": [
+    true,
+    4
+   ],
+   "new": [
+    true,
+    14
+   ]
+  },
+  "tune13-011b-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-012-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-012b-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-013-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-014-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-014b-invalid_values": {
+   "base": [
+    true,
+    2
+   ],
+   "new": [
+    true,
+    2
+   ]
+  },
+  "tune13-015-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-016-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-017-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-018-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-019-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-020-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-021-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-022-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-023-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-024-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-025-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "tune13-025b-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  }
+ }
+}

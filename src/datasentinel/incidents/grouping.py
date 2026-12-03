@@ -19,6 +19,9 @@ Three refinements (trial 17), each optional (``Grouping``):
   stronger than twice its threshold, is folded back into the strongest part of that component.
 - ``corroborate``: an incident made of one alert weaker than this many times its threshold is not
   raised; a lone, barely-over-threshold alert is the commonest false incident.
+- ``waiting_joins`` (trial 29): with bridge splitting, tasks whose only alerts are finish delays
+  (they waited behind another task) are not a group of their own; they join the heaviest group, so
+  two simultaneous faults still split and the waiting tasks do not become false incidents.
 """
 
 from __future__ import annotations
@@ -36,6 +39,9 @@ from datasentinel.lineage import INFRA_NODE, LineageGraph
 # A fragment folded back by ``fold_weak`` has at most this many alerts, all below this strength.
 FOLD_MAX_ALERTS = 2
 FOLD_MAX_STRENGTH = 2.0
+# Alerts that only say a task finished late: it may have waited in the scheduler queue behind
+# another task (trial 28), so on their own they are not a separate fault.
+WAIT_METRICS = frozenset({"finish_delay_s"})
 
 
 @dataclass(frozen=True)
@@ -47,11 +53,25 @@ class Grouping:
     fold_ratio: float = 0.0
     # Minimum strength (score / threshold) of an incident's only alert; 0 raises every incident.
     corroborate: float = 0.0
+    # With split_bridges: a group of tasks that only finished late is not split off as its own
+    # incident; it stays with the heaviest group (trial 29).
+    waiting_joins: bool = False
 
 
-# Chosen by the trial 18 rule (scripts/select_trial18.py) on tune7 and the ten seen campaigns,
-# before heldout7 was scored.
-PRIMARY_GROUPING = Grouping(directed=True, fold_weak=True, fold_ratio=3.0, corroborate=1.25)
+# Trial 29 (``scripts/select_trial29.py``): split two simultaneous faults that only an alert downstream
+# of both (a shared gold table or check) joins, keeping tasks that only waited with the heaviest group.
+# Rejected on the seen campaigns (one more unwarranted planner change), so it is off and the primary
+# is trial 18's choice (``scripts/select_trial18.py``); the candidate is still scored as
+# ``rolling_z_bwi_x1.5_vsrw_dg_brw_fw3_c1.25``.
+SPLIT_OVERLAPS = False
+PRIMARY_GROUPING = Grouping(
+    directed=True,
+    split_bridges=SPLIT_OVERLAPS,
+    fold_weak=True,
+    fold_ratio=3.0,
+    corroborate=1.25,
+    waiting_joins=SPLIT_OVERLAPS,
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +103,7 @@ def build_incidents(
         split_bridges=grouping.split_bridges,
         fold_weak=grouping.fold_weak,
         fold_ratio=grouping.fold_ratio,
+        waiting_joins=grouping.waiting_joins,
     )
     if not grouping.corroborate:
         return list(alerts), incidents
@@ -104,6 +125,7 @@ def group_alerts(
     split_bridges: bool = False,
     fold_weak: bool = False,
     fold_ratio: float = 0.0,
+    waiting_joins: bool = False,
 ) -> list[DetectedIncident]:
     ordered = sorted(alerts, key=lambda a: a.ts)
     clusters: list[list[Alert]] = []
@@ -125,7 +147,7 @@ def group_alerts(
             for component in components:
                 parts = _directed_components(component, lineage)
                 if split_bridges:
-                    parts = [p for part in parts for p in _split_bridges(part, lineage, stats)]
+                    parts = [p for part in parts for p in _split_bridges(part, lineage, stats, waiting_joins)]
                 if fold_weak:
                     parts = _fold_weak(parts, stats, fold_ratio)
                 refined.extend(parts)
@@ -169,10 +191,15 @@ class _EntityStats:
         self.weight: dict[str, float] = {}
         self.strongest: dict[str, float] = {}
         self.count: dict[str, int] = {}
+        self.metrics: dict[str, set[str]] = {}
         for a in cluster:
             self.weight[a.entity] = self.weight.get(a.entity, 0.0) + a.score
             self.strongest[a.entity] = max(self.strongest.get(a.entity, 0.0), a.score)
             self.count[a.entity] = self.count.get(a.entity, 0) + 1
+            self.metrics.setdefault(a.entity, set()).add(a.metric)
+
+    def waiting_only(self, entities: set[str]) -> bool:
+        return all(self.metrics.get(e, set()) <= WAIT_METRICS for e in entities)
 
     def total(self, entities: set[str]) -> float:
         return sum(self.weight.get(e, 0.0) for e in entities)
@@ -191,8 +218,14 @@ def _directed_components(entities: set[str], lineage: LineageGraph) -> list[set[
     return sorted((set(c) for c in nx.connected_components(graph)), key=min)
 
 
-def _split_bridges(entities: set[str], lineage: LineageGraph, stats: _EntityStats) -> list[set[str]]:
-    """Separate two groups that only an alert downstream of both (a bridge) joins."""
+def _split_bridges(
+    entities: set[str], lineage: LineageGraph, stats: _EntityStats, waiting_joins: bool = False
+) -> list[set[str]]:
+    """Separate two groups that only an alert downstream of both (a bridge) joins.
+
+    With ``waiting_joins``, a group of tasks that only finished late joins the heaviest other group
+    first: otherwise it would either block the split (three groups) or become an incident of its own.
+    """
     if len(entities) < 3:
         return [entities]
     down = {e: lineage.downstream(e) & entities for e in entities}
@@ -215,6 +248,15 @@ def _split_bridges(entities: set[str], lineage: LineageGraph, stats: _EntityStat
             group_of[e] = index
         else:
             bridges.append(e)
+    if waiting_joins and len(groups) > 1:
+        waiting = [i for i, g in enumerate(groups) if stats.waiting_only(g)]
+        active = [i for i in range(len(groups)) if i not in waiting]
+        if active and waiting:
+            heaviest = max(active, key=lambda i: stats.total(groups[i]))
+            for i in waiting:
+                groups[heaviest] |= groups[i]
+            groups = [groups[i] for i in active]
+            group_of = {e: j for j, g in enumerate(groups) for e in g}
     if len(groups) != 2:
         return [entities]
     totals = [stats.total(g) for g in groups]

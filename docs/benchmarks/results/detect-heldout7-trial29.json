@@ -1,0 +1,380 @@
+{
+ "base": {
+  "faults": 35,
+  "detected": 35,
+  "alerts": 566,
+  "tp": 523,
+  "incidents": 51,
+  "false_incidents": 15,
+  "top1": 33,
+  "top3": 34,
+  "ov_detected": 14,
+  "ov_top3": 13,
+  "ov_top1": 12
+ },
+ "new": {
+  "faults": 35,
+  "detected": 35,
+  "alerts": 566,
+  "tp": 523,
+  "incidents": 51,
+  "false_incidents": 15,
+  "top1": 33,
+  "top3": 34,
+  "ov_detected": 14,
+  "ov_top3": 13,
+  "ov_top1": 12
+ },
+ "per_fault": {
+  "heldout7-000-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-000b-category_shift": {
+   "base": [
+    true,
+    3
+   ],
+   "new": [
+    true,
+    3
+   ]
+  },
+  "heldout7-001-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-002-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-003-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-004-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-004b-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-005-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-006-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-007-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-008-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-009-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-010-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-010b-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-011-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-012-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-013-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-014-schema_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-015-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-016-task_slowdown": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-017-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-017b-null_injection": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-018-timestamp_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-019-category_shift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-019b-late_arrival": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-020-duplicate_events": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-020b-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-021-task_crash": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-022-bad_transformation": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-023-resource_pressure": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-023b-task_slowdown": {
+   "base": [
+    true,
+    22
+   ],
+   "new": [
+    true,
+    22
+   ]
+  },
+  "heldout7-024-value_drift": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-025-stuck_partition": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-026-invalid_values": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  },
+  "heldout7-027-volume_drop": {
+   "base": [
+    true,
+    1
+   ],
+   "new": [
+    true,
+    1
+   ]
+  }
+ }
+}

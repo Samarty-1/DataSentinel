@@ -147,6 +147,23 @@ DEFAULT_CONFIGS = (
             ("_br_fw3_c1.25", True, 1.25),
         )
     ),
+    # Trial 29 candidate: bridge splitting with tasks that only waited kept in the heaviest group.
+    DetectorConfig(
+        "rolling_z_bwi_x1.5_vsrw_dg_brw_fw3_c1.25",
+        ("rolling_z",),
+        threshold_multiplier=1.5,
+        batch_weighting=True,
+        inhibit_symptoms=True,
+        volume_detectors=TRIAL16_VOLUME["vsrw"],
+        grouping=Grouping(
+            directed=True,
+            split_bridges=True,
+            fold_weak=True,
+            fold_ratio=TRIAL18_FOLD_RATIO,
+            corroborate=1.25,
+            waiting_joins=True,
+        ),
+    ),
     # Phase 12 research tier: reported against the statistical tier, not eligible as the primary.
     DetectorConfig("mlp_forecast", ("mlp_forecast",)),
 )

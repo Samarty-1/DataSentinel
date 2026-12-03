@@ -13,7 +13,7 @@ from datasentinel.detection import DETECTORS, AlertEngine, Inhibition, Series, d
 from datasentinel.detection import engine as engine_module
 from datasentinel.detection.detectors import scale_floor, step_floor, transform_for
 from datasentinel.incidents import DetectedIncident as Incident
-from datasentinel.incidents import Grouping, build_incidents, group_alerts
+from datasentinel.incidents import Grouping, build_incidents, group_alerts, grouping
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
 from datasentinel.rca import rank_root_causes
@@ -394,6 +394,48 @@ def test_bridge_splitting_leaves_a_single_fault_whole() -> None:
             )
         )
         == 1
+    )
+
+
+WAIT_LINEAGE = build_lineage(
+    [
+        TaskEdges("ingest_orders", ("topic:orders",), ("bronze.orders_raw",)),
+        TaskEdges("silver_orders", ("bronze.orders_raw",), ("silver.orders",)),
+        TaskEdges("ingest_payments", ("topic:payments",), ("bronze.payments_raw",)),
+        TaskEdges("silver_payments", ("bronze.payments_raw",), ("silver.payments",)),
+        TaskEdges("ingest_shipments", ("topic:shipments",), ("bronze.shipments_raw",)),
+        TaskEdges(
+            "gold_revenue", ("silver.orders", "silver.payments", "bronze.shipments_raw"), ("gold.revenue",)
+        ),
+    ],
+    {},
+)
+
+
+def test_tasks_that_only_waited_do_not_block_or_become_their_own_incident() -> None:
+    orders = [alert("bronze.orders_raw", "dlq_rate", 1, 9), alert("silver.orders", "rows_valid", 2, 9)]
+    payments = alert("silver.payments", "rows_valid", 2, 4)
+    bridge = alert("gold.revenue", "rows", 3)
+    waited = alert("task:ingest_shipments", "finish_delay_s", 2, 3)
+    alerts = [*orders, payments, bridge, waited]
+    # Three groups (orders, payments, a task that waited behind them): the bridge split gives up.
+    assert len(group_alerts(alerts, WAIT_LINEAGE, directed=True, split_bridges=True)) == 1
+    split = group_alerts(alerts, WAIT_LINEAGE, directed=True, split_bridges=True, waiting_joins=True)
+    expected = [
+        ["bronze.orders_raw", "gold.revenue", "silver.orders", "task:ingest_shipments"],
+        ["silver.payments"],
+    ]
+    assert sorted(sorted(i.entities) for i in split) == expected
+    # One fault and a task that only waited: no false incident made of the waiting task alone.
+    alone = [*orders, bridge, waited]
+    assert len(group_alerts(alone, WAIT_LINEAGE, directed=True, split_bridges=True)) == 2
+    assert len(group_alerts(alone, WAIT_LINEAGE, directed=True, split_bridges=True, waiting_joins=True)) == 1
+
+
+def test_the_primary_grouping_is_trial_18s_while_the_split_is_off() -> None:
+    assert not grouping.SPLIT_OVERLAPS
+    assert (
+        Grouping(directed=True, fold_weak=True, fold_ratio=3.0, corroborate=1.25) == grouping.PRIMARY_GROUPING
     )
 
 

@@ -1,0 +1,612 @@
+[
+ {
+  "fault": "heldout11b-000-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-001-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "heldout11b-002-value_drift",
+  "kind": "value_drift",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "task:ingest_orders",
+  "new_top": "task:ingest_orders"
+ },
+ {
+  "fault": "heldout11b-003-late_arrival",
+  "kind": "late_arrival",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "heldout11b-004-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-005-stuck_partition",
+  "kind": "stuck_partition",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "task:ingest_payments",
+  "new_top": "task:ingest_payments"
+ },
+ {
+  "fault": "heldout11b-005b-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "task:ingest_payments",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "heldout11b-006-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "task:ingest_orders"
+ },
+ {
+  "fault": "heldout11b-006b-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-007-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-008-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "base_top": "task:silver_payments",
+  "new_top": "task:silver_payments"
+ },
+ {
+  "fault": "heldout11b-008b-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "heldout11b-009-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "heldout11b-010-volume_drop",
+  "kind": "volume_drop",
+  "base": "unwarranted_change",
+  "new": "unwarranted_change",
+  "base_strict": "unwarranted_change",
+  "new_strict": "unwarranted_change",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "heldout11b-010b-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "heldout11b-011-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "heldout11b-012-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rerun_tasks"
+  ],
+  "base_top": "task:gold_shipment_sla",
+  "new_top": "task:gold_shipment_sla"
+ },
+ {
+  "fault": "heldout11b-013-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "heldout11b-014-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "heldout11b-015-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-016-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ },
+ {
+  "fault": "heldout11b-017-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "heldout11b-018-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "heldout11b-019-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ],
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "heldout11b-019b-task_crash",
+  "kind": "task_crash",
+  "base": "unwarranted_change",
+  "new": "unwarranted_change",
+  "base_strict": "unwarranted_change",
+  "new_strict": "unwarranted_change",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rollback_table",
+   "rerun_tasks",
+   "escalate"
+  ],
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "heldout11b-020-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:inventory",
+  "new_top": "topic:inventory"
+ },
+ {
+  "fault": "heldout11b-021-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rerun_tasks"
+  ],
+  "new_ops": [
+   "rerun_tasks"
+  ],
+  "base_top": "task:silver_shipments",
+  "new_top": "task:silver_shipments"
+ },
+ {
+  "fault": "heldout11b-022-stuck_partition",
+  "kind": "stuck_partition",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "base_top": "task:silver_inventory",
+  "new_top": "task:silver_inventory"
+ },
+ {
+  "fault": "heldout11b-022b-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "new_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "base_top": "task:silver_inventory",
+  "new_top": "task:silver_inventory"
+ },
+ {
+  "fault": "heldout11b-023-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "heldout11b-024-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "task:silver_orders",
+  "new_top": "task:silver_orders"
+ },
+ {
+  "fault": "heldout11b-025-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "none"
+  ],
+  "new_ops": [
+   "none"
+  ],
+  "base_top": "topic:shipments",
+  "new_top": "topic:shipments"
+ },
+ {
+  "fault": "heldout11b-025b-stuck_partition",
+  "kind": "stuck_partition",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "task:ingest_payments",
+  "new_top": "task:ingest_payments"
+ },
+ {
+  "fault": "heldout11b-026-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "heldout11b-026b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "infra:compute",
+  "new_top": "infra:compute"
+ },
+ {
+  "fault": "heldout11b-027-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:orders",
+  "new_top": "topic:orders"
+ },
+ {
+  "fault": "heldout11b-027b-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct",
+  "base_ops": [
+   "escalate"
+  ],
+  "new_ops": [
+   "escalate"
+  ],
+  "base_top": "topic:payments",
+  "new_top": "topic:payments"
+ }
+]
