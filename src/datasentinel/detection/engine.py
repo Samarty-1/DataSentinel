@@ -49,6 +49,7 @@ import pandas as pd
 from datasentinel.contracts import Alert, Severity
 from datasentinel.core.clock import ensure_utc
 from datasentinel.core.ids import stable_id
+from datasentinel.detection import inhibition
 from datasentinel.detection.detectors import DETECTORS, scale_floor, step_floor, transform_for
 from datasentinel.detection.inhibition import Inhibition, default_inhibitions, inhibit
 from datasentinel.storage import OperationalStore
@@ -420,7 +421,10 @@ class AlertEngine:
                     )
                 )
         out.sort(key=lambda a: (a.ts, -a.score))
-        return inhibit(out, self.inhibitions)
+        kept = inhibit(out, self.inhibitions)
+        if self.inhibitions and inhibition.INHIBIT_QUEUE_WAIT:
+            kept = inhibition.queue_wait_inhibit(kept)
+        return kept
 
 
 def seen_at_this_hour(values: np.ndarray, i: int, days: int | None = None, seen: int | None = None) -> bool:

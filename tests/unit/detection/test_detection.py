@@ -9,7 +9,15 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from datasentinel.contracts import Alert, Severity
-from datasentinel.detection import DETECTORS, AlertEngine, Inhibition, Series, default_inhibitions, inhibit
+from datasentinel.detection import (
+    DETECTORS,
+    AlertEngine,
+    Inhibition,
+    Series,
+    default_inhibitions,
+    inhibit,
+    inhibition,
+)
 from datasentinel.detection import engine as engine_module
 from datasentinel.detection.detectors import scale_floor, step_floor, transform_for
 from datasentinel.incidents import DetectedIncident as Incident
@@ -253,6 +261,45 @@ def test_an_alert_upstream_of_the_parent_also_inhibits_orphan_alerts() -> None:
     alone = _alert("silver.payments", "rule.payments_have_orders", 100)  # nothing upstream alerted
     assert inhibit([raw, within, alone], rules) == [raw, alone]
     assert inhibit([raw, within, alone], rules[:1]) == [raw, within, alone]
+
+
+def _task_alert(task: str, metric: str, hour: int, value: float, expected: float) -> Alert:
+    return _alert(f"task:{task}", metric, hour).model_copy(update={"value": value, "expected": expected})
+
+
+def test_a_late_finish_behind_another_tasks_slow_run_is_inhibited(monkeypatch: pytest.MonkeyPatch) -> None:
+    slow = _task_alert("ingest_inventory", "duration_s", 5, 600, 60)  # 540 s over its usual run
+    queued = _task_alert("silver_orders", "finish_delay_s", 5, 500, 130)  # 370 s late, ran normally
+    own = _task_alert("silver_payments", "finish_delay_s", 5, 500, 130)
+    own_run = _task_alert("silver_payments", "duration_s", 5, 400, 45)  # late because it was slow itself
+    alone = _task_alert("silver_orders", "finish_delay_s", 9, 500, 130)  # nothing else wrong that hour
+    alerts = [slow, queued, own, own_run, alone]
+    assert inhibition.queue_wait_inhibit(alerts) == [slow, own, own_run, alone]
+    # A wait longer than the other tasks' extra run time is not explained by them.
+    too_late = _task_alert("silver_orders", "finish_delay_s", 5, 1200, 130)
+    assert inhibition.queue_wait_inhibit([slow, too_late]) == [slow, too_late]
+    monkeypatch.setattr(inhibition, "QUEUE_WAIT_EXPLAINED", False)
+    assert inhibition.queue_wait_inhibit([slow, too_late]) == [slow]
+    # A retry or failure explains any wait: its backoff is not part of a duration.
+    retry = _task_alert("ingest_inventory", "attempts", 5, 2, 1)
+    assert inhibition.queue_wait_inhibit([retry, too_late]) == [retry]
+
+
+def test_queue_wait_inhibition_runs_only_with_symptom_inhibition(monkeypatch: pytest.MonkeyPatch) -> None:
+    alerts = [
+        _task_alert("ingest_inventory", "duration_s", 5, 600, 60),
+        _task_alert("silver_orders", "finish_delay_s", 5, 500, 130),
+    ]
+    rule = Inhibition("silver.payments", "rule.payments_have_orders", "silver.orders", timedelta(days=2))
+    cutoff = INDEX[24 * 14].to_pydatetime()
+    for rules, flag, kept in (([rule], True, 1), ([], True, 2), ([rule], False, 2)):
+        monkeypatch.setattr(inhibition, "INHIBIT_QUEUE_WAIT", flag)
+        engine = AlertEngine(("rolling_z",), calibration_end=cutoff, inhibitions=rules)
+        engine.fit(engine.score([make_series(seasonal())]))
+        monkeypatch.setattr(AlertEngine, "_ratios", lambda self, item, cal: np.zeros((1, len(INDEX))))
+        monkeypatch.setattr(engine_module, "inhibit", lambda out, rules, a=alerts: list(a))
+        assert len(engine.alerts(engine.score([make_series(seasonal())]))) == kept
+        monkeypatch.undo()
 
 
 def test_seasonal_window_compares_the_trailing_mean_with_the_same_hours_on_earlier_days() -> None:

@@ -10,6 +10,13 @@ still alerts: that is a problem of the child table itself.
 The parent's own upstream (its raw table, ingest and build tasks, ``parent_sources`` in the rule)
 counts as the parent: a problem reported on the raw orders table orphans payments just the same,
 whether or not the silver orders table alerted too (``INHIBIT_PARENT_UPSTREAM``, trial 23).
+
+Tasks of an hour's run execute one after another, so a task's finish delay counts its wait for every
+task queued before it. When one task runs long, retries or fails, every task behind it finishes late
+although it ran normally; those tasks are outside its lineage, so each late finish became an incident
+of its own. A finish-delay alert is inhibited when another task raised a duration, attempts or
+failure alert for the same hour and the late task raised none of its own (``INHIBIT_QUEUE_WAIT``,
+trial 30). A task that finishes late with nothing else wrong in its hour still alerts.
 """
 
 from __future__ import annotations
@@ -29,6 +36,16 @@ DEFAULT_RULES = Path(__file__).resolve().parents[1] / "pipelines" / "rules.yaml"
 
 # Alerts upstream of the parent table also explain orphans (trial 23).
 INHIBIT_PARENT_UPSTREAM = True
+
+# A late finish behind another task's slow, retried or failed run is a queueing symptom (trial 30).
+INHIBIT_QUEUE_WAIT = True
+WAIT_METRIC = "finish_delay_s"
+OWN_RUN_METRICS = frozenset({"duration_s", "attempts", "failed"})
+TASK_PREFIX = "task:"
+# With QUEUE_WAIT_EXPLAINED, a late finish is inhibited only when the other tasks' extra run time in
+# that hour (duration above expected) covers the late task's extra delay; a retry or failure explains
+# any wait, since its backoff is not part of a duration.
+QUEUE_WAIT_EXPLAINED = True
 
 
 @dataclass(frozen=True)
@@ -76,3 +93,30 @@ def inhibit(alerts: Sequence[Alert], inhibitions: Sequence[Inhibition]) -> list[
             continue
         kept.append(a)
     return kept
+
+
+def queue_wait_inhibit(alerts: Sequence[Alert]) -> list[Alert]:
+    """``alerts`` without finish delays explained by another task's own-run alert in the same hour."""
+    own: dict[datetime, set[str]] = defaultdict(set)
+    extra: dict[tuple[datetime, str], float] = defaultdict(float)
+    for a in alerts:
+        if a.entity.startswith(TASK_PREFIX) and a.metric in OWN_RUN_METRICS:
+            own[a.ts].add(a.entity)
+            if a.metric == "duration_s":
+                extra[(a.ts, a.entity)] += max(a.value - (a.expected or 0.0), 0.0)
+            else:
+                extra[(a.ts, a.entity)] = float("inf")
+
+    def explained(a: Alert) -> bool:
+        others = own.get(a.ts, set()) - {a.entity}
+        if a.entity in own.get(a.ts, set()) or not others:
+            return False
+        if not QUEUE_WAIT_EXPLAINED:
+            return True
+        return sum(extra[(a.ts, e)] for e in others) >= a.value - (a.expected or 0.0)
+
+    return [
+        a
+        for a in alerts
+        if not (a.metric == WAIT_METRIC and a.entity.startswith(TASK_PREFIX) and explained(a))
+    ]
