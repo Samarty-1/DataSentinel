@@ -161,3 +161,70 @@ def test_compaction_merges_files_without_changing_rows(lakehouse: Lakehouse) -> 
     assert lakehouse.compact_partition("silver.t", "day", D1) == 5
     assert lakehouse.compact_partition("silver.t", "day", D1) == 0
     assert lakehouse.read("silver.t").sort_by("id").equals(before)
+
+
+def _files(root: Path) -> set[Path]:
+    return {f for f in (root / "wh").rglob("*") if f.is_file()}
+
+
+def _overwrite_six_times(lake: Lakehouse) -> list[int | None]:
+    lake.ensure_table("silver.t", SCHEMA)
+    out = [lake.append("silver.t", rows(("k", D2, 0)))]  # a file every snapshot keeps using
+    for i in range(6):
+        out.append(lake.replace_partitions("silver.t", rows((f"r{i}", D1, i)), "day", [D1]))
+    return out
+
+
+def test_expiry_deletes_the_files_only_expired_snapshots_used(tmp_path: Path) -> None:
+    def lake_with(delete: bool, sub: str) -> Lakehouse:
+        (tmp_path / sub).mkdir()
+        return Lakehouse(
+            f"sqlite:///{(tmp_path / sub / 'c.db').as_posix()}",
+            tmp_path / sub / "wh",
+            keep_snapshots=2,
+            expire_every=1000,
+            delete_expired_files=delete,
+        )
+
+    kept_lake, clean_lake = lake_with(False, "keep"), lake_with(True, "clean")
+    try:
+        for lake in (kept_lake, clean_lake):
+            _overwrite_six_times(lake)
+            lake.expire_snapshots("silver.t")
+        # Without deletion every overwritten file stays on disk; with it, far fewer remain.
+        assert len(_files(tmp_path / "clean")) < len(_files(tmp_path / "keep"))
+        # Every snapshot that is left still reads in full, and the current data is unchanged.
+        for info in clean_lake.snapshots("silver.t"):
+            clean_lake.read("silver.t", snapshot_id=info.snapshot_id)
+        assert ids(clean_lake) == ids(kept_lake) == ["k", "r5"]
+        # The files the retained snapshots use are all on disk: nothing is orphaned or missing.
+        assert clean_lake.remove_orphan_files("silver.t", dry_run=True)[0] == 0
+    finally:
+        kept_lake.close()
+        clean_lake.close()
+
+
+def test_remove_orphan_files_cleans_data_written_before_expiry_deleted_files(tmp_path: Path) -> None:
+    lake = Lakehouse(
+        f"sqlite:///{(tmp_path / 'c.db').as_posix()}",
+        tmp_path / "wh",
+        keep_snapshots=2,
+        expire_every=1000,
+        delete_expired_files=False,
+    )
+    try:
+        _overwrite_six_times(lake)
+        lake.expire_snapshots("silver.t")
+        before = _files(tmp_path)
+        count, size = lake.remove_orphan_files("silver.t", dry_run=True)
+        assert count > 0
+        assert size > 0
+        assert _files(tmp_path) == before  # a dry run deletes nothing
+        assert lake.remove_orphan_files("silver.t") == (count, size)
+        assert len(_files(tmp_path)) == len(before) - count
+        for info in lake.snapshots("silver.t"):
+            lake.read("silver.t", snapshot_id=info.snapshot_id)
+        assert ids(lake) == ["k", "r5"]
+        assert lake.remove_orphan_files("silver.t") == (0, 0)
+    finally:
+        lake.close()

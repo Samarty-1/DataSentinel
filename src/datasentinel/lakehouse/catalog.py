@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 import pyarrow as pa
 from pyiceberg.catalog.sql import SqlCatalog
@@ -37,6 +38,17 @@ TABLE_PROPERTIES = {
 }
 
 
+def _local_path(location: str) -> Path:
+    """A local warehouse path, given as a plain path or a ``file:`` URI."""
+    if location.startswith("file:"):
+        location = unquote(urlparse(location).path)
+        if len(location) > 2 and location[0] == "/" and location[2] == ":":
+            location = location[1:]  # /C:/... on Windows
+    elif "://" in location:
+        raise ValueError(f"orphan-file removal needs a local warehouse, not {location}")
+    return Path(location).resolve()
+
+
 @dataclass(frozen=True)
 class SnapshotInfo:
     snapshot_id: int
@@ -57,6 +69,7 @@ class Lakehouse:
         keep_snapshots: int = 100,
         keep_daily_days: int = 90,
         expire_every: int = 10,
+        delete_expired_files: bool = True,
     ) -> None:
         """Retention bounds metadata growth while keeping rollback points for recovery.
 
@@ -71,6 +84,8 @@ class Lakehouse:
         self.keep_snapshots = keep_snapshots
         self.keep_daily_days = keep_daily_days
         self.expire_every = expire_every
+        self.delete_expired_files = delete_expired_files
+        self._manifest_files: dict[tuple[str, bool], frozenset[str]] = {}
         self._tables: dict[str, Table] = {}
         self._commits: dict[str, int] = {}
         for namespace in NAMESPACES:
@@ -119,10 +134,56 @@ class Lakehouse:
         if current is not None:
             protected.add(current.snapshot_id)
         protected |= _newest_per_day(snapshots, daily)
-        doomed = [s.snapshot_id for s in snapshots[:-keep] if s.snapshot_id not in protected]
+        doomed = [s for s in snapshots[:-keep] if s.snapshot_id not in protected]
         if doomed:
-            table.maintenance.expire_snapshots().by_ids(doomed).commit()
+            expired = self._reachable(table, doomed, live_only=False)
+            table.maintenance.expire_snapshots().by_ids([s.snapshot_id for s in doomed]).commit()
+            if self.delete_expired_files:
+                still_used = self._reachable(table, table.snapshots(), live_only=True)
+                for path in sorted(expired - still_used):
+                    with contextlib.suppress(FileNotFoundError):
+                        table.io.delete(path)
         return len(doomed)
+
+    def _reachable(self, table: Table, snapshots: Sequence[Any], *, live_only: bool) -> set[str]:
+        """Manifest lists, manifests and data files the snapshots reach.
+
+        ``pyiceberg`` expiry only drops snapshots from the metadata; their files stay in storage. The
+        files reached only by expired snapshots are deleted, as Iceberg's Java ``expireSnapshots``
+        does: a file an uncommitted write is producing is in no snapshot, so it is never touched.
+        Manifests never change once written, so their entries are cached by path.
+        """
+        out: set[str] = set()
+        for snap in snapshots:
+            out.add(snap.manifest_list)
+            for manifest in snap.manifests(table.io):
+                out.add(manifest.manifest_path)
+                key = (manifest.manifest_path, live_only)
+                files = self._manifest_files.get(key)
+                if files is None:
+                    entries = manifest.fetch_manifest_entry(table.io, discard_deleted=live_only)
+                    files = frozenset(e.data_file.file_path for e in entries)
+                    self._manifest_files[key] = files
+                out |= files
+        return out
+
+    def remove_orphan_files(self, identifier: str, *, dry_run: bool = False) -> tuple[int, int]:
+        """Delete files under a local table's directory that no snapshot or kept metadata file reaches.
+
+        For data written before expiry deleted files, or left by failed writes. It must not run while
+        anything writes the table: a file being written is not reachable yet. Returns (files, bytes).
+        """
+        table = self.refresh(identifier)
+        used = {_local_path(p) for p in self._reachable(table, table.snapshots(), live_only=True)}
+        used.add(_local_path(table.metadata_location))
+        used |= {_local_path(m.metadata_file) for m in table.metadata.metadata_log}
+        root = _local_path(table.metadata.location)
+        orphans = [f for f in root.rglob("*") if f.is_file() and f.resolve() not in used]
+        size = sum(f.stat().st_size for f in orphans)
+        if not dry_run:
+            for f in orphans:
+                f.unlink()
+        return len(orphans), size
 
     def ensure_table(self, identifier: str, schema: pa.Schema, partition_by: str | None = None) -> Table:
         """Create the table if missing; otherwise check it still has every expected column."""
