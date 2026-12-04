@@ -1639,6 +1639,17 @@ uses the round-14 standing targets and also requires false incidents at or below
 at most one fewer detected fault. Report both recovery scores and the always-escalate baseline.
 Report any failed target with the frozen settings. A new candidate needs fresh held-out campaigns.
 
+### Round 14 tuning and freeze
+
+Trials 25 and 26 both passed their committed rules over the 30 seen campaigns plus `tune14` (1,073
+faults, 35 new). All four round-14 flags are retained. Trial 25 raised top-1 from 781 to 907 and
+top-3 from 978 to 1,002, with 1,044 detections in both cases. Composite recovery rose from 966 to
+967 correct decisions, with six unwarranted changes in each case. Trial 26's three planner flags
+raised composite correct decisions from 966 to 971 and strict correct decisions from 950 to 955,
+with unwarranted counts unchanged at six and 22 respectively. On `tune14` alone those planner flags
+lost one correct decision (28 to 27), while trial 25 put three more causes in the top three (30 to
+33). The pooled rule governs selection. Round 14 includes these four flags only.
+
 ## Trials 29 and 30: round 16, rejected on development (2026-12-04)
 
 Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by
