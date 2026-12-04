@@ -1696,11 +1696,12 @@ warm-up and calibration, 10 scheduled incidents, a 0.75 probability of pairing, 
 `packed_faults` scenario (8–16 hours between scheduled incidents). These are small, low-traffic
 stress campaigns. They complement the earlier 21-day calibration campaigns.
 
-Keep runtime candidates disabled until they improve the metric they target on development and the
-fresh pair pooled. Reject any configuration that loses detections, top-three causes, or correct
-recovery decisions, or increases false incidents or unwarranted changes under either of the
-existing recovery scores on either pooled set. Compare selected candidates jointly before changing
-a default. A tie on the fresh pair leaves a candidate experimental. Use the same alert-matching
-window and scoring rules for each side. A scoring-only change must preserve the historical
-metrics and distinguish a repair for a simultaneous fault from an unrelated mutation.
+Keep runtime candidates disabled until they improve their target on the pooled development
+campaigns and on the pooled fresh pair. The targets are more top-three root-cause hits, fewer false
+incidents, and more correctly attributed recovery decisions, respectively. Reject configurations
+that lose detections, top-three hits, or correct recovery decisions, or increase false incidents,
+unwarranted changes under either historical score, or unattributed mutating targets. Compare the
+selected candidates jointly before changing defaults. A tie on the candidate's target on the fresh
+pair leaves it experimental. A scoring-only change must preserve the historical metrics and
+distinguish a repair for a simultaneous fault from an unrelated mutation.
 
