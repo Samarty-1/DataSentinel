@@ -1622,6 +1622,23 @@ the held-out campaigns has been read. Still to do, in order: score `tune14` and 
 `heldout14b` once against `2cf2dc3`. Then commit the trial 27-28 protocol before scoring `tune15`,
 and score `heldout15a` + `heldout15b` once against the round-14 system.
 
+## Trials 27 and 28: round 15 protocol
+
+The same-hour gate suppresses recurring daily extremes. The ranker withholds the latency bonus
+from tasks that only finished late, because a different task may have held up the scheduler.
+The committed `select_trial27.py` and `select_trial28.py` rules judge each change independently
+against the selected round-14 system on the 30 seen campaigns and `tune15` (seed 8181). If round 14
+selects different flags from the development baseline, rescore the 30 seen campaigns against the
+selected baseline before pooling. Report composite and strict recovery for the combined candidate.
+
+Freeze the selected flags before scoring `heldout15a` (seed 8383) and `heldout15b` (seed 8585).
+All six round-14 and round-15 campaigns were generated at `2cf2dc3` with 21 days of warm-up and a
+0.35 overlap probability. Both rounds use 21 days of calibration and the existing 12-hour scoring
+grace period. Compare each held-out pair against its preceding round with pooled counts. Round 15
+uses the round-14 standing targets and also requires false incidents at or below the baseline and
+at most one fewer detected fault. Report both recovery scores and the always-escalate baseline.
+Report any failed target with the frozen settings. A new candidate needs fresh held-out campaigns.
+
 ## Trials 29 and 30: round 16, rejected on development (2026-12-04)
 
 Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by
