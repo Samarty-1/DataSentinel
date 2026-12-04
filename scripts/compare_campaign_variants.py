@@ -63,7 +63,13 @@ def main() -> None:
             with ExitStack() as stack:
                 for module, flag in enabled:
                     stack.enter_context(patch.object(MODULES[module], flag, True))
-                (result,) = evaluate(args.var, campaign, [ROUND_15], calibration_days=args.calibration_days)
+                (result,) = evaluate(
+                    args.var,
+                    campaign,
+                    [ROUND_15],
+                    calibration_days=args.calibration_days,
+                    include_attribution=True,
+                )
             results[name] = result | {"candidate_flags": [f"{module}:{flag}" for module, flag in enabled]}
         payload = {"campaign": campaign, "calibration_days": args.calibration_days, "variants": results}
         (args.out / f"{campaign}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -18,14 +19,17 @@ from datasentinel.core.clock import SimulatedClock
 from datasentinel.core.config import Profile, Settings
 from datasentinel.detection import engine
 from datasentinel.detection.calendar import load_platform_series
+from datasentinel.evaluation.recovery_attribution import RecoveryAttribution, attribute_plan
 from datasentinel.evaluation.recovery_eval import _source_rows, outcome
 from datasentinel.evaluation.run import overlapping
-from datasentinel.evaluation.scoring import score
-from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
+from datasentinel.evaluation.scoring import DetectionReport, score
+from datasentinel.incidents import PRIMARY_GROUPING, DetectedIncident, build_incidents
+from datasentinel.lineage import LineageGraph
 from datasentinel.lineage.graph import observed_lineage
 from datasentinel.pipelines.dag import CONSUMERS, build_enterprise_dag
 from datasentinel.rca import rank_root_causes, ranking
 from datasentinel.recovery import planner
+from datasentinel.recovery.plan import RecoveryPlan
 from datasentinel.simulation.ground_truth import GroundTruthStore
 from datasentinel.storage import OperationalStore
 from datasentinel.stores import open_event_log, open_lakehouse
@@ -56,8 +60,66 @@ def campaign_paths(var: Path, campaign: str) -> tuple[Settings, Path]:
     return settings, truth_path
 
 
+def score_recovery(
+    report: DetectionReport,
+    incidents: Sequence[DetectedIncident],
+    lineage: LineageGraph,
+    plan_for: Callable[[DetectedIncident, list[ranking.Hypothesis]], RecoveryPlan],
+    grace: timedelta,
+    include_attribution: bool,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    faults = [result.fault for result in report.outcomes]
+    shared = overlapping(faults)
+    incident_of = {alert.alert_id: incident for incident in incidents for alert in incident.alerts}
+    rows = []
+    by_plan: dict[str, RecoveryAttribution] = {}
+    for result in report.outcomes:
+        fault = result.fault
+        rank, composite, strict, operations = None, "missed", "missed", []
+        attributed = "missed"
+        incident = incident_of.get(result.first_alert.alert_id) if result.first_alert else None
+        if incident is not None:
+            hypotheses = rank_root_causes(incident, lineage, "evidence")
+            nodes = [item.node for item in hypotheses]
+            rank = nodes.index(fault.root_cause) + 1 if fault.root_cause in nodes else None
+            plan = plan_for(incident, hypotheses)
+            composite = outcome(plan, fault.valid_recoveries)
+            strict = outcome(plan, fault.valid_recoveries, composite=False)
+            operations = [step.op for step in plan.steps]
+            if include_attribution:
+                if plan.plan_id not in by_plan:
+                    by_plan[plan.plan_id] = attribute_plan(plan, incident, faults, lineage, grace)
+                attributed = by_plan[plan.plan_id].outcomes[fault.fault_id]
+        rows.append(
+            {
+                "fault": fault.fault_id,
+                "kind": fault.kind,
+                "detected": result.detected,
+                "rank": rank,
+                "overlapping": fault.fault_id in shared,
+                "composite": composite,
+                "strict": strict,
+                "operations": operations,
+                "always_escalate": "escalate" in fault.valid_recoveries,
+            }
+            | ({"outcome_attributed": attributed} if include_attribution else {})
+        )
+    attribution = {}
+    if include_attribution:
+        attribution = {
+            "outcomes_attributed": dict(Counter(row["outcome_attributed"] for row in rows)),
+            "unwarranted_plan_targets": sum(len(item.unwarranted_targets) for item in by_plan.values()),
+        }
+    return rows, attribution
+
+
 def evaluate(
-    var: Path, campaign: str, configs: list[Configuration], *, calibration_days: int = 21
+    var: Path,
+    campaign: str,
+    configs: list[Configuration],
+    *,
+    calibration_days: int = 21,
+    include_attribution: bool = False,
 ) -> list[dict[str, Any]]:
     settings, truth_path = campaign_paths(var, campaign)
     with ExitStack() as stack:
@@ -76,13 +138,19 @@ def evaluate(
         index = series[0].index
         start = index[0].to_pydatetime() + timedelta(days=calibration_days)
         end = index[-1].to_pydatetime() + timedelta(hours=1)
+        grace = timedelta(hours=12)
         lineage = observed_lineage(store.runs(), CONSUMERS)
         faults = [fault for fault in truth.faults() if start <= fault.start < end]
         if not faults:
             raise ValueError(f"no faults in the scoring window for {campaign}")
-        shared = overlapping(faults)
         dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(end)).dag
         rows_for_source = _source_rows(series, lineage)
+
+        def plan_for(incident: DetectedIncident, hypotheses: list[ranking.Hypothesis]) -> RecoveryPlan:
+            return planner.plan_recovery(
+                incident, hypotheses, lineage, lakehouse, dag, incident.end, rows_for_source
+            )
+
         detector = engine.AlertEngine(
             engine.PRIMARY_DETECTORS,
             calibration_end=start,
@@ -103,7 +171,6 @@ def evaluate(
         results = []
         for config in configs:
             alerts, incidents = grouped[config.same_hour]
-            incident_of = {alert.alert_id: incident for incident in incidents for alert in incident.alerts}
             report = score(
                 alerts,
                 incidents,
@@ -112,6 +179,7 @@ def evaluate(
                 series=len(series),
                 eval_start=start,
                 eval_end=end,
+                grace=grace,
                 methods=(),
             )
             flags = {flag: key in config.planner_flags for key, flag in FLAGS.items()}
@@ -123,34 +191,9 @@ def evaluate(
                 patch.multiple(planner, **flags),
                 patch.multiple(ranking, **rank_flags),
             ):
-                rows = []
-                for result in report.outcomes:
-                    fault = result.fault
-                    rank, composite, strict, operations = None, "missed", "missed", []
-                    incident = incident_of.get(result.first_alert.alert_id) if result.first_alert else None
-                    if incident is not None:
-                        hypotheses = rank_root_causes(incident, lineage, "evidence")
-                        nodes = [item.node for item in hypotheses]
-                        rank = nodes.index(fault.root_cause) + 1 if fault.root_cause in nodes else None
-                        plan = planner.plan_recovery(
-                            incident, hypotheses, lineage, lakehouse, dag, incident.end, rows_for_source
-                        )
-                        composite = outcome(plan, fault.valid_recoveries)
-                        strict = outcome(plan, fault.valid_recoveries, composite=False)
-                        operations = [step.op for step in plan.steps]
-                    rows.append(
-                        {
-                            "fault": fault.fault_id,
-                            "kind": fault.kind,
-                            "detected": result.detected,
-                            "rank": rank,
-                            "overlapping": fault.fault_id in shared,
-                            "composite": composite,
-                            "strict": strict,
-                            "operations": operations,
-                            "always_escalate": "escalate" in fault.valid_recoveries,
-                        }
-                    )
+                rows, attribution = score_recovery(
+                    report, incidents, lineage, plan_for, grace, include_attribution
+                )
             results.append(
                 {
                     "flags": flags | rank_flags | {"SAME_HOUR_GATE": config.same_hour},
@@ -167,6 +210,7 @@ def evaluate(
                     "strict": dict(Counter(row["strict"] for row in rows)),
                     "rows": rows,
                 }
+                | attribution
             )
     return results
 
