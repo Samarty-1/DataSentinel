@@ -40,7 +40,14 @@ class Configuration:
 
 
 def campaign_paths(var: Path, campaign: str) -> tuple[Settings, Path]:
-    settings = Settings(data_dir=var / f"campaign-{campaign}", profile=Profile.DEVELOPMENT)
+    settings = Settings(
+        data_dir=var / f"campaign-{campaign}",
+        profile=Profile.DEVELOPMENT,
+        kafka_bootstrap=None,
+        operational_db=None,
+        catalog_db=None,
+        warehouse=None,
+    )
     truth_path = var / "truth" / f"{campaign}.db"
     databases = ("ops/ops.db", "eventlog/log.db", "catalog/catalog.db")
     for path in (*(settings.data_dir / db for db in databases), truth_path):

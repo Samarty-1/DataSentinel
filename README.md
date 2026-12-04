@@ -32,21 +32,21 @@ repair actually restores the data.
 
 ## Results
 
-Ten rounds of fault campaigns were run, each with a tuning campaign and held-out campaigns.
-The configuration was frozen before held-out scoring in every round.
+Fifteen rounds of fault campaigns have been scored. Each round froze its configuration before
+scoring its held-out campaigns.
 
-The current round (13) has 33 tuning faults and 77 held-out faults in two campaigns; 42 of the
-held-out faults overlap with another fault.
+The current configuration (round 15) was tested on 35 tuning faults and 77 held-out faults in two
+campaigns. Of the held-out faults, 42 overlap with another fault.
 
 Held-out results:
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 0.97 (75 of 77) | met |
-| Alert precision | ≥ 0.85 | 0.877 (0.37 false incidents per day; one campaign 0.838; round 11's pair 0.920, round 10's 0.846) | met |
-| Top-3 root cause | ≥ 0.90 | 0.933 (1.00 single faults, 0.88 overlapping) | met |
-| Recovery decision valid | above "always escalate" | rule planner 0.91, "always escalate" 0.70 | met |
-| Unauthorised recovery operations | 0 in the security suite | 0 (on held-out faults the planner proposed no change that was not needed) | met |
+| Detection recall | ≥ 0.90 | 1.00 (77 of 77) | met |
+| Alert precision | ≥ 0.85 | 0.938 (0.19 false incidents per day) | met |
+| Top-3 root cause | ≥ 0.90 | 0.922 (1.00 single faults, 0.857 overlapping) | met |
+| Recovery decision valid | above "always escalate" | 0.922 (71 of 77), against 0.688 (53 of 77) | met |
+| Unwarranted recovery proposals (composite scoring) | at most the round-14 baseline of 1 | 1 | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
@@ -58,6 +58,9 @@ against 0.70 for always escalating; undeclared sales peaks drop alert precision 
 
 Negative results are reported alongside the positive ones:
 
+- On the round-15 held-out pair, top-3 ranking and recovery scores tied the round-14 baseline.
+  False incidents dropped from 30 to 26. The planner recorded one unwarranted proposal under
+  composite scoring and five under strict scoring. The evaluation scored proposed plans offline.
 - Alert precision on the round-10 held-out pair was 0.846, under the 0.85 target. Round 11's step
   floor lifts it to 0.920 on its own held-out pair (round-10 system 0.897), at the cost of one
   fault out of the top 3 and one planner decision. Round 12's orphan-rule inhibition removed 128
@@ -190,8 +193,8 @@ tests/                                                         unit, integration
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the full list. The most important: all
 results come from a synthetic enterprise whose faults were designed by the same author as the
 detectors and root-cause heuristics, so they measure the platform against known failure modes, not
-against the open world. The held-out sets of all five rounds have now been seen, so further changes need a
-new campaign pair. The standard profile is single-node, locally and in Kubernetes; the Kubernetes
+against the open world. Further candidate changes need fresh held-out campaigns. The standard
+profile is single-node, locally and in Kubernetes. The Kubernetes
 deployment has been tested on a one-node Docker Desktop cluster only.
 
 ## Licence

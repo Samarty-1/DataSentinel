@@ -1661,6 +1661,13 @@ respectively in both cases. On `tune15` the combined candidate cut false inciden
 with the same 34 detections, 33 top-3 hits, and 32 correct decisions with zero unwarranted changes
 under both scoring methods. Both round-15 flags are frozen on for the held-out comparison.
 
+### Held-out outcomes
+
+Both frozen configurations passed their pooled targets. Round 14 put 72 of 75 detected faults
+in the top three, up from 70. Round 15 cut false incidents from 30 to 26 and tied round 14 on
+recall, top-three ranking and recovery on the same faults. See the [paired results and raw
+reports](../benchmarks/RESULTS.md#rounds-14-and-15).
+
 ## Trials 29 and 30: round 16, rejected on development (2026-12-04)
 
 Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by
