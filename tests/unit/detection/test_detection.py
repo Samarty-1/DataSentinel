@@ -14,6 +14,7 @@ from datasentinel.detection import engine as engine_module
 from datasentinel.detection.detectors import scale_floor, step_floor, transform_for
 from datasentinel.incidents import DetectedIncident as Incident
 from datasentinel.incidents import Grouping, build_incidents, group_alerts
+from datasentinel.incidents import grouping as grouping_module
 from datasentinel.lineage import build_lineage
 from datasentinel.lineage.graph import TaskEdges
 from datasentinel.rca import rank_root_causes
@@ -428,6 +429,44 @@ def test_corroboration_drops_a_lone_weak_alert_and_keeps_the_rest() -> None:
     assert sorted(len(i.alerts) for i in incidents) == [1, 2]
     unchanged, _ = build_incidents(alerts, LINEAGE, Grouping(directed=True))
     assert unchanged == alerts
+
+
+@pytest.mark.parametrize("own_evidence", [False, True])
+def test_queue_wait_suppression_keeps_incidents_with_own_evidence(
+    monkeypatch: pytest.MonkeyPatch, own_evidence: bool
+) -> None:
+    monkeypatch.setattr(grouping_module, "SUPPRESS_EXPLAINED_WAIT_INCIDENTS", True)
+    slow = alert("task:silver_orders", "duration_s", 1).model_copy(update={"value": 120.0, "expected": 10.0})
+    finish = alert("task:silver_orders", "finish_delay_s", 1).model_copy(update={"value": 130.0})
+    wait = alert("task:silver_payments", "finish_delay_s", 1).model_copy(
+        update={"value": 150.0, "expected": 40.0}
+    )
+    alerts = [slow, finish, wait]
+    if own_evidence:
+        alerts.append(alert("task:silver_payments", "failed", 1))
+    kept, incidents = build_incidents(alerts, LINEAGE, Grouping(directed=True))
+    assert kept == (alerts if own_evidence else [slow, finish])
+    assert len(incidents) == (2 if own_evidence else 1)
+
+
+@pytest.mark.parametrize(
+    ("duration", "finish_at", "hour"), [(120.0, 180.0, 1), (120.0, 130.0, 2), (50.0, 130.0, 1)]
+)
+def test_queue_wait_suppression_requires_enough_overtime_on_an_earlier_finish_in_the_same_hour(
+    monkeypatch: pytest.MonkeyPatch, duration: float, finish_at: float, hour: int
+) -> None:
+    monkeypatch.setattr(grouping_module, "SUPPRESS_EXPLAINED_WAIT_INCIDENTS", True)
+    slow = alert("task:silver_orders", "duration_s", hour).model_copy(
+        update={"value": duration, "expected": 10.0}
+    )
+    finish = alert("task:silver_orders", "finish_delay_s", hour).model_copy(update={"value": finish_at})
+    wait = alert("task:silver_payments", "finish_delay_s", 1).model_copy(
+        update={"value": 150.0, "expected": 40.0}
+    )
+    alerts = [slow, finish, wait]
+    kept, incidents = build_incidents(alerts, LINEAGE, Grouping(directed=True))
+    assert kept == alerts
+    assert len(incidents) == 2
 
 
 def test_rca_prefers_source_topic_for_data_shape_alerts() -> None:
