@@ -153,3 +153,34 @@ def test_a_task_that_ran_long_keeps_its_latency_evidence(monkeypatch: pytest.Mon
     assert factor == 1.5
     assert note == "own latency: ['duration_s']"
     assert ranking.rank_root_causes(incident, LINEAGE)[0].node == "task:silver_orders"
+
+
+@pytest.mark.parametrize(
+    ("entity", "metric", "third"),
+    [
+        ("silver.payments", "late_rows", "topic:payments"),
+        ("task:silver_payments", "duration_s", "task:silver_payments"),
+        ("task:silver_payments", "finish_delay_s", "topic:orders"),
+    ],
+)
+def test_third_hypothesis_can_cover_independent_evidence(
+    monkeypatch: pytest.MonkeyPatch, entity: str, metric: str, third: str
+) -> None:
+    incident = DetectedIncident(
+        "i",
+        (
+            alert("task:ingest_orders", "failed", 12.0),
+            alert("task:silver_orders", "failed", 12.0),
+            alert("silver.orders", "profile.rows", 12.0),
+            alert(entity, metric, 2.0),
+        ),
+    )
+    monkeypatch.setattr(ranking, "RESERVE_INDEPENDENT_CAUSE", False)
+    baseline = ranking.rank_root_causes(incident, LINEAGE)
+    assert [h.node for h in baseline[:3]] == ["task:ingest_orders", "task:silver_orders", "topic:orders"]
+
+    monkeypatch.setattr(ranking, "RESERVE_INDEPENDENT_CAUSE", True)
+    ranked = ranking.rank_root_causes(incident, LINEAGE)
+    assert ranked[:2] == baseline[:2]
+    assert ranked[2].node == third
+    assert {h.node for h in ranked} == {h.node for h in baseline}
