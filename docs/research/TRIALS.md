@@ -1682,3 +1682,25 @@ their committed rules. Their code stays on branches `improve/round16-split` (`45
   the planner loss is composite credit that came from escalating false alerts, so part of the loss
   may be a scoring artefact; this was not tested further.
 
+## Round 17 protocol
+
+Round 15 is the baseline. Its two campaigns are now development cases, along with `tune14`,
+`heldout14a`, `heldout14b`, and `tune15`. Investigate root-cause ranking, recovery scoring, and false
+incidents separately. Compare runtime candidates independently and jointly against round 15 on
+the same campaigns. Keep the existing recovery scores for comparisons and report any new
+operation-attribution metric alongside them.
+
+The fresh validation pair is `round17a` (seed 93917, 18 orders per hour) and `round17b` (seed 94723,
+35 orders per hour), generated with the round-15 simulator at `9e8efef`. Both use seven days of
+warm-up and calibration, 10 scheduled incidents, a 0.75 probability of pairing, and the
+`packed_faults` scenario (8–16 hours between scheduled incidents). These are small, low-traffic
+stress campaigns. They complement the earlier 21-day calibration campaigns.
+
+Keep runtime candidates disabled until they improve the metric they target on development and the
+fresh pair pooled. Reject any configuration that loses detections, top-three causes, or correct
+recovery decisions, or increases false incidents or unwarranted changes under either of the
+existing recovery scores on either pooled set. Compare selected candidates jointly before changing
+a default. A tie on the fresh pair leaves a candidate experimental. Use the same alert-matching
+window and scoring rules for each side. A scoring-only change must preserve the historical
+metrics and distinguish a repair for a simultaneous fault from an unrelated mutation.
+

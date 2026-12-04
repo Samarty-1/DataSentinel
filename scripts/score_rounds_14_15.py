@@ -56,7 +56,9 @@ def campaign_paths(var: Path, campaign: str) -> tuple[Settings, Path]:
     return settings, truth_path
 
 
-def evaluate(var: Path, campaign: str, configs: list[Configuration]) -> list[dict[str, Any]]:
+def evaluate(
+    var: Path, campaign: str, configs: list[Configuration], *, calibration_days: int = 21
+) -> list[dict[str, Any]]:
     settings, truth_path = campaign_paths(var, campaign)
     with ExitStack() as stack:
         store = OperationalStore(settings.operational_db_url)
@@ -72,7 +74,7 @@ def evaluate(var: Path, campaign: str, configs: list[Configuration]) -> list[dic
         if not series:
             raise ValueError(f"no metrics in {settings.data_dir}")
         index = series[0].index
-        start = index[0].to_pydatetime() + timedelta(days=21)
+        start = index[0].to_pydatetime() + timedelta(days=calibration_days)
         end = index[-1].to_pydatetime() + timedelta(hours=1)
         lineage = observed_lineage(store.runs(), CONSUMERS)
         faults = [fault for fault in truth.faults() if start <= fault.start < end]
