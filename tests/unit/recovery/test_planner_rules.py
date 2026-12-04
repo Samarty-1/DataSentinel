@@ -198,6 +198,39 @@ def test_a_shortfall_that_outlasts_its_incident_is_counted_until_the_counts_reco
     assert returned_fraction(lost, short, start + timedelta(hours=18)) == pytest.approx(0.0)
 
 
+def test_recheck_expects_a_catchup_burst_when_counts_stayed_moderately_high(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    history = [100.0] * 24 * 7
+    steady_increase = _hourly(history + [25.0] * 2 + [130.0] * 18)
+    catchup = _hourly(history + [25.0] * 2 + [100.0] * 4 + [175.0] * 2 + [100.0] * 12)
+    start = steady_increase.index[24 * 7].to_pydatetime()
+    short = incident(
+        alert("bronze.orders_raw", "records_polled", 25, 100).model_copy(update={"ts": start}),
+        alert("silver.orders", "rows_valid", 25, 100).model_copy(update={"ts": start + timedelta(hours=1)}),
+    )
+    now = start + timedelta(hours=18)
+    top = [Hypothesis(node="topic:orders", score=1.0, confidence=1.0)]
+
+    def decide(rows: pd.Series) -> str:
+        proposal = planner.plan_recovery(
+            short,
+            top,
+            LINEAGE,
+            None,  # type: ignore[arg-type]
+            None,  # type: ignore[arg-type]
+            now,
+            source_rows=lambda _: rows,
+        )
+        return proposal.steps[0].op
+
+    assert decide(steady_increase) == "none"
+
+    monkeypatch.setattr(planner, "RECHECK_REQUIRES_BURST", True)
+    assert decide(steady_increase) == "escalate"
+    assert decide(catchup) == "none"
+
+
 def _rerun(task_id: str) -> RecoveryPlan:
     return RecoveryPlan(
         plan_id="p",
