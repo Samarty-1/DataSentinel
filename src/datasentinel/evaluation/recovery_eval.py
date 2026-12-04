@@ -37,6 +37,7 @@ from datasentinel.detection import (
     primary_inhibitions,
 )
 from datasentinel.detection.calendar import load_platform_series
+from datasentinel.evaluation.recovery_attribution import attribute_plan
 from datasentinel.evaluation.scoring import bootstrap_ci, matches
 from datasentinel.incidents import PRIMARY_GROUPING, build_incidents
 from datasentinel.lakehouse import Lakehouse
@@ -163,11 +164,10 @@ def evaluate_recovery_decisions(
         dag = build_enterprise_dag(event_log, lakehouse, store, SimulatedClock(eval_end)).dag
         policy = PolicyEngine(DEFAULT_POLICY)
         source_rows = _source_rows(series, lineage)
+        faults = [f for f in truth.faults() if calibration_end <= f.start < eval_end]
 
         rows = []
-        for fault in truth.faults():
-            if not calibration_end <= fault.start < eval_end:
-                continue
+        for fault in faults:
             row: dict[str, Any] = {
                 "fault": fault.fault_id,
                 "kind": fault.kind,
@@ -177,7 +177,7 @@ def evaluate_recovery_decisions(
             hits = sorted((a for a in alerts if matches(a, fault, grace)), key=lambda a: a.ts)
             incident = incident_of.get(hits[0].alert_id) if hits else None
             if incident is None:
-                rows.append({**row, "outcome": "missed"})
+                rows.append({**row, "outcome": "missed", "outcome_attributed": "missed"})
                 continue
             hypotheses = rank_root_causes(incident, lineage, "evidence")
             plan, llm = _plan_for(
@@ -185,12 +185,16 @@ def evaluate_recovery_decisions(
             )
             wait_h = rule_planner.recheck_wait(incident, hypotheses, lineage) if planner == "rule" else 0.0
             decision = policy.assess(plan)
+            attribution = attribute_plan(plan, incident, faults, lineage, grace)
             rows.append(
                 {
                     **row,
                     "outcome": outcome(plan, fault.valid_recoveries),
                     # The same plan scored by its most invasive step only (the scoring through round 9).
                     "outcome_strict": outcome(plan, fault.valid_recoveries, composite=False),
+                    "outcome_attributed": attribution.outcomes[fault.fault_id],
+                    "unwarranted_targets": attribution.unwarranted_targets,
+                    "plan_id": plan.plan_id,
                     "top_hypothesis": hypotheses[0].node if hypotheses else None,
                     "plan_ops": [s.op for s in plan.steps],
                     "rationale": plan.rationale,
@@ -233,6 +237,10 @@ def evaluate_recovery_decisions(
             "unwarranted_changes": outcomes.count("unwarranted_change"),
             # Scored without credit for a repair plan's escalate step (as through round 9).
             "outcomes_strict": dict(Counter(r.get("outcome_strict", r["outcome"]) for r in rows)),
+            "outcomes_attributed": dict(Counter(r["outcome_attributed"] for r in rows)),
+            "unwarranted_plan_targets": len(
+                {(r["plan_id"], op, target) for r in detected for op, target in r["unwarranted_targets"]}
+            ),
             # Repair plans that also escalate alerts outside the repaired task's lineage.
             "split_plans": sum(1 for r in detected if "escalate" in r["plan_ops"] and len(r["plan_ops"]) > 1),
             # Decisions held back to re-check a source shortfall, and how long they waited.
