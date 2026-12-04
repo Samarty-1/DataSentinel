@@ -1,0 +1,1134 @@
+{
+  "base": {
+    "flags": {
+      "TASK_TIMING": false,
+      "PRE_LEVEL": false,
+      "TASK_SOURCE": false,
+      "RELOCATE_INPUT_SYMPTOMS": false,
+      "WAITING_IS_NOT_LATENCY": false,
+      "SAME_HOUR_GATE": false
+    },
+    "faults": 41,
+    "detected": 39,
+    "alerts": 914,
+    "tp": 848,
+    "incidents": 53,
+    "false_incidents": 17,
+    "eval_days": 66.16666666666667,
+    "top1": 28,
+    "top3": 37,
+    "composite": {
+      "correct": 33,
+      "unwarranted_change": 1,
+      "missed": 2,
+      "wrong": 5
+    },
+    "strict": {
+      "correct": 33,
+      "unwarranted_change": 1,
+      "missed": 2,
+      "wrong": 5
+    },
+    "rows": [
+      {
+        "fault": "heldout14b-000-task_crash",
+        "kind": "task_crash",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-000b-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 3,
+        "overlapping": true,
+        "composite": "unwarranted_change",
+        "strict": "unwarranted_change",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-001-volume_drop",
+        "kind": "volume_drop",
+        "detected": false,
+        "rank": null,
+        "overlapping": true,
+        "composite": "missed",
+        "strict": "missed",
+        "operations": [],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-001b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-002-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 3,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-002b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-003-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-004-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rollback_table",
+          "rerun_tasks"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-005-category_shift",
+        "kind": "category_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-006-timestamp_shift",
+        "kind": "timestamp_shift",
+        "detected": true,
+        "rank": 3,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-007-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-007b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-008-value_drift",
+        "kind": "value_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-009-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-009b-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-010-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-010b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-011-stuck_partition",
+        "kind": "stuck_partition",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-011b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": false,
+        "rank": null,
+        "overlapping": true,
+        "composite": "missed",
+        "strict": "missed",
+        "operations": [],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-012-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-013-null_injection",
+        "kind": "null_injection",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-014-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-014b-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 8,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-015-stuck_partition",
+        "kind": "stuck_partition",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-015b-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-016-category_shift",
+        "kind": "category_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-017-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-018-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 3,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-018b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-019-task_crash",
+        "kind": "task_crash",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-020-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 3,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-021-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-022-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 10,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-022b-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-023-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-023b-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-024-value_drift",
+        "kind": "value_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-025-timestamp_shift",
+        "kind": "timestamp_shift",
+        "detected": true,
+        "rank": 3,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-026-volume_drop",
+        "kind": "volume_drop",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-026b-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-027-null_injection",
+        "kind": "null_injection",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      }
+    ]
+  },
+  "frozen": {
+    "flags": {
+      "TASK_TIMING": true,
+      "PRE_LEVEL": true,
+      "TASK_SOURCE": true,
+      "RELOCATE_INPUT_SYMPTOMS": true,
+      "WAITING_IS_NOT_LATENCY": false,
+      "SAME_HOUR_GATE": false
+    },
+    "faults": 41,
+    "detected": 39,
+    "alerts": 914,
+    "tp": 848,
+    "incidents": 53,
+    "false_incidents": 17,
+    "eval_days": 66.16666666666667,
+    "top1": 32,
+    "top3": 38,
+    "composite": {
+      "correct": 33,
+      "unwarranted_change": 1,
+      "missed": 2,
+      "wrong": 5
+    },
+    "strict": {
+      "correct": 33,
+      "unwarranted_change": 1,
+      "missed": 2,
+      "wrong": 5
+    },
+    "rows": [
+      {
+        "fault": "heldout14b-000-task_crash",
+        "kind": "task_crash",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-000b-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 3,
+        "overlapping": true,
+        "composite": "unwarranted_change",
+        "strict": "unwarranted_change",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-001-volume_drop",
+        "kind": "volume_drop",
+        "detected": false,
+        "rank": null,
+        "overlapping": true,
+        "composite": "missed",
+        "strict": "missed",
+        "operations": [],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-001b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-002-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-002b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-003-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-004-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rollback_table",
+          "rerun_tasks"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-005-category_shift",
+        "kind": "category_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-006-timestamp_shift",
+        "kind": "timestamp_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-007-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-007b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-008-value_drift",
+        "kind": "value_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-009-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-009b-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-010-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-010b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-011-stuck_partition",
+        "kind": "stuck_partition",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-011b-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": false,
+        "rank": null,
+        "overlapping": true,
+        "composite": "missed",
+        "strict": "missed",
+        "operations": [],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-012-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-013-null_injection",
+        "kind": "null_injection",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-014-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-014b-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 8,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-015-stuck_partition",
+        "kind": "stuck_partition",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-015b-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-016-category_shift",
+        "kind": "category_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-017-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-018-bad_transformation",
+        "kind": "bad_transformation",
+        "detected": true,
+        "rank": 3,
+        "overlapping": true,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-018b-schema_drift",
+        "kind": "schema_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-019-task_crash",
+        "kind": "task_crash",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "rerun_tasks",
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-020-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-021-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "wrong",
+        "strict": "wrong",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-022-invalid_values",
+        "kind": "invalid_values",
+        "detected": true,
+        "rank": 2,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-022b-resource_pressure",
+        "kind": "resource_pressure",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-023-task_slowdown",
+        "kind": "task_slowdown",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-023b-late_arrival",
+        "kind": "late_arrival",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-024-value_drift",
+        "kind": "value_drift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-025-timestamp_shift",
+        "kind": "timestamp_shift",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-026-volume_drop",
+        "kind": "volume_drop",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      },
+      {
+        "fault": "heldout14b-026b-duplicate_events",
+        "kind": "duplicate_events",
+        "detected": true,
+        "rank": 1,
+        "overlapping": true,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "none"
+        ],
+        "always_escalate": false
+      },
+      {
+        "fault": "heldout14b-027-null_injection",
+        "kind": "null_injection",
+        "detected": true,
+        "rank": 1,
+        "overlapping": false,
+        "composite": "correct",
+        "strict": "correct",
+        "operations": [
+          "escalate"
+        ],
+        "always_escalate": true
+      }
+    ]
+  }
+}

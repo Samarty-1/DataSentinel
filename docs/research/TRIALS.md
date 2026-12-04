@@ -1650,6 +1650,17 @@ with unwarranted counts unchanged at six and 22 respectively. On `tune14` alone 
 lost one correct decision (28 to 27), while trial 25 put three more causes in the top three (30 to
 33). The pooled rule governs selection. Round 14 includes these four flags only.
 
+### Round 15 tuning and freeze
+
+Trials 27 and 28 both passed over the 30 seen campaigns plus `tune15` (1,073 faults, 35 new). The
+same-hour gate raised pooled alert precision from 0.9020 to 0.9134 and cut false incidents from 546
+to 426. Detections and top-3 hits fell by one each, meeting the trial's limits. With the gate off,
+the waiting-task change raised top-1 from 906 to 915 and top-3 from 1,002 to 1,007. Planner decisions
+improved from 976 to 978 composite and from 960 to 962 strict, with six and 22 unwarranted changes
+respectively in both cases. On `tune15` the combined candidate cut false incidents from 14 to 9,
+with the same 34 detections, 33 top-3 hits, and 32 correct decisions with zero unwarranted changes
+under both scoring methods. Both round-15 flags are frozen on for the held-out comparison.
+
 ## Trials 29 and 30: round 16, rejected on development (2026-12-04)
 
 Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by

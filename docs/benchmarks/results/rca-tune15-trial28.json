@@ -1,0 +1,212 @@
+[
+  {
+    "fault": "tune15-000-resource_pressure",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-001-duplicate_events",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-002-volume_drop",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-003-category_shift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-003b-volume_drop",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-004-task_slowdown",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-004b-volume_drop",
+    "detected": true,
+    "base": 3,
+    "new": 3
+  },
+  {
+    "fault": "tune15-005-late_arrival",
+    "detected": true,
+    "base": 13,
+    "new": 13
+  },
+  {
+    "fault": "tune15-005b-task_crash",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-006-value_drift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-007-null_injection",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-007b-value_drift",
+    "detected": true,
+    "base": 3,
+    "new": 3
+  },
+  {
+    "fault": "tune15-008-schema_drift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-009-invalid_values",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-009b-volume_drop",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-010-timestamp_shift",
+    "detected": true,
+    "base": 2,
+    "new": 2
+  },
+  {
+    "fault": "tune15-010b-resource_pressure",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-011-task_crash",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-012-bad_transformation",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-013-category_shift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-014-schema_drift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-014b-volume_drop",
+    "detected": false,
+    "base": null,
+    "new": null
+  },
+  {
+    "fault": "tune15-015-resource_pressure",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-016-timestamp_shift",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-017-invalid_values",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-018-value_drift",
+    "detected": true,
+    "base": 3,
+    "new": 3
+  },
+  {
+    "fault": "tune15-018b-duplicate_events",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-019-bad_transformation",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-020-null_injection",
+    "detected": true,
+    "base": 2,
+    "new": 2
+  },
+  {
+    "fault": "tune15-020b-resource_pressure",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-021-task_slowdown",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-022-volume_drop",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-023-duplicate_events",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-024-late_arrival",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  },
+  {
+    "fault": "tune15-025-task_crash",
+    "detected": true,
+    "base": 1,
+    "new": 1
+  }
+]
