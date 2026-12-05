@@ -1730,7 +1730,7 @@ python scripts/compare_campaign_variants.py round17a round17b --var var --out va
 **Diagnosis on development campaigns** (current primary at `a1f7dfd`; alert dumps of the 36 seen
 campaigns with finished directories; `round17a`/`round17b` are no longer on disk). Freshness rules
 measure minutes since a silver table's newest event. Their false alerts are small lags: on the
-first 12 campaigns dumped, all 54 false freshness alerts had a lag under 23 minutes, against service
+first 12 campaigns dumped (all 36: see the result below), all 54 false freshness alerts had a lag under 23 minutes, against service
 levels of 120 to 240 minutes, none above the service level, and 44 of them fell at 18:00 to 21:00.
 36 of the 54 were alone in an incident, so each was a false incident: 36 of the 87 false incidents
 in those campaigns were freshness-only. True freshness alerts are mostly whole missed hourly runs
@@ -1752,3 +1752,33 @@ and `tune18`, the floor is adopted only if false incidents fall, detected faults
 with the cause in the top 3 do not fall, composite correct recovery decisions do not fall, and
 composite and strict unwarranted changes do not rise. Otherwise it stays off. It is set on in the
 branch only if the same rule passes on the development campaigns alone.
+
+### Trial 33: development result (2026-12-05), rejected
+
+Full diagnosis over the 36 dumped seen campaigns (1,264 faults; current primary): 398 false
+incidents, 120 of them freshness-only. All 178 false freshness alerts had a lag under the service
+level (none above), mostly at 18:00-21:00; 429 freshness alerts were true, 96 of them above the
+service level.
+
+`scripts/score_trial33.py` on the same 36 campaigns, current primary without and with the floor:
+
+| Pooled | Floor off | Floor on |
+|---|---|---|
+| False incidents | 398 | 277 |
+| Faults detected | 1,229 | 1,223 |
+| Cause in the top 3 | 1,182 | 1,177 |
+| Correct decisions / unwarranted (composite) | 1,141 / 8 | 1,131 / 10 |
+| Correct / unwarranted (strict) | 1,120 / 29 | 1,113 / 28 |
+
+The committed rule rejects it: false incidents fall by 30%, but six faults are no longer detected (3
+timestamp shifts, 3 volume drops) and ten recovery decisions go wrong. Those faults' only early sign
+is a short freshness lag: a timestamp shift of an hour or less, or a volume drop that leaves longer
+gaps between events (`tune9-018` inventory, 21.6 minutes; `heldout9b-000`, `heldout10a-013b`).
+`FRESHNESS_FLOOR` stays off; `tune18` is not needed to decide.
+
+Also checked, and not pursued: measuring the lag in events' worth at the hour's usual traffic
+(usual rows per minute × lag, a Poisson quiet-stretch test). True and false short-lag alerts overlap
+on that scale too (true alerts from 2.7 events' worth, false up to 13), so any cut-off that removes
+most false alerts also removes true ones. Short freshness lags carry real evidence for volume drops
+and timestamp shifts; the false ones need context other than the lag itself (for example whether
+anything else on the table or its source looks wrong), which belongs in grouping, not detection.
