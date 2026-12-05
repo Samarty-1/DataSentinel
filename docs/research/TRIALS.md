@@ -1622,6 +1622,52 @@ the held-out campaigns has been read. Still to do, in order: score `tune14` and 
 `heldout14b` once against `2cf2dc3`. Then commit the trial 27-28 protocol before scoring `tune15`,
 and score `heldout15a` + `heldout15b` once against the round-14 system.
 
+## Trials 27 and 28: round 15 protocol
+
+The same-hour gate suppresses recurring daily extremes. The ranker withholds the latency bonus
+from tasks that only finished late, because a different task may have held up the scheduler.
+The committed `select_trial27.py` and `select_trial28.py` rules judge each change independently
+against the selected round-14 system on the 30 seen campaigns and `tune15` (seed 8181). If round 14
+selects different flags from the development baseline, rescore the 30 seen campaigns against the
+selected baseline before pooling. Report composite and strict recovery for the combined candidate.
+
+Freeze the selected flags before scoring `heldout15a` (seed 8383) and `heldout15b` (seed 8585).
+All six round-14 and round-15 campaigns were generated at `2cf2dc3` with 21 days of warm-up and a
+0.35 overlap probability. Both rounds use 21 days of calibration and the existing 12-hour scoring
+grace period. Compare each held-out pair against its preceding round with pooled counts. Round 15
+uses the round-14 standing targets and also requires false incidents at or below the baseline and
+at most one fewer detected fault. Report both recovery scores and the always-escalate baseline.
+Report any failed target with the frozen settings. A new candidate needs fresh held-out campaigns.
+
+### Round 14 tuning and freeze
+
+Trials 25 and 26 both passed their committed rules over the 30 seen campaigns plus `tune14` (1,073
+faults, 35 new). All four round-14 flags are retained. Trial 25 raised top-1 from 781 to 907 and
+top-3 from 978 to 1,002, with 1,044 detections in both cases. Composite recovery rose from 966 to
+967 correct decisions, with six unwarranted changes in each case. Trial 26's three planner flags
+raised composite correct decisions from 966 to 971 and strict correct decisions from 950 to 955,
+with unwarranted counts unchanged at six and 22 respectively. On `tune14` alone those planner flags
+lost one correct decision (28 to 27), while trial 25 put three more causes in the top three (30 to
+33). The pooled rule governs selection. Round 14 includes these four flags only.
+
+### Round 15 tuning and freeze
+
+Trials 27 and 28 both passed over the 30 seen campaigns plus `tune15` (1,073 faults, 35 new). The
+same-hour gate raised pooled alert precision from 0.9020 to 0.9134 and cut false incidents from 546
+to 426. Detections and top-3 hits fell by one each, meeting the trial's limits. With the gate off,
+the waiting-task change raised top-1 from 906 to 915 and top-3 from 1,002 to 1,007. Planner decisions
+improved from 976 to 978 composite and from 960 to 962 strict, with six and 22 unwarranted changes
+respectively in both cases. On `tune15` the combined candidate cut false incidents from 14 to 9,
+with the same 34 detections, 33 top-3 hits, and 32 correct decisions with zero unwarranted changes
+under both scoring methods. Both round-15 flags are frozen on for the held-out comparison.
+
+### Held-out outcomes
+
+Both frozen configurations passed their pooled targets. Round 14 put 72 of 75 detected faults
+in the top three, up from 70. Round 15 cut false incidents from 30 to 26 and tied round 14 on
+recall, top-three ranking and recovery on the same faults. See the [paired results and raw
+reports](../benchmarks/RESULTS.md#rounds-14-and-15).
+
 ## Trials 29 and 30: round 16, rejected on development (2026-12-04)
 
 Both were tried on the 30 seen campaigns with the round-15 system as the baseline and rejected by
@@ -1635,4 +1681,44 @@ their committed rules. Their code stays on branches `improve/round16-split` (`45
   from 947 to 943 correct and unwarranted changes rose from 6 to 9, so the rule rejects it. Most of
   the planner loss is composite credit that came from escalating false alerts, so part of the loss
   may be a scoring artefact; this was not tested further.
+
+## Round 17 protocol
+
+Round 15 is the baseline. Its two campaigns are now development cases, along with `tune14`,
+`heldout14a`, `heldout14b`, and `tune15`. Investigate root-cause ranking, recovery scoring, and false
+incidents separately. Compare runtime candidates independently and jointly against round 15 on
+the same campaigns. Keep the existing recovery scores for comparisons and report any new
+operation-attribution metric alongside them.
+
+The fresh validation pair is `round17a` (seed 93917, 18 orders per hour) and `round17b` (seed 94723,
+35 orders per hour), generated with the round-15 simulator at `9e8efef`. Both use seven days of
+warm-up and calibration, 10 scheduled incidents, a 0.75 probability of pairing, and the
+`packed_faults` scenario (8–16 hours between scheduled incidents). These are small, low-traffic
+stress campaigns. They complement the earlier 21-day calibration campaigns.
+
+Keep runtime candidates disabled until they improve their target on the pooled development
+campaigns and on the pooled fresh pair. The targets are more top-three root-cause hits, fewer false
+incidents, and more correctly attributed recovery decisions, respectively. Reject configurations
+that lose detections, top-three hits, or correct recovery decisions, or increase false incidents,
+unwarranted changes under either historical score, or unattributed mutating targets. Compare the
+selected candidates jointly before changing defaults. A tie on the candidate's target on the fresh
+pair leaves it experimental. A scoring-only change must preserve the historical metrics and
+distinguish a repair for a simultaneous fault from an unrelated mutation.
+
+### Round 17 outcome
+
+The alert candidate passed independently and is enabled for primary grouping. It removed 20 false
+incidents across the six development campaigns and one on the fresh pair. Both ranking and recovery
+improved on development and tied on their fresh targets. Both flags remain off. The combined fresh
+run matched the alert candidate alone, with 26 of 30 faults detected. The additive recovery
+attribution score is available from `evaluate-recovery`. See the
+[paired results](../benchmarks/RESULTS.md#round-17).
+
+To replay the comparison against the round-15 baseline from finished campaign directories:
+
+```bash
+python scripts/compare_campaign_variants.py round17a round17b --var var --out var/round17-results \
+  --calibration-days 7 --flag ranking:RESERVE_INDEPENDENT_CAUSE \
+  --flag grouping:SUPPRESS_EXPLAINED_WAIT_INCIDENTS --flag recovery:RECHECK_REQUIRES_BURST
+```
 

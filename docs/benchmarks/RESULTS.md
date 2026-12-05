@@ -1,12 +1,16 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-03. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-05. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Thirteen rounds of campaigns were run:
+Rounds 1–15 established the baseline for the next trials:
 
-- **Round 13** (`tune13`, `heldout13a`, `heldout13b`) is current. It tests a planner change for
+- **Round 15** (`tune15`, `heldout15a`, `heldout15b`) tests the same-hour alert gate and how the
+  ranker treats waiting tasks (trials 27–28).
+- **Round 14** (`tune14`, `heldout14a`, `heldout14b`) tests input-symptom ranking and three
+  recovery planner changes (trials 25–26).
+- **Round 13** (`tune13`, `heldout13a`, `heldout13b`) tests a planner change for
   late arrivals whose shortfall outlasts the incident (trial 24).
 - **Round 12** (`tune12`, `heldout12a`, `heldout12b`) tested a wider symptom
   inhibition for the orphan rules, to cut false alerts (trial 23).
@@ -33,10 +37,80 @@ Thirteen rounds of campaigns were run:
 - **Round 2** (`tune2`, `heldout2`) came after the fixes for known defects 1–4.
 - **Round 1** (`tune`, `heldout`) is the first.
 
-Rounds 1 to 12 are kept below as history. In every round the primary configuration was frozen and
-committed before the held-out campaign was scored.
+Each round's selected configuration was frozen and committed before held-out scoring.
 
-**In short (round 13, `heldout13a` + `heldout13b`, 77 faults, against the round-12 system on the same faults):**
+# Round 17
+
+Three runtime candidates were compared separately and together against round 15. The ranking
+candidate reserves third place for an independently supported cause. The alert candidate suppresses
+a wait-only incident when an earlier-finishing task explains the delay in every affected hour.
+The recovery candidate requires a measurable catch-up burst before treating a source shortfall as
+recovered. Candidate behavior was frozen at `e8ace95` before the fresh pair was scored.
+
+| Metric | Round 15 on six development campaigns | All candidates on six development campaigns | Round 15 on fresh pair | Adopted alert fix on fresh pair |
+|---|---:|---:|---:|---:|
+| Detected faults | 220/226 | 220/226 | 26/30 | 26/30 |
+| Top-three root-cause hits | 209/220 | 216/220 | 24/26 | 24/26 |
+| Top-three hits on overlapping detected faults | 109/120 | 116/120 | 17/19 | 17/19 |
+| False incidents | 82 | 62 | 5 | 4 |
+| Alert precision | 0.938 | 0.946 | 0.904 | 0.909 |
+| Composite recovery decisions correct | 194/226 | 197/226 | 22/30 | 22/30 |
+| Strict recovery decisions correct | 189/226 | 192/226 | 22/30 | 22/30 |
+| Target-attributed recovery decisions correct | 193/226 | 196/226 | 22/30 | 22/30 |
+| Unwarranted mutating plan targets | 0 | 0 | 0 | 0 |
+
+On development, each change improved its target independently. The gains matched the joint run.
+On the fresh pair, the ranking and recovery candidates tied the round-15 baseline on their
+targets. The joint result matched the alert fix alone. The alert fix is enabled in primary
+grouping. Ranking and recovery remain experimental. The fresh campaigns use short calibration and
+low traffic. Four of their 30 faults were missed by both systems.
+
+The new recovery scorer checks whether proposed operations target the faults represented in an
+incident. It preserves the historical composite and strict scores. On the round-15 pair, one
+rollback that the historical score flagged for a slowdown targeted the concurrent payments
+transformation failure. The new scorer records the slowdown as unresolved and the rollback target
+as warranted. It assesses the operation and target. Snapshot choice and restoration of data require
+separate checks.
+
+See the [protocol](../research/TRIALS.md#round-17-protocol) and raw comparisons for
+[campaign A](results/round17a.json) and [campaign B](results/round17b.json).
+
+# Rounds 14 and 15
+
+Each pair compares its frozen settings against the preceding round on the same faults. Round 14
+was frozen at `be0626f`, and round 15 at `324804e`. See the [tuning protocol and decisions](../research/TRIALS.md#trials-25-and-26-round-14-protocol-2026-12-03).
+
+| Metric | Round 13 on pair 14 | Round 14 on pair 14 | Round 14 on pair 15 | Round 15 on pair 15 |
+|---|---:|---:|---:|---:|
+| Detection recall | 75/79 (0.949) | 75/79 (0.949) | 77/77 (1.000) | 77/77 (1.000) |
+| Alert precision | 0.911 | 0.911 | 0.935 | 0.938 |
+| False incidents | 39 | 39 | 30 | 26 |
+| Top-1 root cause | 55/75 | 61/75 | 63/77 | 64/77 |
+| Top-3 root cause | 70/75 (0.933) | 72/75 (0.960) | 71/77 (0.922) | 71/77 (0.922) |
+| Top-3 root cause, overlapping faults | 39/44 | 41/44 | 36/42 | 36/42 |
+| Composite recovery decisions correct / unwarranted | 63/79 / 1 | 63/79 / 1 | 71/77 / 1 | 71/77 / 1 |
+| Strict recovery decisions correct / unwarranted | 62/79 / 2 | 62/79 / 2 | 67/77 / 5 | 67/77 / 5 |
+| Always escalate decisions correct | 55/79 | 55/79 | 53/77 | 53/77 |
+
+Both rounds met their pooled targets. Round 14 corrected a volume-drop recovery decision and lost a
+late-arrival decision. Round 15 cut false incidents from 0.22 to 0.19 per day. Its top-3 and planner
+scores tied round 14 on the same pair. On one campaign, `heldout15a`, precision fell from 0.949 to
+0.948. Overlapping fault ranking remains weaker than single-fault ranking (36/42 versus 35/35 on
+pair 15). Recovery scores describe offline decisions, and strict scoring assesses the most
+invasive operation in a plan.
+
+Raw comparisons: [14a](results/heldout14-heldout14a.json), [14b](results/heldout14-heldout14b.json),
+[15a](results/heldout15-heldout15a.json), [15b](results/heldout15-heldout15b.json). The scorer takes
+finished development-profile campaign directories under `var/` and ground truth under `var/truth/`.
+Replay a comparison with this command on its corresponding frozen commit:
+
+```bash
+python scripts/score_rounds_14_15.py heldout15 heldout15a heldout15b --out var/round15-results
+```
+
+# Round 13 (`tune13`, `heldout13a`, `heldout13b`)
+
+**Held-out results on 77 faults against the round-12 system:**
 
 - **Every target is met, but round 13 changed nothing on held-out faults:** the rule planner is
   0.909 (70 of 77) for both systems, against 0.70 for always escalating, with 0 unwarranted
@@ -53,8 +127,6 @@ committed before the held-out campaign was scored.
 - **Phase 12 research methods:** none gives a significant improvement (round 2).
 - **Standard profile:** the platform runs on Kafka, PostgreSQL, S3 and Debezium, and reproduces the
   development profile's results exactly.
-
-# Round 13 (`tune13`, `heldout13a`, `heldout13b`): current
 
 Round 13 tests one planner change (trial 24), frozen (`53ead90`) before the held-out campaigns were
 scored. The campaigns were generated from main `65484f0`, before any round-13 code existed.

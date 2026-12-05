@@ -3,14 +3,20 @@
 Living record for continuity between sessions. Update at every milestone. Only record results that
 were actually produced.
 
-Last updated 2026-12-01.
+Last updated 2026-12-05.
 
 ## Current phase
+
+Round 17 enabled suppression of queue waits explained by measured slow tasks. The fresh pair saw
+four false incidents instead of five, with 26 of 30 faults detected by both systems. The ranking
+and planner candidates remain experimental after tying their fresh baselines. `evaluate-recovery`
+now also reports whether proposed operations target faults represented in the incident.
+[Round 17 results](benchmarks/RESULTS.md#round-17)
 
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 
-Ten rounds of campaigns have been run and scored:
+Fifteen rounds of campaigns have been scored:
 
 - round 1: `tune` and `heldout`;
 - round 2: `tune2` and `heldout2`, after the fixes for defects 1–4;
@@ -34,12 +40,21 @@ Ten rounds of campaigns have been run and scored:
 - round 12: `tune12`, `heldout12a` and `heldout12b`, testing a wider symptom inhibition for the
   orphan rules (trial 23);
 - round 13: `tune13`, `heldout13a` and `heldout13b`, testing a planner change for late arrivals
-  whose shortfall outlasts the incident (trial 24).
+  whose shortfall outlasts the incident (trial 24);
+- round 14: `tune14`, `heldout14a` and `heldout14b`, testing input-symptom ranking and three recovery
+  planner changes (trials 25–26);
+- round 15: `tune15`, `heldout15a` and `heldout15b`, testing the same-hour alert gate and how the
+  ranker treats waiting tasks (trials 27–28).
 
-**Rounds 14 and 15 are merged but not yet scored on tuning or held-out data** (2026-12-04). Their
-campaigns (`tune14`, `heldout14a/b`, `tune15`, `heldout15a/b`) were generated from main `2cf2dc3`
-before any of their code existed. Each change is behind a flag, set on because it passed its
-committed rule on the 30 seen campaigns (1,038 faults):
+Both rounds met their pooled held-out targets. Round 14 raised top-three root-cause ranking from
+70 to 72 out of 75 detected faults and tied its planner baseline. Round 15 cut false incidents
+from 30 to 26 on its own pair and detected all 77 faults. Its planner tied round 14 at 71 correct
+decisions and one unwarranted proposal under composite scoring, and 67 correct with five
+unwarranted under strict scoring. The ranker put 36 of 42 overlapping faults in its top three and
+all 35 isolated faults. See [the benchmark comparisons](benchmarks/RESULTS.md#rounds-14-and-15).
+
+The campaigns were generated from `2cf2dc3` before either round's code existed. The following
+development results cover the original 30 seen campaigns (1,038 faults):
 
 | Trial | Change (flag) | Seen campaigns, before → after |
 |---|---|---|
@@ -48,9 +63,8 @@ committed rule on the 30 seen campaigns (1,038 faults):
 | 27 | Same-hour gate for daily patterns (`SAME_HOUR_GATE`) | false incidents 532 → 417, precision 0.901 → 0.912, detected 1,010 → 1,009 |
 | 28 | A task that only finished late is not blamed (`WAITING_IS_NOT_LATENCY`) | top-1 878 → 887, top-3 969 → 974, planner 944 → 946 |
 
-These are development numbers on campaigns that earlier rounds were also tuned on; they are not
-evidence until `tune14`/`tune15` selection and the one-time held-out scoring are done (trials 25-28
-in `docs/research/TRIALS.md`). Any flag its tuning rule rejects is set back off before held-out.
+All six flags passed their pooled rules after adding the corresponding tuning campaign. The
+[trial log](research/TRIALS.md) records both selection decisions and the held-out protocol.
 
 On `heldout13a` + `heldout13b` (77 faults) every target is met, but the change altered no held-out
 decision: rule planner 0.909 for both systems against always-escalate 0.70, 0 unwarranted changes;
@@ -365,10 +379,13 @@ evidence ranker.
 
 ## Next priorities
 
-1. Late arrivals: round 13's extended shortfall gained 4 decisions in development and tuning but
-   none on `heldout13` (4 of 6 right). The remaining misses are mostly late arrivals that share an
-   incident with a fault that changed values; separating them needs per-source incident splitting.
-2. Top-3 on overlapping faults (0.88 on `heldout13`, 0.78 on `heldout12`, 0.88 on `heldout11`).
+1. Diagnose the six overlapping faults that missed the top three on the round-15 pair. Check
+   whether each miss stems from grouping or ranking, including late arrivals grouped with a
+   value-changing fault. Use those failures as development cases. Freeze any candidate and compare
+   it against round 15 on fresh campaigns with the same recovery guardrails.
+2. For recovery misses, compare the actual proposed operations and strict scores, especially when
+   the plan escalates one symptom and repairs another. Trial 29's incident split increased the
+   number of unwarranted changes on the development campaigns.
 3. Freshness-rule false alerts (about 200 over the seen campaigns). Inhibiting them after an alert
    on the same table in the previous day was tried and rejected: it drops 151 true alerts for 38
    false.

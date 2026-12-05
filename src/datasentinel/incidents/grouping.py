@@ -23,6 +23,7 @@ Three refinements (trial 17), each optional (``Grouping``):
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -36,6 +37,10 @@ from datasentinel.lineage import INFRA_NODE, LineageGraph
 # A fragment folded back by ``fold_weak`` has at most this many alerts, all below this strength.
 FOLD_MAX_ALERTS = 2
 FOLD_MAX_STRENGTH = 2.0
+# The round 17 primary suppresses fully explained queue delays and keeps mixed incidents intact.
+SUPPRESS_EXPLAINED_WAIT_INCIDENTS = True
+# Historical median finish delays and durations are estimated independently. Allow 5% slack.
+WAIT_EXPLAINED_FRACTION = 0.95
 
 
 @dataclass(frozen=True)
@@ -73,9 +78,13 @@ class DetectedIncident:
 
 
 def build_incidents(
-    alerts: Sequence[Alert], lineage: LineageGraph, grouping: Grouping = PRIMARY_GROUPING
+    alerts: Sequence[Alert],
+    lineage: LineageGraph,
+    grouping: Grouping = PRIMARY_GROUPING,
+    *,
+    suppress_explained_wait_incidents: bool | None = None,
 ) -> tuple[list[Alert], list[DetectedIncident]]:
-    """Group ``alerts`` and drop uncorroborated ones; returns the alerts raised and their incidents."""
+    """Return the alerts and incidents raised after grouping and suppression."""
     incidents = group_alerts(
         alerts,
         lineage,
@@ -84,15 +93,48 @@ def build_incidents(
         fold_weak=grouping.fold_weak,
         fold_ratio=grouping.fold_ratio,
     )
-    if not grouping.corroborate:
-        return list(alerts), incidents
     dropped = {
-        i.alerts[0].alert_id
+        i.incident_id
         for i in incidents
-        if len(i.alerts) == 1 and i.alerts[0].score < grouping.corroborate
+        if grouping.corroborate and len(i.alerts) == 1 and i.alerts[0].score < grouping.corroborate
     }
-    kept = [a for a in alerts if a.alert_id not in dropped]
-    return kept, [i for i in incidents if not (len(i.alerts) == 1 and i.alerts[0].alert_id in dropped)]
+    if suppress_explained_wait_incidents is None:
+        suppress_explained_wait_incidents = SUPPRESS_EXPLAINED_WAIT_INCIDENTS and grouping == PRIMARY_GROUPING
+    if suppress_explained_wait_incidents:
+        dropped.update(_explained_wait_incidents([i for i in incidents if i.incident_id not in dropped]))
+    if not dropped:
+        return list(alerts), incidents
+    dropped_alerts = {a.alert_id for i in incidents if i.incident_id in dropped for a in i.alerts}
+    return [a for a in alerts if a.alert_id not in dropped_alerts], [
+        i for i in incidents if i.incident_id not in dropped
+    ]
+
+
+def _explained_wait_incidents(incidents: Sequence[DetectedIncident]) -> set[str]:
+    """Identify wait-only incidents explained by an earlier-finishing task in each affected hour."""
+    task_alerts = [a for incident in incidents for a in incident.alerts if a.entity.startswith("task:")]
+    finishes = {(a.ts, a.entity): a.value for a in task_alerts if a.metric == "finish_delay_s"}
+    slow_runs: dict[datetime, list[tuple[str, float, float]]] = defaultdict(list)
+    for a in task_alerts:
+        finish = finishes.get((a.ts, a.entity))
+        if (
+            a.metric == "duration_s"
+            and finish is not None
+            and a.expected is not None
+            and a.value > a.expected
+        ):
+            slow_runs[a.ts].append((a.entity, finish, a.value - a.expected))
+
+    def explained(a: Alert) -> bool:
+        if a.metric != "finish_delay_s" or a.expected is None or a.value <= a.expected:
+            return False
+        excess = a.value - a.expected
+        return a.entity.startswith("task:") and any(
+            entity != a.entity and finish < a.value and overtime >= WAIT_EXPLAINED_FRACTION * excess
+            for entity, finish, overtime in slow_runs.get(a.ts, ())
+        )
+
+    return {i.incident_id for i in incidents if all(explained(a) for a in i.alerts)}
 
 
 def group_alerts(

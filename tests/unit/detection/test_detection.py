@@ -430,6 +430,42 @@ def test_corroboration_drops_a_lone_weak_alert_and_keeps_the_rest() -> None:
     assert unchanged == alerts
 
 
+@pytest.mark.parametrize("own_evidence", [False, True])
+def test_primary_grouping_suppresses_waits_and_keeps_incidents_with_own_evidence(own_evidence: bool) -> None:
+    slow = alert("task:silver_orders", "duration_s", 1).model_copy(update={"value": 120.0, "expected": 10.0})
+    finish = alert("task:silver_orders", "finish_delay_s", 1).model_copy(update={"value": 130.0})
+    wait = alert("task:silver_payments", "finish_delay_s", 1).model_copy(
+        update={"value": 150.0, "expected": 40.0}
+    )
+    alerts = [slow, finish, wait]
+    if own_evidence:
+        alerts.append(alert("task:silver_payments", "failed", 1))
+    kept, incidents = build_incidents(alerts, LINEAGE)
+    assert kept == (alerts if own_evidence else [slow, finish])
+    assert len(incidents) == (2 if own_evidence else 1)
+    historical, _ = build_incidents(alerts, LINEAGE, suppress_explained_wait_incidents=False)
+    assert historical == alerts
+
+
+@pytest.mark.parametrize(
+    ("duration", "finish_at", "hour"), [(120.0, 180.0, 1), (120.0, 130.0, 2), (50.0, 130.0, 1)]
+)
+def test_queue_wait_suppression_requires_enough_overtime_on_an_earlier_finish_in_the_same_hour(
+    duration: float, finish_at: float, hour: int
+) -> None:
+    slow = alert("task:silver_orders", "duration_s", hour).model_copy(
+        update={"value": duration, "expected": 10.0}
+    )
+    finish = alert("task:silver_orders", "finish_delay_s", hour).model_copy(update={"value": finish_at})
+    wait = alert("task:silver_payments", "finish_delay_s", 1).model_copy(
+        update={"value": 150.0, "expected": 40.0}
+    )
+    alerts = [slow, finish, wait]
+    kept, incidents = build_incidents(alerts, LINEAGE)
+    assert kept == alerts
+    assert len(incidents) == 2
+
+
 def test_rca_prefers_source_topic_for_data_shape_alerts() -> None:
     incident = group_alerts(
         [

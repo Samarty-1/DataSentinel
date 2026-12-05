@@ -28,7 +28,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-api = ["fastapi>=0.115", "uvicorn[standard]>=0.32"]
+api = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    # FastAPI 0.165.1 calls the pre-1.46 OpenTelemetry logging API. Relax after FastAPI migrates.
+    "opentelemetry-api<1.46",
+]
 # Standard profile (phase 11): real Kafka, PostgreSQL and S3-compatible object storage.
 standard = ["confluent-kafka>=2.6", "psycopg[binary]>=3.2", "s3fs>=2024.10"]
 dev = [

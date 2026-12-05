@@ -52,6 +52,9 @@ RAN_LATE = frozenset({"duration_s", "finish_delay_s", "attempts"})
 RECHECK = True
 RECHECK_AFTER = timedelta(hours=18)
 RETURNED = 0.5
+# A steady increase can accumulate more than the entire shortfall without any delayed records.
+# Require a catch-up burst during the recheck before treating the source as recovered.
+RECHECK_REQUIRES_BURST = False
 # Count the deficit for as long as the counts stay below usual, not only while the incident lasts:
 # an incident can be an hour long while the source sends too little for several (trial 24).
 EXTEND_SHORTFALL = True
@@ -361,7 +364,9 @@ def _pre_level(values: np.ndarray, first: int) -> float:
     return max(1.0, float(np.median(ratios))) if ratios else 1.0
 
 
-def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: datetime) -> float | None:
+def returned_fraction(
+    rows: pd.Series, incident: DetectedIncident, decide_at: datetime, *, require_burst: bool = False
+) -> float | None:
     """How much of a source's shortfall came back by ``decide_at``.
 
     ``rows`` is the hourly count of records read from the source. The deficit is what was missing
@@ -370,6 +375,8 @@ def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: da
     ``decide_at`` yet, or when less than an hour's usual volume went missing (too little to tell a
     return from noise). With ``EXTEND_SHORTFALL`` the deficit runs on past the incident's end for as
     long as the counts stay below usual, and the return is counted from there.
+    If ``require_burst`` is set, a return additionally needs one hour at ``LATE_BURST`` times
+    the adjusted baseline after the shortfall.
     """
     index, values = rows.index, rows.to_numpy(dtype=float)
     if len(index) == 0 or index[-1] < pd.Timestamp(decide_at):
@@ -395,6 +402,14 @@ def returned_fraction(rows: pd.Series, incident: DetectedIncident, decide_at: da
     hourly = float(np.median(usual)) if usual else 0.0
     if deficit <= 0 or deficit < hourly:
         return None
+    if require_burst and not any(
+        (usual_at_hour := expected_value(values, i)) is not None
+        and usual_at_hour > 0
+        and np.isfinite(values[i])
+        and values[i] >= LATE_BURST * level * usual_at_hour
+        for i in range(first + split, stop)
+    ):
+        return None
     return sum(after) / deficit
 
 
@@ -410,7 +425,11 @@ def _recheck_shortfall(
         return None
     rows = source_rows(topic)
     decide_at = incident.start + RECHECK_AFTER
-    returned = None if rows is None else returned_fraction(rows, incident, decide_at)
+    returned = (
+        None
+        if rows is None
+        else returned_fraction(rows, incident, decide_at, require_burst=RECHECK_REQUIRES_BURST)
+    )
     if returned is None or returned < RETURNED:
         return None
     return monitor_plan(

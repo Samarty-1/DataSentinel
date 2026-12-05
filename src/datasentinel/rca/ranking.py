@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 
@@ -63,6 +63,10 @@ RELOCATE_INPUT_SYMPTOMS = True
 # itself is at fault (the same reason as STRESS_ORIGIN_METRICS, trial 18). Without this a slowed task's
 # sibling, which waited for it, is blamed whenever it explains slightly more alerts (trial 28).
 WAITING_IS_NOT_LATENCY = True
+# An independent source or task can be hidden by several hypotheses about the same lineage branch.
+# Trial candidate: use the third slot for supported residual evidence when the first three all
+# describe the primary branch. The primary diagnosis and the second hypothesis keep their ranks.
+RESERVE_INDEPENDENT_CAUSE = False
 WAIT_METRICS = frozenset({"finish_delay_s"})
 INPUT_SYMPTOM_METRICS = frozenset(
     {"rows_quarantined", "quarantine_rate", "late_rows", "partitions_touched", "duplicates_merged"}
@@ -314,7 +318,36 @@ def _explain_away(
 
 
 def _evidence_explained(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:
-    return _explain_away(incident, lineage, _evidence(incident, lineage))
+    ranked = _explain_away(incident, lineage, _evidence(incident, lineage))
+    if not RESERVE_INDEPENDENT_CAUSE or len(ranked) < 4:
+        return ranked
+    return _reserve_independent_cause(incident, lineage, ranked)
+
+
+def _reserve_independent_cause(
+    incident: DetectedIncident, lineage: LineageGraph, ranked: list[Hypothesis]
+) -> list[Hypothesis]:
+    lead = ranked[0].node
+    if node_kind(lead) is NodeKind.INFRA:
+        return ranked
+    primary_branch = lineage.upstream(lead) | lineage.downstream(lead) | {lead}
+    if any(h.node not in primary_branch for h in ranked[1:3]):
+        return ranked
+
+    residual = tuple(
+        a for a in incident.alerts if a.entity not in primary_branch and a.metric not in WAIT_METRICS
+    )
+    if not residual:
+        return ranked
+    by_node = {h.node: h for h in ranked[3:] if h.node not in primary_branch}
+    for candidate in _evidence(DetectedIncident(incident.incident_id, residual), lineage):
+        if candidate.node in by_node:
+            hypothesis = by_node[candidate.node]
+            promoted = replace(
+                hypothesis, evidence=(*hypothesis.evidence, f"evidence outside {lead}'s lineage")
+            )
+            return [*ranked[:2], promoted, *(h for h in ranked[2:] if h.node != promoted.node)]
+    return ranked
 
 
 METHODS: dict[str, Callable[[DetectedIncident, LineageGraph], list[Hypothesis]]] = {
