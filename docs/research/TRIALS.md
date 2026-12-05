@@ -1797,3 +1797,26 @@ Replay: `python scripts/replay_planner_variants.py cache <camps> --var var --cac
 --trial 32`, then `python scripts/select_trial32.py <dir> <camps>`. Development rows:
 `docs/benchmarks/results/recovery32/`.
 
+### Trial 32: tune18 and the decision (2026-12-05)
+
+`tune18` (34 faults, generated from `a1f7dfd` before any round-18 code) was scored once with all four
+variants (`docs/benchmarks/results/recovery32/recovery-tune18-trial32.json`).
+
+| Variant | `tune18` correct / unwarranted | Strict correct / unwarranted | Attributed correct | Pooled with development: correct / unwarranted / strict / attributed |
+|---|---|---|---:|---|
+| Round-17 planner | 31 / 0 | 30 / 1 | 31 | 1,172 / 8 / 1,150 (30) / 1,165 |
+| `RECHECK_REQUIRES_BURST` | 31 / 0 | 30 / 1 | 31 | 1,177 / 8 / 1,155 (30) / 1,170 |
+| `UPSTREAM_UNEXPLAINED` | 31 / 0 | 30 / 1 | 31 | 1,173 / 7 / 1,150 (30) / 1,165 |
+| Both | 31 / 0 | 30 / 1 | 31 | 1,178 / 7 / 1,155 (30) / 1,170 |
+
+**Neither flag changed any `tune18` decision.** The committed rule pools development and `tune18`,
+so it adopts both flags on their development gain; both stay on for the held-out pair. On `tune18`
+alone the rule would reject both (no gain). The evidence for the two flags is therefore entirely
+the development campaigns, which earlier rounds were also tuned on, and for
+`RECHECK_REQUIRES_BURST` it is the second fresh set in a row where it changed nothing.
+
+The `tune18` misses are the patterns listed above: a late arrival escalated as a source problem
+(`tune18-000`), a bad transformation blamed on its source (`tune18-008b`), a schema drift whose
+rerun-and-escalate plan is correct except under strict scoring (`tune18-001`), and one late arrival
+not detected (`tune18-021`).
+
