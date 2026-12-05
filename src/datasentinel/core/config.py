@@ -10,7 +10,7 @@ from __future__ import annotations
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     # Standard profile (phase 11). Unset: the development profile's local SQLite and files.
     kafka_bootstrap: str | None = Field(default=None, description="Kafka bootstrap servers")
     kafka_prefix: str = Field(default="", description="namespace for this platform's topics and groups")
+    cdc_connect_url: AnyHttpUrl = AnyHttpUrl("http://connect:8083")
+    cdc_connector_name: str = Field(default="datasentinel-customers", pattern=r"^[A-Za-z0-9._-]+$")
+    cdc_topic_prefix: str = Field(default="cdc", pattern=r"^[A-Za-z0-9._-]+$")
+    cdc_tables: str = Field(default="public.customers", min_length=1)
+    cdc_slot: str = Field(default="datasentinel_customers", pattern=r"^[a-z0-9_]{1,63}$")
+    cdc_database: str = Field(default="shop", min_length=1)
+    cdc_host: str = Field(default="postgres", min_length=1)
+    cdc_port: int = Field(default=5432, ge=1, le=65535)
+    cdc_user: str = Field(default="datasentinel", min_length=1)
+    cdc_wait_seconds: float = Field(default=120, gt=0)
     operational_db: str | None = Field(default=None, description="SQLAlchemy URL of the operational store")
     mlops_db: str | None = Field(
         default=None, description="SQLAlchemy URL of the model registry (default: the operational database)"

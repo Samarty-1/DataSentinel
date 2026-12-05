@@ -336,7 +336,7 @@ evidence ranker.
 
 | Item | Status |
 |---|---|
-| CDC inside the Kubernetes deployment | Connect runs with the plugin; no connector registered in-cluster yet |
+| CDC inside the Kubernetes deployment | Registration CLI and Job built. Live Kubernetes validation pending because Docker Desktop's cluster was unavailable. |
 | Multi-node standard profile | Not built: one broker, one PostgreSQL and one storage server, locally and in Kubernetes |
 | Online recovery planning during campaigns; campaign-scale execution benchmark | Not built: decisions are scored offline, and execution runs only in integration tests |
 | Multi-agent investigation, RAG over runbooks | Not built |

@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: datasentinel-cdc
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: register
+          image: datasentinel:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["cdc"]
+          env:
+            - {name: DS_CDC_CONNECT_URL, value: "http://connect:8083"}
+            - {name: DS_CDC_WAIT_SECONDS, value: "600"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 128Mi}
+            limits: {memory: 512Mi}

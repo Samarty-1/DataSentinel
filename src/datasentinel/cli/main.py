@@ -169,6 +169,18 @@ def _campaign(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _cdc(settings: Settings) -> int:
+    from datasentinel.ingestion.connect import ConnectError, register_from_settings  # noqa: PLC0415
+
+    try:
+        register_from_settings(settings)
+    except ConnectError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(f"Debezium connector {settings.cdc_connector_name} is running")
+    return 0
+
+
 def _evaluate(args: argparse.Namespace) -> int:
     from datasentinel.evaluation.run import evaluate_campaign  # noqa: PLC0415
 
@@ -353,6 +365,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     info = sub.add_parser("info", help="show the active profile and storage locations")
     info.add_argument("--data-dir")
+    sub.add_parser("cdc", help="register and start the Debezium PostgreSQL connector")
     simulate = sub.add_parser("simulate", help="run the synthetic enterprise fault-free")
     simulate.add_argument("--data-dir", required=True)
     simulate.add_argument("--days", type=int, default=7)
@@ -403,7 +416,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return models.run(args)
 
     settings = _settings(args)
-    with_settings = {"info": _info, "health": _health}
+    with_settings = {"info": _info, "health": _health, "cdc": _cdc}
     if args.command in with_settings:
         return with_settings[args.command](settings)
     with_args_and_settings = {"simulate": _simulate, "campaign": _campaign, "serve": _serve}
