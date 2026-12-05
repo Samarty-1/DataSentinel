@@ -338,7 +338,8 @@ evidence ranker.
 |---|---|
 | CDC inside the Kubernetes deployment | Registration CLI and Job built. Live Kubernetes validation pending because Docker Desktop's cluster was unavailable. |
 | Multi-node standard profile | Not built: one broker, one PostgreSQL and one storage server, locally and in Kubernetes |
-| Online recovery planning during campaigns; campaign-scale execution benchmark | Not built: decisions are scored offline, and execution runs only in integration tests |
+| Online recovery planning during campaigns | Built, opt-in (`campaign --online-recovery`, `208b978`): proposals are logged as each incident opens, never executed. Not yet scored against ground truth; it re-scores the full history every hour, so a 3-fault smoke campaign took 22 min |
+| Campaign-scale execution benchmark | Not built: execution runs only in integration tests |
 | Multi-agent investigation, RAG over runbooks | Not built |
 | 1M / 10M records-per-day throughput; standard-profile throughput benchmark | Not run; only one measurement exists, 37 s per simulated day in the container |
 | CDC source inside the simulated enterprise | The CDC path is verified on its own table; the enterprise's customers are still generated in-process |
@@ -392,7 +393,7 @@ evidence ranker.
 4. Undeclared sales peaks (precision 0.38 in `s2`), crashed tasks under stress (10/19 in `s2`; 42
    of 46 on the normal campaigns), `bad_transformation` blamed on its source (15/20 in `s2`). A
    new stress run with the current system is due.
-5. CDC inside the Kubernetes deployment; online recovery planning during campaigns.
+5. Live check of the in-cluster CDC Job (needs Docker Desktop Kubernetes); score online proposals against ground truth and make the hourly re-scoring incremental.
 
 ## Commits
 
