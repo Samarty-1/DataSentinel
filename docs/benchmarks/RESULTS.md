@@ -62,7 +62,7 @@ recovered. Candidate behavior was frozen at `e8ace95` before the fresh pair was 
 On development, each change improved its target independently. The gains matched the joint run.
 On the fresh pair, the ranking and recovery candidates tied the round-15 baseline on their
 targets. The joint result matched the alert fix alone. The alert fix is enabled in primary
-grouping. Ranking and recovery remain experimental. The fresh campaigns use short calibration and
+grouping. Its fresh-pair gain is a single false incident, so this is weak evidence on its own. Ranking and recovery remain experimental. The fresh campaigns use short calibration and
 low traffic. Four of their 30 faults were missed by both systems.
 
 The new recovery scorer checks whether proposed operations target the faults represented in an
