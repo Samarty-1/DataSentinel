@@ -190,6 +190,12 @@ Dashboard: React 19.3, Vite 8.4, TypeScript 5.9.
   - The simulation Job ran one day on in-cluster Kafka, PostgreSQL and SeaweedFS. Its event counts
     (811 orders, 787 payments, 897 inventory, 1,398 shipments) are identical to the container run
     on Compose with the same seed.
+  - CDC in the cluster (2026-12-05, image rebuilt from `de09965`, fresh namespace): the
+    `datasentinel-cdc` Job registered the `datasentinel-customers` connector in 45 s; connector and
+    task report RUNNING. An insert and an update on `shop.public.customers` arrived on
+    `cdc.public.customers` as `op: c` and `op: u` events (the update with its full before-image).
+    The Job's pod receives only `DS_CDC_CONNECT_URL` and `DS_CDC_WAIT_SECONDS`, no password. All
+    pods 0 restarts; the simulation Job also completed.
   - The data is where it should be: Kafka holds the 811 orders, the catalogue lists 16 Iceberg
     tables, and the bucket holds 12.9 MB.
   - Through a port-forward the API returned version 200 (standard profile), 401 with no key or a
@@ -344,7 +350,6 @@ evidence ranker.
 
 | Item | Status |
 |---|---|
-| CDC inside the Kubernetes deployment | Registration CLI and Job built. Live Kubernetes validation pending because Docker Desktop's cluster was unavailable. |
 | Multi-node standard profile | Not built: one broker, one PostgreSQL and one storage server, locally and in Kubernetes |
 | Online recovery planning during campaigns | Built, opt-in (`campaign --online-recovery`, `208b978`): proposals are logged as each incident opens, never executed. Not yet scored against ground truth; it re-scores the full history every hour, so a 3-fault smoke campaign took 22 min |
 | Campaign-scale execution benchmark | Not built: execution runs only in integration tests |
@@ -401,7 +406,7 @@ evidence ranker.
 4. Undeclared sales peaks (precision 0.38 in `s2`), crashed tasks under stress (10/19 in `s2`; 42
    of 46 on the normal campaigns), `bad_transformation` blamed on its source (15/20 in `s2`). A
    new stress run with the current system is due.
-5. Live check of the in-cluster CDC Job (needs Docker Desktop Kubernetes); score online proposals against ground truth and make the hourly re-scoring incremental.
+5. Score online recovery proposals against ground truth and make the hourly re-scoring incremental.
 
 ## Commits
 
