@@ -39,6 +39,37 @@ Rounds 1–15 established the baseline for the next trials:
 
 Each round's selected configuration was frozen and committed before held-out scoring.
 
+# Round 18
+
+Three changes were tried on development data (trials 31-33), selected with rules committed before
+`tune18` was scored, frozen at `8075fa2`, and scored once on `heldout18a` + `heldout18b` (seeds
+9393 and 9595, generated from `a1f7dfd` before any round-18 code existed) against round 17.
+
+- **Trial 31, adopted:** when the top suspect is a task that failed or retried, places 2 and 3 are
+  re-ranked on the alerts that task does not explain. Development top-3 1,182 → 1,199 of 1,229
+  (overlapping 513 → 530 of 558), no other metric changed; no effect on `tune18`.
+- **Trial 32, adopted on the pooled rule:** the planner requires a catch-up burst before treating a
+  shortfall as recovered, and escalates a repaired task's unexplained input alerts. Development
+  correct decisions 1,141 → 1,147, unwarranted 8 → 7; no effect on `tune18`.
+- **Trial 33, rejected:** ignoring freshness lags under 30 minutes cut false incidents 398 → 277 but
+  lost 6 detected faults and 10 correct decisions; the flag stays off.
+
+| | Round 17 | Round 18 |
+|---|---:|---:|
+| Detection recall | 75/79 (0.949) | same |
+| Alert precision / false incidents per day | 0.905 / 0.22 | same |
+| Top-1 root cause | 65/75 (0.867) | 65/75 |
+| Top-3 root cause | 70/75 (0.933) | **73/75 (0.973)** |
+| Top-3, single / overlapping faults | 31/31 / 39/44 | 31/31 / **42/44** |
+| Rule planner correct / unwarranted (composite) | 72/79 / 0 | 72/79 / 0 |
+| Strict correct / unwarranted | 69/79 / 3 | 69/79 / 3 |
+| Target-attributed correct / unwarranted targets | 71/79 / 0 | 71/79 / 0 |
+| Always escalate | 58/79 (0.734) | 58/79 |
+
+Round 18 raises top-3 root cause from 0.933 to 0.973 on fresh faults, all of it on overlapping
+faults (39 → 42 of 44). Nothing else moved: the planner flags changed no decision, and detection is
+identical by construction. Raw output: `results/heldout18*.json`, `results/recovery-heldout18*.json`.
+
 # Round 17
 
 Three runtime candidates were compared separately and together against round 15. The ranking

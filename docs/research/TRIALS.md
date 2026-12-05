@@ -1953,3 +1953,28 @@ equal round 17's (any difference is a bug) and are reported against the standing
 
 Known weakness, stated before scoring: none of the three adopted flags changed a `tune18` result.
 Their support is the development campaigns, which earlier rounds were also tuned on.
+
+### Round 18 held-out result (2026-12-05)
+
+`heldout18a` + `heldout18b` (79 faults, 44 detected faults in overlapping groups) scored once,
+round 18 (`8075fa2`) against round 17 (`8f7614d`).
+
+| | Round 17 | Round 18 |
+|---|---:|---:|
+| Detection recall | 75/79 (0.949) | same |
+| Alert precision / false incidents per day | 0.905 / 0.22 | same |
+| Top-1 root cause | 65/75 (0.867) | 65/75 |
+| Top-3 root cause | 70/75 (0.933) | **73/75 (0.973)** |
+| Top-3, single / overlapping faults | 31/31 / 39/44 | 31/31 / **42/44** |
+| Rule planner correct / unwarranted (composite) | 72/79 / 0 | 72/79 / 0 |
+| Strict correct / unwarranted | 69/79 / 3 | 69/79 / 3 |
+| Target-attributed correct / unwarranted targets | 71/79 / 0 | 71/79 / 0 |
+| Always escalate | 58/79 (0.734) | 58/79 |
+
+Every target is met. Detection is identical, as it must be (same alerts and incidents per
+campaign). Trial 31 moved 3 overlapping faults into the top three and none out. **The two planner
+flags of trial 32 changed no held-out decision**: no plan differs from round 17's. For
+`RECHECK_REQUIRES_BURST` this is the third fresh set in a row (round-17 pair, `tune18`, this pair)
+with no effect; it stays on because the committed rule adopted it, but there is no fresh evidence
+that it helps. Late arrivals remain the weakest kind: 3 of 7 right (1 not detected, 3 escalated).
+

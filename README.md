@@ -42,15 +42,18 @@ Primary grouping now suppresses waits explained by an earlier-finishing slow tas
 fresh low-traffic campaigns, false incidents fell from five to four and detected faults stayed at
 26 of 30. See the [round-17 results](docs/benchmarks/RESULTS.md#round-17).
 
-Held-out results:
+Round 18 re-ranks places 2 and 3 when a failed task is the top suspect, so a second fault in the
+same incident is not crowded out: top-3 root cause on its fresh pair rose from 0.933 to 0.973.
+
+Held-out results (round 18, 79 faults):
 
 | | Target | Held-out | |
 |---|---|---|---|
-| Detection recall | ≥ 0.90 | 1.00 (77 of 77) | met |
-| Alert precision | ≥ 0.85 | 0.938 (0.19 false incidents per day) | met |
-| Top-3 root cause | ≥ 0.90 | 0.922 (1.00 single faults, 0.857 overlapping) | met |
-| Recovery decision valid | above "always escalate" | 0.922 (71 of 77), against 0.688 (53 of 77) | met |
-| Unwarranted recovery proposals (composite scoring) | at most the round-14 baseline of 1 | 1 | met |
+| Detection recall | ≥ 0.90 | 0.949 (75 of 79; round 15's pair 1.00) | met |
+| Alert precision | ≥ 0.85 | 0.905 (0.22 false incidents per day) | met |
+| Top-3 root cause | ≥ 0.90 | 0.973 (1.00 single faults, 0.955 overlapping; round 17 on the same faults 0.933) | met |
+| Recovery decision valid | above "always escalate" | 0.911 (72 of 79), against 0.734 (58 of 79) | met |
+| Unwarranted recovery proposals (composite scoring) | at most round 17's on the same faults (0) | 0 | met |
 | LLM diagnosis (Gemma 4 12B, local, round 4) | — | top-1 0.42–0.52 vs 0.48 for the evidence ranker; top-3 0.52 vs 0.79 | no gain |
 | LLM recovery planner (round 4) | — | 0.77, with 3 unwarranted changes (rule planner 0.80, 0) | worse than the rule planner |
 | Standard profile (Kafka, PostgreSQL, S3) | — | gold tables identical to the development profile; CDC replays to the source state | verified |
