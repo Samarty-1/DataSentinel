@@ -122,6 +122,12 @@ DS_API_KEYS="viewer:choose-a-key,operator:another-key,admin:a-third-key" datasen
 
 Tests: `pytest` (unit, property, integration, architecture). Lint and types: `ruff check . && mypy`.
 
+Add `--online-recovery` to a campaign to record proposals in `recovery-plans.jsonl` inside its
+data directory. At each simulated hour after warm-up, the detector and rule planner use the
+observations available at that hour. Each record contains the proposed plan and simulated timestamp
+when an incident first opens. The campaign continues without executing the proposals. The flag is
+off by default.
+
 ### Standard profile (Docker)
 
 The same platform on Kafka, PostgreSQL, S3-compatible storage (SeaweedFS) and Debezium:

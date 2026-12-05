@@ -123,6 +123,7 @@ def _campaign(args: argparse.Namespace, settings: Settings) -> int:
         kinds=tuple(args.kinds.split(",")) if args.kinds else None,
         duration_hours=scenario.duration_hours or CampaignSpec.duration_hours,
         gap_hours=scenario.gap_hours or CampaignSpec.gap_hours,
+        online_recovery=args.online_recovery,
     )
     config = scenario.enterprise_config(
         EnterpriseConfig(
@@ -145,7 +146,9 @@ def _campaign(args: argparse.Namespace, settings: Settings) -> int:
             flush=True,
         )
 
-    plan = run_campaign(spec, settings, Path(args.truth), config, on_day=progress)
+    plan = run_campaign(
+        spec, settings, Path(args.truth), config, on_day=progress, declare_peaks=scenario.declare_peaks
+    )
     if config.peaks and scenario.declare_peaks:
         # The business schedules its sales in advance and tells the platform (operator input).
         from datasentinel.detection.calendar import (  # noqa: PLC0415
@@ -388,6 +391,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     campaign.add_argument("--start", default="2026-01-05T00:00:00")
     campaign.add_argument("--orders-per-hour", type=float, default=120.0)
+    campaign.add_argument(
+        "--online-recovery", action="store_true", help="record a recovery proposal when an incident opens"
+    )
     campaign.add_argument(
         "--scenario",
         default="baseline",

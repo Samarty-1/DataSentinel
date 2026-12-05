@@ -26,6 +26,7 @@ class CampaignSpec:
     tail_hours: int = 24
     duration_hours: tuple[float, float] = (2, 8)
     gap_hours: tuple[float, float] = (30, 54)
+    online_recovery: bool = False
 
 
 def run_campaign(
@@ -34,6 +35,8 @@ def run_campaign(
     truth_path: Path,
     config: EnterpriseConfig,
     on_day: Callable[[int, Simulation], None] | None = None,
+    *,
+    declare_peaks: bool = True,
 ) -> CampaignPlan:
     if truth_path.resolve().is_relative_to(settings.data_dir.resolve()):
         raise ValueError("the ground-truth store must live outside the operational data directory")
@@ -58,10 +61,21 @@ def run_campaign(
         engine.record(truth, sim.declared_lineage())
         sim.enterprise.transforms.append(engine.transform)
         sim.orchestrator.hooks.append(engine)
+        observer = None
+        if spec.online_recovery:
+            from datasentinel.simulation.online_recovery import OnlineRecovery  # noqa: PLC0415
+
+            observer = OnlineRecovery(
+                sim, config.start + timedelta(days=spec.warmup_days), declare_peaks=declare_peaks
+            )
         end = plan.end + timedelta(hours=spec.tail_hours)
         day = 0
         while sim.hour < end:
-            sim.run(min(24, int((end - sim.hour) / timedelta(hours=1))))
+            hours = min(24, int((end - sim.hour) / timedelta(hours=1)))
+            if observer is None:
+                sim.run(hours)
+            else:
+                sim.run(hours, on_hour=observer.observe)
             day += 1
             if on_day is not None:
                 on_day(day, sim)
