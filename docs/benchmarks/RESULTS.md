@@ -1,7 +1,7 @@
 # Results
 
 Every number here was produced by a command in this repository on the hardware of record (Ryzen 5
-5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-05. Raw output is in
+5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-06. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
 Rounds 1–15 established the baseline for the next trials:
@@ -417,6 +417,48 @@ pairs, all 14 kinds), so one fault is worth 0.014 instead of 0.03.
    baseline) and `tune8` (0.83) both fell short. Top-3 swings by ±0.06 between campaigns of about
    35 faults.
 5. Alert precision on `heldout8a` alone is 0.847, under 0.85; the pooled figure meets the target.
+
+# Stress run s3
+
+The round-17 simulator at `a1f7dfd` generated all 12 campaigns with seed 9001 plus the
+scenario index, 14 scheduled incidents per scenario, and three workers. The frozen
+round-18 system at `de09965` scored those campaign stores. Round 9's s2 run
+used seeds starting at 8001. The scenarios match and the injected faults differ, so the
+observed differences include campaign variation. The s3 results were used for reporting only.
+
+Across the 12 scenarios, recall was 208/217 (95.9%) in s3 and 222/229 (96.9%) in s2. Top-three
+root-cause ranking improved from 208/222 (93.7%) to 202/208 (97.1%) of detected faults. Strict
+recovery accuracy rose from 196/229 (85.6%) to 190/217 (87.6%), while unwarranted proposals rose
+from two to six under the same scoring.
+
+Cells show s2 → s3. The recovery columns use strict scoring on s3, matching the scoring
+used in s2. The raw s3 summary records the current composite recovery scores.
+
+| Scenario | Faults | Recall | Alert precision | False incidents/day | Top 3 | Recovery correct (strict) | Unwarranted (strict) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `baseline` | 18 → 17 | 1.000 → 0.882 | 0.921 → 0.920 | 0.242 → 0.215 | 1.000 → 0.933 | 0.889 → 0.706 | 0 → 0 |
+| `low_traffic` | 20 → 15 | 1.000 → 0.933 | 0.841 → 0.853 | 0.386 → 0.199 | 0.850 → 1.000 | 0.750 → 0.933 | 0 → 0 |
+| `high_traffic` | 16 → 19 | 0.875 → 1.000 | 0.741 → 0.960 | 0.819 → 0.130 | 1.000 → 1.000 | 0.875 → 0.895 | 0 → 0 |
+| `sales_peaks` | 21 → 16 | 1.000 → 0.938 | 0.738 → 0.777 | 0.606 → 0.236 | 0.905 → 1.000 | 0.905 → 0.938 | 0 → 0 |
+| `sales_peaks_undeclared` | 20 → 20 | 1.000 → 1.000 | 0.380 → 0.423 | 0.789 → 0.297 | 0.950 → 0.950 | 0.900 → 0.950 | 0 → 0 |
+| `fast_growth` | 16 → 16 | 1.000 → 1.000 | 0.883 → 0.934 | 0.381 → 0.093 | 0.938 → 0.938 | 0.938 → 0.938 | 1 → 1 |
+| `noisy_lateness` | 17 → 21 | 1.000 → 1.000 | 0.916 → 0.884 | 0.197 → 0.326 | 0.941 → 1.000 | 0.941 → 0.952 | 0 → 1 |
+| `dense_overlap` | 22 → 22 | 0.955 → 1.000 | 0.861 → 0.933 | 0.418 → 0.181 | 0.952 → 0.909 | 0.818 → 0.864 | 1 → 2 |
+| `short_faults` | 17 → 18 | 0.941 → 0.889 | 0.736 → 0.851 | 0.463 → 0.211 | 0.938 → 1.000 | 0.941 → 0.833 | 0 → 0 |
+| `long_faults` | 21 → 17 | 1.000 → 1.000 | 0.962 → 0.932 | 0.198 → 0.354 | 0.905 → 0.941 | 0.810 → 0.882 | 0 → 1 |
+| `packed_faults` | 21 → 17 | 0.952 → 0.941 | 0.955 → 0.915 | 0.173 → 0.177 | 0.950 → 1.000 | 0.762 → 0.941 | 0 → 0 |
+| `short_calibration` | 20 → 19 | 0.900 → 0.895 | 0.844 → 0.946 | 0.384 → 0.097 | 0.944 → 1.000 | 0.800 → 0.684 | 0 → 1 |
+
+Regressions by metric are listed below.
+
+- **Recall** worsened in `baseline` (1.000 → 0.882), `low_traffic` (1.000 → 0.933), `sales_peaks` (1.000 → 0.938), `short_faults` (0.941 → 0.889), `packed_faults` (0.952 → 0.941), `short_calibration` (0.900 → 0.895).
+- **Alert precision** worsened in `baseline` (0.921 → 0.920), `noisy_lateness` (0.916 → 0.884), `long_faults` (0.962 → 0.932), `packed_faults` (0.955 → 0.915).
+- **False incidents/day** worsened in `noisy_lateness` (0.197 → 0.326), `long_faults` (0.198 → 0.354), `packed_faults` (0.173 → 0.177).
+- **Top 3** worsened in `baseline` (1.000 → 0.933), `dense_overlap` (0.952 → 0.909).
+- **Recovery correct (strict)** worsened in `baseline` (0.889 → 0.706), `short_faults` (0.941 → 0.833), `short_calibration` (0.800 → 0.684).
+- **Unwarranted (strict)** worsened in `noisy_lateness` (0 → 1), `dense_overlap` (1 → 2), `long_faults` (0 → 1), `short_calibration` (0 → 1).
+
+[Raw s3 results](results/stress-s3.json) · [Raw s2 results](results/stress-s2.json)
 
 # Stress run `s2`: the round-9 system in 12 operating conditions
 
