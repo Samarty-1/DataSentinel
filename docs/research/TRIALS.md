@@ -1708,7 +1708,9 @@ distinguish a repair for a simultaneous fault from an unrelated mutation.
 ### Round 17 outcome
 
 The alert candidate passed independently and is enabled for primary grouping. It removed 20 false
-incidents across the six development campaigns and one on the fresh pair. Both ranking and recovery
+incidents across the six development campaigns and one on the fresh pair. The fresh-pair
+evidence is thin: one false incident (5 → 4) on two small, low-traffic campaigns of 30 faults, so
+the adoption rests mostly on the development campaigns, which are now seen data. Both ranking and recovery
 improved on development and tied on their fresh targets. Both flags remain off. The combined fresh
 run matched the alert candidate alone, with 26 of 30 faults detected. The additive recovery
 attribution score is available from `evaluate-recovery`. See the
