@@ -65,6 +65,11 @@ against 0.70 for always escalating; undeclared sales peaks drop alert precision 
 
 Negative results are reported alongside the positive ones:
 
+- **Every result comes from a simulated enterprise.** Faults are injected into synthetic data
+  with known ground truth; no real company's data or incidents have been run through the system.
+- On the round-18 held-out pair, the two adopted planner changes altered no decision; one of them
+  has now had no effect on three fresh sets. Late-arriving data is the weakest fault kind (3 of 7
+  correct on that pair).
 - On the round-15 held-out pair, top-3 ranking and recovery scores tied the round-14 baseline.
   False incidents dropped from 30 to 26. The planner recorded one unwarranted proposal under
   composite scoring and five under strict scoring. The evaluation scored proposed plans offline.
