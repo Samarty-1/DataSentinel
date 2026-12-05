@@ -604,3 +604,29 @@ def test_a_new_daily_pattern_stops_alerting_once_it_has_recurred(monkeypatch: py
     assert {(15, 18), (16, 18)} <= gated
     assert not {(day, 18) for day in range(17, 21)} & gated
     assert (20, 9) in gated
+
+
+def test_freshness_floor_drops_short_lags_but_keeps_missed_runs_and_future_events(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert "rule.orders_fresh" in engine_module.FRESHNESS_METRICS
+    values = np.random.default_rng(5).normal(1.0, 0.1, 24 * 21)
+    values[24 * 15 + 20] = 15.0  # a quiet last quarter hour: newest order 15 minutes old
+    values[24 * 17 + 9] = 75.0  # a missed hourly run: 75 minutes
+    values[24 * 19 + 4] = -10080.0  # events stamped a week ahead
+    cutoff = INDEX[24 * 14].to_pydatetime()
+
+    def alerted(metric: str, floor: bool) -> set[int]:
+        monkeypatch.setattr(engine_module, "FRESHNESS_FLOOR", floor)
+        engine = AlertEngine(("rolling_z",), calibration_end=cutoff)
+        scored = engine.score([make_series(values, metric=metric)])
+        engine.fit(scored)
+        return {int((a.ts - INDEX[0].to_pydatetime()).total_seconds() // 3600) for a in engine.alerts(scored)}
+
+    short, missed, future = 24 * 15 + 20, 24 * 17 + 9, 24 * 19 + 4
+    assert {short, missed, future} <= alerted("rule.orders_fresh", False)
+    floored = alerted("rule.orders_fresh", True)
+    assert short not in floored
+    assert {missed, future} <= floored
+    # The floor is for freshness lags only: the same values on another metric still alert.
+    assert short in alerted("rule.orders_unique", True)

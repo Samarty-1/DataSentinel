@@ -22,7 +22,7 @@ from pathlib import Path
 
 from datasentinel.contracts import Alert
 from datasentinel.quality import QualityRules
-from datasentinel.quality.rules import ReferentialRule
+from datasentinel.quality.rules import FreshnessRule, ReferentialRule
 
 # The platform's packaged quality rules (the file the pipelines evaluate).
 DEFAULT_RULES = Path(__file__).resolve().parents[1] / "pipelines" / "rules.yaml"
@@ -54,6 +54,12 @@ def referential_inhibitions(rules: QualityRules) -> tuple[Inhibition, ...]:
 
 def default_inhibitions() -> tuple[Inhibition, ...]:
     return referential_inhibitions(QualityRules.load(DEFAULT_RULES))
+
+
+def freshness_metrics(rules: QualityRules | None = None) -> frozenset[str]:
+    """The metric names of the freshness rules (``rule.<name>``): minutes since the newest event."""
+    rules = QualityRules.load(DEFAULT_RULES) if rules is None else rules
+    return frozenset(f"rule.{r.name}" for r in rules.rules if isinstance(r, FreshnessRule))
 
 
 def inhibit(alerts: Sequence[Alert], inhibitions: Sequence[Inhibition]) -> list[Alert]:
