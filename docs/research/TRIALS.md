@@ -1724,3 +1724,31 @@ python scripts/compare_campaign_variants.py round17a round17b --var var --out va
   --flag grouping:SUPPRESS_EXPLAINED_WAIT_INCIDENTS --flag recovery:RECHECK_REQUIRES_BURST
 ```
 
+
+## Trial 33: round 18, freshness floor (protocol, 2026-12-05)
+
+**Diagnosis on development campaigns** (current primary at `a1f7dfd`; alert dumps of the 36 seen
+campaigns with finished directories; `round17a`/`round17b` are no longer on disk). Freshness rules
+measure minutes since a silver table's newest event. Their false alerts are small lags: on the
+first 12 campaigns dumped, all 54 false freshness alerts had a lag under 23 minutes, against service
+levels of 120 to 240 minutes, none above the service level, and 44 of them fell at 18:00 to 21:00.
+36 of the 54 were alone in an incident, so each was a false incident: 36 of the 87 false incidents
+in those campaigns were freshness-only. True freshness alerts are mostly whole missed hourly runs
+(lags of 60, 120, 180 minutes and more) or negative lags (events stamped days ahead).
+
+**Change (`engine.FRESHNESS_FLOOR`, `FRESHNESS_FLOOR_MINUTES = 30`).** Pipelines run hourly. A
+freshness lag of at least 0 and under half a run interval means the latest run delivered data and
+only its last minutes were quiet, so that hour is not alerted on a freshness rule. Negative lags and
+lags of 30 minutes or more alert as before; other metrics are untouched. The 30 minutes come from the
+run interval, not from the false alerts: any floor between 23 and 59 minutes removes the same false
+alerts on the dumped campaigns. Known cost: true freshness alerts with short lags are lost (several
+sit inside larger true incidents; three were alone), so a fault may lose its first alert or its
+detection; the rule below checks this. Unit test:
+`test_freshness_floor_drops_short_lags_but_keeps_missed_runs_and_future_events`.
+
+**Selection rule, fixed before `tune18` is scored** (`scripts/select_trial33.py`, scored by
+`scripts/score_trial33.py` against the current primary). Pooled over the seen development campaigns
+and `tune18`, the floor is adopted only if false incidents fall, detected faults do not fall, faults
+with the cause in the top 3 do not fall, composite correct recovery decisions do not fall, and
+composite and strict unwarranted changes do not rise. Otherwise it stays off. It is set on in the
+branch only if the same rule passes on the development campaigns alone.
