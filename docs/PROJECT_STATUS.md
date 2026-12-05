@@ -7,6 +7,12 @@ Last updated 2026-12-05.
 
 ## Current phase
 
+Round 17 enabled suppression of queue waits explained by measured slow tasks. The fresh pair saw
+four false incidents instead of five, with 26 of 30 faults detected by both systems. The ranking
+and planner candidates remain experimental after tying their fresh baselines. `evaluate-recovery`
+now also reports whether proposed operations target faults represented in the incident.
+[Round 17 results](benchmarks/RESULTS.md#round-17)
+
 Phases 0–13 are built. Phase 11 is verified on Docker Compose and on Docker Desktop's Kubernetes,
 both on this machine.
 

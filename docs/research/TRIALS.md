@@ -1705,3 +1705,20 @@ selected candidates jointly before changing defaults. A tie on the candidate's t
 pair leaves it experimental. A scoring-only change must preserve the historical metrics and
 distinguish a repair for a simultaneous fault from an unrelated mutation.
 
+### Round 17 outcome
+
+The alert candidate passed independently and is enabled for primary grouping. It removed 20 false
+incidents across the six development campaigns and one on the fresh pair. Both ranking and recovery
+improved on development and tied on their fresh targets. Both flags remain off. The combined fresh
+run matched the alert candidate alone, with 26 of 30 faults detected. The additive recovery
+attribution score is available from `evaluate-recovery`. See the
+[paired results](../benchmarks/RESULTS.md#round-17).
+
+To replay the comparison against the round-15 baseline from finished campaign directories:
+
+```bash
+python scripts/compare_campaign_variants.py round17a round17b --var var --out var/round17-results \
+  --calibration-days 7 --flag ranking:RESERVE_INDEPENDENT_CAUSE \
+  --flag grouping:SUPPRESS_EXPLAINED_WAIT_INCIDENTS --flag recovery:RECHECK_REQUIRES_BURST
+```
+

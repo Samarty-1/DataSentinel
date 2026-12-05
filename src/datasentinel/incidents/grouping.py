@@ -37,8 +37,8 @@ from datasentinel.lineage import INFRA_NODE, LineageGraph
 # A fragment folded back by ``fold_weak`` has at most this many alerts, all below this strength.
 FOLD_MAX_ALERTS = 2
 FOLD_MAX_STRENGTH = 2.0
-# Do not page separately for a fully explained queue delay. Keep mixed incidents intact.
-SUPPRESS_EXPLAINED_WAIT_INCIDENTS = False
+# The round 17 primary suppresses fully explained queue delays and keeps mixed incidents intact.
+SUPPRESS_EXPLAINED_WAIT_INCIDENTS = True
 # Historical median finish delays and durations are estimated independently. Allow 5% slack.
 WAIT_EXPLAINED_FRACTION = 0.95
 
@@ -78,7 +78,11 @@ class DetectedIncident:
 
 
 def build_incidents(
-    alerts: Sequence[Alert], lineage: LineageGraph, grouping: Grouping = PRIMARY_GROUPING
+    alerts: Sequence[Alert],
+    lineage: LineageGraph,
+    grouping: Grouping = PRIMARY_GROUPING,
+    *,
+    suppress_explained_wait_incidents: bool | None = None,
 ) -> tuple[list[Alert], list[DetectedIncident]]:
     """Return the alerts and incidents raised after grouping and suppression."""
     incidents = group_alerts(
@@ -94,7 +98,9 @@ def build_incidents(
         for i in incidents
         if grouping.corroborate and len(i.alerts) == 1 and i.alerts[0].score < grouping.corroborate
     }
-    if SUPPRESS_EXPLAINED_WAIT_INCIDENTS:
+    if suppress_explained_wait_incidents is None:
+        suppress_explained_wait_incidents = SUPPRESS_EXPLAINED_WAIT_INCIDENTS and grouping == PRIMARY_GROUPING
+    if suppress_explained_wait_incidents:
         dropped.update(_explained_wait_incidents([i for i in incidents if i.incident_id not in dropped]))
     if not dropped:
         return list(alerts), incidents

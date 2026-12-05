@@ -35,8 +35,12 @@ repair actually restores the data.
 Fifteen rounds of fault campaigns have been scored. Each round froze its configuration before
 scoring its held-out campaigns.
 
-The current configuration (round 15) was tested on 35 tuning faults and 77 held-out faults in two
+The round-15 baseline was tested on 35 tuning faults and 77 held-out faults in two
 campaigns. Of the held-out faults, 42 overlap with another fault.
+
+Primary grouping now suppresses waits explained by an earlier-finishing slow task. On round 17's
+fresh low-traffic campaigns, false incidents fell from five to four and detected faults stayed at
+26 of 30. See the [round-17 results](docs/benchmarks/RESULTS.md#round-17).
 
 Held-out results:
 

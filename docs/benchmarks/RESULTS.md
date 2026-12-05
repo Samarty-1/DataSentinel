@@ -4,7 +4,7 @@ Every number here was produced by a command in this repository on the hardware o
 5600, 32 GB, RTX 4070, Windows 11, Python 3.13), between 2026-11-28 and 2026-12-05. Raw output is in
 `docs/benchmarks/results/`, and every configuration tried is in `docs/research/TRIALS.md`.
 
-Fifteen rounds of campaigns were scored:
+Rounds 1–15 established the baseline for the next trials:
 
 - **Round 15** (`tune15`, `heldout15a`, `heldout15b`) tests the same-hour alert gate and how the
   ranker treats waiting tasks (trials 27–28).
@@ -38,6 +38,42 @@ Fifteen rounds of campaigns were scored:
 - **Round 1** (`tune`, `heldout`) is the first.
 
 Each round's selected configuration was frozen and committed before held-out scoring.
+
+# Round 17
+
+Three runtime candidates were compared separately and together against round 15. The ranking
+candidate reserves third place for an independently supported cause. The alert candidate suppresses
+a wait-only incident when an earlier-finishing task explains the delay in every affected hour.
+The recovery candidate requires a measurable catch-up burst before treating a source shortfall as
+recovered. Candidate behavior was frozen at `e8ace95` before the fresh pair was scored.
+
+| Metric | Round 15 on six development campaigns | All candidates on six development campaigns | Round 15 on fresh pair | Adopted alert fix on fresh pair |
+|---|---:|---:|---:|---:|
+| Detected faults | 220/226 | 220/226 | 26/30 | 26/30 |
+| Top-three root-cause hits | 209/220 | 216/220 | 24/26 | 24/26 |
+| Top-three hits on overlapping detected faults | 109/120 | 116/120 | 17/19 | 17/19 |
+| False incidents | 82 | 62 | 5 | 4 |
+| Alert precision | 0.938 | 0.946 | 0.904 | 0.909 |
+| Composite recovery decisions correct | 194/226 | 197/226 | 22/30 | 22/30 |
+| Strict recovery decisions correct | 189/226 | 192/226 | 22/30 | 22/30 |
+| Target-attributed recovery decisions correct | 193/226 | 196/226 | 22/30 | 22/30 |
+| Unwarranted mutating plan targets | 0 | 0 | 0 | 0 |
+
+On development, each change improved its target independently. The gains matched the joint run.
+On the fresh pair, the ranking and recovery candidates tied the round-15 baseline on their
+targets. The joint result matched the alert fix alone. The alert fix is enabled in primary
+grouping. Ranking and recovery remain experimental. The fresh campaigns use short calibration and
+low traffic. Four of their 30 faults were missed by both systems.
+
+The new recovery scorer checks whether proposed operations target the faults represented in an
+incident. It preserves the historical composite and strict scores. On the round-15 pair, one
+rollback that the historical score flagged for a slowdown targeted the concurrent payments
+transformation failure. The new scorer records the slowdown as unresolved and the rollback target
+as warranted. It assesses the operation and target. Snapshot choice and restoration of data require
+separate checks.
+
+See the [protocol](../research/TRIALS.md#round-17-protocol) and raw comparisons for
+[campaign A](results/round17a.json) and [campaign B](results/round17b.json).
 
 # Rounds 14 and 15
 

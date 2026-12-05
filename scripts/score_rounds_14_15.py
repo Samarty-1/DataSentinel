@@ -120,6 +120,7 @@ def evaluate(
     *,
     calibration_days: int = 21,
     include_attribution: bool = False,
+    suppress_explained_wait_incidents: bool = False,
 ) -> list[dict[str, Any]]:
     settings, truth_path = campaign_paths(var, campaign)
     with ExitStack() as stack:
@@ -166,7 +167,12 @@ def evaluate(
         grouped = {}
         for same_hour in dict.fromkeys(config.same_hour for config in configs):
             with patch.object(engine, "SAME_HOUR_GATE", same_hour):
-                grouped[same_hour] = build_incidents(detector.alerts(scored), lineage, PRIMARY_GROUPING)
+                grouped[same_hour] = build_incidents(
+                    detector.alerts(scored),
+                    lineage,
+                    PRIMARY_GROUPING,
+                    suppress_explained_wait_incidents=suppress_explained_wait_incidents,
+                )
 
         results = []
         for config in configs:
