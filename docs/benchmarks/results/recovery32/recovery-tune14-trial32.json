@@ -1,0 +1,1592 @@
+[
+ {
+  "fault": "tune14-000-task_slowdown",
+  "kind": "task_slowdown",
+  "root_cause": "task:silver_inventory",
+  "valid": [
+   "none",
+   "escalate"
+  ],
+  "top": "task:silver_inventory",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "cbd97cf3767eb21e4ae26016f7d970b2",
+  "base_ops": [
+   "none"
+  ],
+  "base_why": "silver_inventory resumes from its checkpoint on the next run; monitor that the backlog clears",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "cbd97cf3767eb21e4ae26016f7d970b2",
+  "B_ops": [
+   "none"
+  ],
+  "B_why": "silver_inventory resumes from its checkpoint on the next run; monitor that the backlog clears",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "cbd97cf3767eb21e4ae26016f7d970b2",
+  "U_ops": [
+   "none"
+  ],
+  "U_why": "silver_inventory resumes from its checkpoint on the next run; monitor that the backlog clears",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "cbd97cf3767eb21e4ae26016f7d970b2",
+  "BU_ops": [
+   "none"
+  ],
+  "BU_why": "silver_inventory resumes from its checkpoint on the next run; monitor that the backlog clears"
+ },
+ {
+  "fault": "tune14-001-value_drift",
+  "kind": "value_drift",
+  "root_cause": "topic:orders",
+  "valid": [
+   "quarantine_partition",
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "aafcda5fa47ffb67237f3f6e7c977f89",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "aafcda5fa47ffb67237f3f6e7c977f89",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "aafcda5fa47ffb67237f3f6e7c977f89",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "aafcda5fa47ffb67237f3f6e7c977f89",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-002-schema_drift",
+  "kind": "schema_drift",
+  "root_cause": "topic:shipments",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "topic:shipments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "10a9df0cdd1b595802d61fa3b791cad1",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "10a9df0cdd1b595802d61fa3b791cad1",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "10a9df0cdd1b595802d61fa3b791cad1",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "10a9df0cdd1b595802d61fa3b791cad1",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:shipments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-003-category_shift",
+  "kind": "category_shift",
+  "root_cause": "topic:orders",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "1e46a0cc63bf673f23485672b0fc9458",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "1e46a0cc63bf673f23485672b0fc9458",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "1e46a0cc63bf673f23485672b0fc9458",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "1e46a0cc63bf673f23485672b0fc9458",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-003b-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:shipments",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:shipments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "4319cffb949c2a95e646b09c3fe10552",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "4319cffb949c2a95e646b09c3fe10552",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "4319cffb949c2a95e646b09c3fe10552",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "4319cffb949c2a95e646b09c3fe10552",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:shipments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-004-null_injection",
+  "kind": "null_injection",
+  "root_cause": "topic:orders",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "a5b03c1a3e76e87ae87a7c526effd4cc",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "a5b03c1a3e76e87ae87a7c526effd4cc",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "a5b03c1a3e76e87ae87a7c526effd4cc",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "a5b03c1a3e76e87ae87a7c526effd4cc",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-005-late_arrival",
+  "kind": "late_arrival",
+  "root_cause": "topic:orders",
+  "valid": [
+   "none",
+   "rerun_downstream"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "6bd80c415b4dc52e57747bf864659648",
+  "base_ops": [
+   "none"
+  ],
+  "base_why": "topic:orders sent fewer records than usual, and 266% of them arrived by 2026-02-08 18:00: records were delayed, not lost: monitor",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "6bd80c415b4dc52e57747bf864659648",
+  "B_ops": [
+   "none"
+  ],
+  "B_why": "topic:orders sent fewer records than usual, and 266% of them arrived by 2026-02-08 18:00: records were delayed, not lost: monitor",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "6bd80c415b4dc52e57747bf864659648",
+  "U_ops": [
+   "none"
+  ],
+  "U_why": "topic:orders sent fewer records than usual, and 266% of them arrived by 2026-02-08 18:00: records were delayed, not lost: monitor",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "6bd80c415b4dc52e57747bf864659648",
+  "BU_ops": [
+   "none"
+  ],
+  "BU_why": "topic:orders sent fewer records than usual, and 266% of them arrived by 2026-02-08 18:00: records were delayed, not lost: monitor"
+ },
+ {
+  "fault": "tune14-006-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "valid": [
+   "rollback_table",
+   "rerun_downstream"
+  ],
+  "top": "task:silver_payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "c9c2049f7e840daec35b465c7b3c34a0",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "base_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "c9c2049f7e840daec35b465c7b3c34a0",
+  "B_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "B_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "c9c2049f7e840daec35b465c7b3c34a0",
+  "U_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "U_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "c9c2049f7e840daec35b465c7b3c34a0",
+  "BU_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "BU_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze"
+ },
+ {
+  "fault": "tune14-007-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:orders",
+  "valid": [
+   "quarantine_partition",
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "f89d3ddf24903156ab062b39f2277b78",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "f89d3ddf24903156ab062b39f2277b78",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "f89d3ddf24903156ab062b39f2277b78",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "f89d3ddf24903156ab062b39f2277b78",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-007b-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:payments",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "d83ad25e1def07e27115a292cb87d81a",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "d83ad25e1def07e27115a292cb87d81a",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "d83ad25e1def07e27115a292cb87d81a",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "d83ad25e1def07e27115a292cb87d81a",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-008-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:orders",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "309d68b56cc7c281d39fea45c50aaa44",
+  "base_ops": [
+   "none"
+  ],
+  "base_why": "topic:orders sent fewer records than usual, and 69% of them arrived by 2026-02-14 20:00: records were delayed, not lost: monitor",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "2b72bc92d27069a13aa28a4bd2ae8265",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "309d68b56cc7c281d39fea45c50aaa44",
+  "U_ops": [
+   "none"
+  ],
+  "U_why": "topic:orders sent fewer records than usual, and 69% of them arrived by 2026-02-14 20:00: records were delayed, not lost: monitor",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "2b72bc92d27069a13aa28a4bd2ae8265",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-009-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:orders",
+  "valid": [
+   "none"
+  ],
+  "top": "infra:compute",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "772cf001196c7f757cb6c8f64929a818",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "wrong",
+  "B_strict": "wrong",
+  "B_attr": "wrong",
+  "B_utargets": [],
+  "B_pid": "772cf001196c7f757cb6c8f64929a818",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "772cf001196c7f757cb6c8f64929a818",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "wrong",
+  "BU_strict": "wrong",
+  "BU_attr": "wrong",
+  "BU_utargets": [],
+  "BU_pid": "772cf001196c7f757cb6c8f64929a818",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-009b-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "772cf001196c7f757cb6c8f64929a818",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "772cf001196c7f757cb6c8f64929a818",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "772cf001196c7f757cb6c8f64929a818",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "772cf001196c7f757cb6c8f64929a818",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-010-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "40290fd77e2f6319ddac4b4404df768a",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "40290fd77e2f6319ddac4b4404df768a",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "40290fd77e2f6319ddac4b4404df768a",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "40290fd77e2f6319ddac4b4404df768a",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-011-invalid_values",
+  "kind": "invalid_values",
+  "root_cause": "topic:orders",
+  "valid": [
+   "reprocess_quarantine",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-011b-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "ecb278f2ab7dcf6c41584294ffb072c0",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-012-task_crash",
+  "kind": "task_crash",
+  "root_cause": "task:silver_orders",
+  "valid": [
+   "retry_task",
+   "rerun_downstream"
+  ],
+  "top": "task:silver_orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "e1ba73083637ac85a8fe43167fff1ba1",
+  "base_ops": [
+   "rerun_tasks"
+  ],
+  "base_why": "silver_orders failed during the incident: rerun it rather than wait for its next run",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "e1ba73083637ac85a8fe43167fff1ba1",
+  "B_ops": [
+   "rerun_tasks"
+  ],
+  "B_why": "silver_orders failed during the incident: rerun it rather than wait for its next run",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "e1ba73083637ac85a8fe43167fff1ba1",
+  "U_ops": [
+   "rerun_tasks"
+  ],
+  "U_why": "silver_orders failed during the incident: rerun it rather than wait for its next run",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "e1ba73083637ac85a8fe43167fff1ba1",
+  "BU_ops": [
+   "rerun_tasks"
+  ],
+  "BU_why": "silver_orders failed during the incident: rerun it rather than wait for its next run"
+ },
+ {
+  "fault": "tune14-013-task_slowdown",
+  "kind": "task_slowdown",
+  "root_cause": "task:silver_payments",
+  "valid": [
+   "none",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-013b-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "674790124dc98406cd9e598f7ed5cfa0",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-014-schema_drift",
+  "kind": "schema_drift",
+  "root_cause": "topic:payments",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "f0742f734b343a56129ef92b098f0d61",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "f0742f734b343a56129ef92b098f0d61",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "f0742f734b343a56129ef92b098f0d61",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "f0742f734b343a56129ef92b098f0d61",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-015-late_arrival",
+  "kind": "late_arrival",
+  "root_cause": "topic:orders",
+  "valid": [
+   "none",
+   "rerun_downstream"
+  ],
+  "top": null,
+  "base": "missed",
+  "base_strict": "missed",
+  "base_attr": "missed",
+  "base_ops": null,
+  "B": "missed",
+  "B_strict": "missed",
+  "B_attr": "missed",
+  "B_ops": null,
+  "U": "missed",
+  "U_strict": "missed",
+  "U_attr": "missed",
+  "U_ops": null,
+  "BU": "missed",
+  "BU_strict": "missed",
+  "BU_attr": "missed",
+  "BU_ops": null
+ },
+ {
+  "fault": "tune14-015b-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:payments",
+  "valid": [
+   "none"
+  ],
+  "top": "topic:payments",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "0a9ec59cdf9dc3db134636afdf940d3c",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "wrong",
+  "B_strict": "wrong",
+  "B_attr": "wrong",
+  "B_utargets": [],
+  "B_pid": "0a9ec59cdf9dc3db134636afdf940d3c",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "0a9ec59cdf9dc3db134636afdf940d3c",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "wrong",
+  "BU_strict": "wrong",
+  "BU_attr": "wrong",
+  "BU_utargets": [],
+  "BU_pid": "0a9ec59cdf9dc3db134636afdf940d3c",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-016-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "valid": [
+   "rollback_table",
+   "rerun_downstream"
+  ],
+  "top": "task:silver_payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "d0945f7b1825b75fffeddd892001b5a8",
+  "base_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "base_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "d0945f7b1825b75fffeddd892001b5a8",
+  "B_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "B_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "d0945f7b1825b75fffeddd892001b5a8",
+  "U_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "U_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "d0945f7b1825b75fffeddd892001b5a8",
+  "BU_ops": [
+   "rollback_table",
+   "rerun_tasks"
+  ],
+  "BU_why": "silver_payments wrote abnormal output from normal input: restore silver.payments to before the incident and rebuild it and its gold models from bronze"
+ },
+ {
+  "fault": "tune14-017-task_crash",
+  "kind": "task_crash",
+  "root_cause": "task:gold_inventory_position",
+  "valid": [
+   "retry_task",
+   "rerun_downstream"
+  ],
+  "top": "task:gold_inventory_position",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "259db0cc2d54fc3f8330b457d6e36e19",
+  "base_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "base_why": "gold_inventory_position failed during the incident: recompute the dates it missed; escalate the rest: alerts outside gold_inventory_position's lineage are not explained by it: task:gold_shipment_sla, task:profile_shipments, task:quality_checks",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "259db0cc2d54fc3f8330b457d6e36e19",
+  "B_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "B_why": "gold_inventory_position failed during the incident: recompute the dates it missed; escalate the rest: alerts outside gold_inventory_position's lineage are not explained by it: task:gold_shipment_sla, task:profile_shipments, task:quality_checks",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "259db0cc2d54fc3f8330b457d6e36e19",
+  "U_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "U_why": "gold_inventory_position failed during the incident: recompute the dates it missed; escalate the rest: alerts outside gold_inventory_position's lineage are not explained by it: task:gold_shipment_sla, task:profile_shipments, task:quality_checks",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "259db0cc2d54fc3f8330b457d6e36e19",
+  "BU_ops": [
+   "rerun_tasks",
+   "escalate"
+  ],
+  "BU_why": "gold_inventory_position failed during the incident: recompute the dates it missed; escalate the rest: alerts outside gold_inventory_position's lineage are not explained by it: task:gold_shipment_sla, task:profile_shipments, task:quality_checks"
+ },
+ {
+  "fault": "tune14-018-duplicate_events",
+  "kind": "duplicate_events",
+  "root_cause": "topic:payments",
+  "valid": [
+   "none"
+  ],
+  "top": "topic:payments",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "wrong",
+  "B_strict": "wrong",
+  "B_attr": "wrong",
+  "B_utargets": [],
+  "B_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "wrong",
+  "BU_strict": "wrong",
+  "BU_attr": "wrong",
+  "BU_utargets": [],
+  "BU_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-018b-bad_transformation",
+  "kind": "bad_transformation",
+  "root_cause": "task:silver_payments",
+  "valid": [
+   "rollback_table",
+   "rerun_downstream"
+  ],
+  "top": "topic:payments",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "wrong",
+  "B_strict": "wrong",
+  "B_attr": "wrong",
+  "B_utargets": [],
+  "B_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "wrong",
+  "BU_strict": "wrong",
+  "BU_attr": "wrong",
+  "BU_utargets": [],
+  "BU_pid": "1d3c2a82a978039bd1b7d4af28646120",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-019-volume_drop",
+  "kind": "volume_drop",
+  "root_cause": "topic:payments",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "wrong",
+  "base_strict": "wrong",
+  "base_attr": "wrong",
+  "base_utargets": [],
+  "base_pid": "82e7ee657cb70958453b644a0e215887",
+  "base_ops": [
+   "none"
+  ],
+  "base_why": "topic:payments sent fewer records than usual, and 123% of them arrived by 2026-03-13 17:00: records were delayed, not lost: monitor",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "f504cf426b5bebcee56fab53bc16e89f",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "wrong",
+  "U_strict": "wrong",
+  "U_attr": "wrong",
+  "U_utargets": [],
+  "U_pid": "82e7ee657cb70958453b644a0e215887",
+  "U_ops": [
+   "none"
+  ],
+  "U_why": "topic:payments sent fewer records than usual, and 123% of them arrived by 2026-03-13 17:00: records were delayed, not lost: monitor",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "f504cf426b5bebcee56fab53bc16e89f",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-020-timestamp_shift",
+  "kind": "timestamp_shift",
+  "root_cause": "topic:payments",
+  "valid": [
+   "quarantine_partition",
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-020b-value_drift",
+  "kind": "value_drift",
+  "root_cause": "topic:orders",
+  "valid": [
+   "quarantine_partition",
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "e9177a4427f4f00e924d97f10f8bc5f8",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-021-category_shift",
+  "kind": "category_shift",
+  "root_cause": "topic:shipments",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:shipments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "2ede43cf65918c0d0f9d439b0f77c916",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "2ede43cf65918c0d0f9d439b0f77c916",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "2ede43cf65918c0d0f9d439b0f77c916",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:shipments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "2ede43cf65918c0d0f9d439b0f77c916",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:shipments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-022-invalid_values",
+  "kind": "invalid_values",
+  "root_cause": "topic:orders",
+  "valid": [
+   "reprocess_quarantine",
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "4f9180d5e9294ecab128e188807afab5",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "4f9180d5e9294ecab128e188807afab5",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "4f9180d5e9294ecab128e188807afab5",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "4f9180d5e9294ecab128e188807afab5",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-022b-category_shift",
+  "kind": "category_shift",
+  "root_cause": "topic:payments",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:payments",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "856df124cd8a9f164e9d820bc1bbff3f",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "856df124cd8a9f164e9d820bc1bbff3f",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "856df124cd8a9f164e9d820bc1bbff3f",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:payments: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "856df124cd8a9f164e9d820bc1bbff3f",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:payments: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-023-resource_pressure",
+  "kind": "resource_pressure",
+  "root_cause": "infra:compute",
+  "valid": [
+   "pause_pipeline",
+   "escalate"
+  ],
+  "top": "infra:compute",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "9f90b618ee72e48b97149069067ec6ca",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "9f90b618ee72e48b97149069067ec6ca",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "9f90b618ee72e48b97149069067ec6ca",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "shared compute problem at infra:compute: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "9f90b618ee72e48b97149069067ec6ca",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "shared compute problem at infra:compute: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-024-value_drift",
+  "kind": "value_drift",
+  "root_cause": "topic:orders",
+  "valid": [
+   "quarantine_partition",
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "baafc01ded1ce802d2b7d4af5a831d0a",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "baafc01ded1ce802d2b7d4af5a831d0a",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "baafc01ded1ce802d2b7d4af5a831d0a",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "baafc01ded1ce802d2b7d4af5a831d0a",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ },
+ {
+  "fault": "tune14-025-null_injection",
+  "kind": "null_injection",
+  "root_cause": "topic:orders",
+  "valid": [
+   "escalate"
+  ],
+  "top": "topic:orders",
+  "base": "correct",
+  "base_strict": "correct",
+  "base_attr": "correct",
+  "base_utargets": [],
+  "base_pid": "8e0a4c2b4d7019367ed62c90e262062f",
+  "base_ops": [
+   "escalate"
+  ],
+  "base_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "B": "correct",
+  "B_strict": "correct",
+  "B_attr": "correct",
+  "B_utargets": [],
+  "B_pid": "8e0a4c2b4d7019367ed62c90e262062f",
+  "B_ops": [
+   "escalate"
+  ],
+  "B_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "U": "correct",
+  "U_strict": "correct",
+  "U_attr": "correct",
+  "U_utargets": [],
+  "U_pid": "8e0a4c2b4d7019367ed62c90e262062f",
+  "U_ops": [
+   "escalate"
+  ],
+  "U_why": "source data problem at topic:orders: needs a fix outside the platform",
+  "BU": "correct",
+  "BU_strict": "correct",
+  "BU_attr": "correct",
+  "BU_utargets": [],
+  "BU_pid": "8e0a4c2b4d7019367ed62c90e262062f",
+  "BU_ops": [
+   "escalate"
+  ],
+  "BU_why": "source data problem at topic:orders: needs a fix outside the platform"
+ }
+]

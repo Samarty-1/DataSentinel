@@ -67,6 +67,12 @@ WAITING_IS_NOT_LATENCY = True
 # Trial candidate: use the third slot for supported residual evidence when the first three all
 # describe the primary branch. The primary diagnosis and the second hypothesis keep their ranks.
 RESERVE_INDEPENDENT_CAUSE = False
+# When a task that failed or retried ranks first, its failure explains its own alerts and everything
+# below it, and the scheduler waits it caused elsewhere. Places 2-3 then go to the alerts it leaves,
+# as for shared compute (EXPLAIN_AWAY_INFRA). Without this, a second, simultaneous fault is pushed
+# out of the top three by the crashed task's own inputs, which explain the same alerts again
+# (trial 31).
+EXPLAIN_AWAY_FAILED_TASK = True
 WAIT_METRICS = frozenset({"finish_delay_s"})
 INPUT_SYMPTOM_METRICS = frozenset(
     {"rows_quarantined", "quarantine_rate", "late_rows", "partitions_touched", "duplicates_merged"}
@@ -297,24 +303,34 @@ def _evidence(incident: DetectedIncident, lineage: LineageGraph, beta: float = 0
 def _explain_away(
     incident: DetectedIncident, lineage: LineageGraph, ranked: list[Hypothesis]
 ) -> list[Hypothesis]:
-    """Keep the first hypothesis; if it is shared compute, rank the rest on the alerts it leaves."""
-    if not EXPLAIN_AWAY_INFRA or not ranked or node_kind(ranked[0].node) is not NodeKind.INFRA:
+    """Keep the first hypothesis; if it is shared compute or a failed task, rank the rest on the
+    alerts it leaves."""
+    if not ranked:
         return ranked
-    task_signals = set(TASK_HEALTH_METRICS + TASK_LATENCY_METRICS)
-    left = tuple(
-        a for a in incident.alerts if not (a.entity.startswith("task:") and a.metric in task_signals)
-    )
+    lead = ranked[0].node
+    if EXPLAIN_AWAY_INFRA and node_kind(lead) is NodeKind.INFRA:
+        task_signals = set(TASK_HEALTH_METRICS + TASK_LATENCY_METRICS)
+        left = tuple(
+            a for a in incident.alerts if not (a.entity.startswith("task:") and a.metric in task_signals)
+        )
+    elif EXPLAIN_AWAY_FAILED_TASK and _failed_task(incident, lead):
+        reach = lineage.downstream(lead) | {lead}
+        left = tuple(a for a in incident.alerts if a.entity not in reach and a.metric not in WAIT_METRICS)
+    else:
+        return ranked
     if not left:
         return ranked
-    residual = [
-        h
-        for h in _evidence(DetectedIncident(incident.incident_id, left), lineage)
-        if h.node != ranked[0].node
-    ]
-    order = [ranked[0].node] + [h.node for h in residual[:2]]
+    residual = [h for h in _evidence(DetectedIncident(incident.incident_id, left), lineage) if h.node != lead]
+    order = [lead] + [h.node for h in residual[:2]]
     by_node = {h.node: h for h in ranked}
     first = [by_node[n] for n in order if n in by_node]
     return first + [h for h in ranked if h.node not in order]
+
+
+def _failed_task(incident: DetectedIncident, node: str) -> bool:
+    return node_kind(node) is NodeKind.TASK and any(
+        a.entity == node and a.metric in TASK_HEALTH_METRICS for a in incident.alerts
+    )
 
 
 def _evidence_explained(incident: DetectedIncident, lineage: LineageGraph) -> list[Hypothesis]:

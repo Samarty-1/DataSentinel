@@ -7,6 +7,11 @@ Last updated 2026-12-05.
 
 ## Current phase
 
+Round 18 (2026-12-05) met every held-out target: on 79 fresh faults top-3 root cause rose from
+0.933 to 0.973 (overlapping faults 39 → 42 of 44) against round 17, with detection identical and the
+planner unchanged (72 of 79 correct, 0 unwarranted; always-escalate 58). The two adopted planner
+flags changed no held-out decision. [Round 18 results](benchmarks/RESULTS.md#round-18)
+
 Round 17 enabled suppression of queue waits explained by measured slow tasks. The fresh pair saw
 four false incidents instead of five, with 26 of 30 faults detected by both systems. The ranking
 and planner candidates remain experimental after tying their fresh baselines. `evaluate-recovery`
@@ -44,7 +49,10 @@ Fifteen rounds of campaigns have been scored:
 - round 14: `tune14`, `heldout14a` and `heldout14b`, testing input-symptom ranking and three recovery
   planner changes (trials 25–26);
 - round 15: `tune15`, `heldout15a` and `heldout15b`, testing the same-hour alert gate and how the
-  ranker treats waiting tasks (trials 27–28).
+  ranker treats waiting tasks (trials 27–28);
+- round 17: `round17a` and `round17b` (small fresh pair), testing explained-wait suppression;
+- round 18: `tune18`, `heldout18a` and `heldout18b`, testing failed-task explaining-away in the
+  ranker, two planner checks, and a freshness floor (trials 31–33).
 
 Both rounds met their pooled held-out targets. Round 14 raised top-three root-cause ranking from
 70 to 72 out of 75 detected faults and tied its planner baseline. Round 15 cut false incidents

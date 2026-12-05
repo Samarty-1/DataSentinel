@@ -1,0 +1,266 @@
+[
+ {
+  "fault": "tune6-000-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-000b-value_drift",
+  "kind": "value_drift",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "tune6-001-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-002-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-003-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-004-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-005-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-006-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-006b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-007-value_drift",
+  "kind": "value_drift",
+  "base": "missed",
+  "new": "missed",
+  "base_strict": "missed",
+  "new_strict": "missed"
+ },
+ {
+  "fault": "tune6-008-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-008b-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-009-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-010-volume_drop",
+  "kind": "volume_drop",
+  "base": "missed",
+  "new": "missed",
+  "base_strict": "missed",
+  "new_strict": "missed"
+ },
+ {
+  "fault": "tune6-011-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-012-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-013-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-014-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-015-task_crash",
+  "kind": "task_crash",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "tune6-015b-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-016-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-017-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-018-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-018b-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-019-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "tune6-019b-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-020-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-021-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-022-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-022b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-023-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-024-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "tune6-025-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ }
+]

@@ -1,0 +1,18 @@
+{
+ "base": {
+  "faults": 38,
+  "detected": 37,
+  "alerts": 574,
+  "tp": 525,
+  "incidents": 49,
+  "false_incidents": 14
+ },
+ "new": {
+  "faults": 38,
+  "detected": 37,
+  "alerts": 574,
+  "tp": 525,
+  "incidents": 49,
+  "false_incidents": 14
+ }
+}

@@ -1724,3 +1724,257 @@ python scripts/compare_campaign_variants.py round17a round17b --var var --out va
   --flag grouping:SUPPRESS_EXPLAINED_WAIT_INCIDENTS --flag recovery:RECHECK_REQUIRES_BURST
 ```
 
+
+## Trial 31: round 18, explain away a failed task (protocol, 2026-12-05)
+
+**Problem.** On the round-15 pair the evidence ranker puts the true cause in the top 3 for 36 of 42
+overlapping faults against 35 of 35 single faults. In the three overlapping misses on `heldout15a`
+the other fault is a crashed task ranked first, and places 2 and 3 go to that task's own inputs (its
+ingest task and source), which explain the same alerts again; the second fault's cause, ranked 1st
+or 2nd on its own alerts, falls to 4th-11th.
+
+**Change (`EXPLAIN_AWAY_FAILED_TASK` in `rca/ranking.py`).** When the first hypothesis is a task with
+its own failure or retry alerts, places 2 and 3 are re-ranked on the alerts it does not explain:
+everything except its own alerts, alerts below it in the lineage, and scheduler waits
+(`finish_delay_s`). This is the same explain-away step shared compute already gets
+(`EXPLAIN_AWAY_INFRA`, trial 20). The first place never changes. If no alert is left, nothing
+changes.
+
+**Data.** Development: the 30 earlier seen campaigns plus `tune14`, `heldout14a/b`, `tune15`,
+`heldout15a/b` (36 campaigns; `round17a/b` are no longer on disk). Tuning: `tune18`. Held-out:
+`heldout18a` + `heldout18b`, generated from main `a1f7dfd` before any round-18 code existed.
+Baseline: main after round 17 (`scripts/score_trial31.py`).
+
+**Selection rule, fixed now** (`scripts/select_trial31.py`): pooled over the development campaigns
+and `tune18`, adopt only if top-3 rises, top-1 does not fall, detection is unchanged, composite
+correct planner decisions do not fall, and unwarranted changes do not rise under composite or strict
+scoring. Otherwise the flag is off.
+
+### Trial 31: diagnosis and selection (2026-12-05)
+
+**Diagnosis (flag off, 36 development campaigns).** 558 overlapping faults are detected and 513 have
+the true cause in the top 3; 671 single faults are detected and 669 do. Of the 45 overlapping misses:
+
+- 34 share their incident with another fault whose cause ranks first, and their own alerts alone
+  would put their cause in the top 3 (the other fault is a crashed task in 16, resource pressure in
+  7, and a data fault in the rest);
+- 7 miss even on their own alerts (ranking);
+- 4 are ranked in the top 3 in another incident that holds some of their alerts, so grouping split
+  them and the scored incident is the wrong one.
+
+**Development (36 campaigns, `scripts/score_trial31.py`).** Top 3 1182 → 1199 of 1229 detected
+(overlapping 513 → 530 of 558, single unchanged at 669 of 671); ranked first unchanged at 1071;
+detection, false incidents (398) and every planner decision unchanged (composite 1141 correct, 8
+unwarranted; strict 1120 correct, 29 unwarranted). 17 faults move into the top 3 (each to 2nd
+place), none moves out.
+
+**`tune18`.** No change: top 3 31 of 33 (overlapping 14 of 16), ranked first 29, planner 31 correct
+and 0 unwarranted (strict 30 and 1). The change does not fire on its two overlapping misses.
+
+**Pooled (development + `tune18`), the committed rule:** top 3 1213 → 1230, top 1 1100 → 1100,
+detection unchanged, composite correct 1172 → 1172, unwarranted 8 → 8, strict unwarranted 30 → 30.
+**ADOPT**: `EXPLAIN_AWAY_FAILED_TASK = True`. On `tune18` alone it ties, so the evidence for the
+change is the development set, which earlier rounds were tuned on; the held-out pair decides.
+Raw output: `docs/benchmarks/results/trial31/`.
+
+Not addressed: the 7 overlapping misses beside resource pressure (shared compute is already
+explained away; these stay crowded), the 7 ranking misses and the 4 split by grouping.
+
+## Trial 32: round 18, rule planner (2026-12-05)
+
+Baseline: main `a1f7dfd` (round 17). Development data: every seen campaign on disk, the 30 earlier
+ones plus `tune14`, `heldout14a`, `heldout14b`, `tune15`, `heldout15a` and `heldout15b` (36
+campaigns, 1,264 faults, 21 days of calibration). `round17a` and `round17b` are no longer on disk
+and are not included. Nothing from `tune18`, `heldout18a` or `heldout18b` was read.
+
+### Where the planner goes wrong (development, round-17 planner)
+
+1,141 of 1,264 decisions are correct (composite), 8 are unwarranted changes, 80 are wrong and 35
+faults are not detected. Strict scoring finds 29 unwarranted changes; 21 of them are repair plans
+that also escalate, and the target-attributed score finds 17 of those 21 aim their repair at
+another fault in the same incident. Of the 96 decisions that are wrong under composite or
+attributed scoring:
+
+| Group | Decisions | Why |
+|---|---:|---|
+| Late arrival escalated | 23 | 14 show no burst and under half the shortfall back after 18 h; 6 share the source's lineage with alerts that changed values (4 of them a gold ratio such as `captured_per_order`); 3 are ranked on shared compute |
+| Bad transformation blamed on a source or shared compute | 17 | The ranker puts a source or `infra:compute` first. In 11 of 15 source cases the source's bronze values also moved or the fault shows only on a gold measure |
+| Repeated records escalated | 12 | Mostly overlapping a bad transformation on the same source, or ranked on shared compute |
+| Volume drop monitored as delayed | 11 | The counts after the incident exceed the deficit without a catch-up burst |
+| Composite unwarranted change | 8 | Rebuilds or reruns for another task's fault |
+| Composite correct, attributed wrong | 8 | The repair is right for a paired fault, but the fault's own alerts sit inside the repaired task's lineage, so they are not escalated |
+| Other | 17 | Crashes, value drift, timestamp shifts and null injections ranked on the wrong task |
+
+### Candidates
+
+- **`UPSTREAM_UNEXPLAINED` (new).** A repair plan for a task escalates the incident's alerts
+  outside that task's lineage (trial 21). The lineage included the task's inputs, but a failed or
+  misbehaving run cannot change what was written before it ran. With the flag, alerts on the
+  task's inputs are escalated with the rest.
+- **`RECHECK_REQUIRES_BURST` (round 17's recovery candidate, re-tested).** A source shortfall is
+  monitored as delayed only if a catch-up burst follows it. Round 17 left it off after it tied on
+  its 30-fault fresh pair. Its development gains below include campaigns round 17 developed it on.
+
+Rejected on development and removed from the code (negative results):
+
+- **Cap on the returned fraction** (monitor only if at most twice the shortfall came back). It
+  assumed delayed records return once, so a much larger "return" is the source running high. False:
+  8 true late arrivals return 2.2 to 6 times the measured shortfall, because the deficit is
+  measured against a usual level that the catch-up overshoots. Composite 1,141 → 1,136.
+- **Rebuild the silver task when the top hypothesis is a source** whose bronze values did not move
+  but its silver values did. It catches 4 bad transformations, but each incident also holds another
+  fault on the same source (repeated records three times, a schema change once), and the rebuild is
+  an unwarranted change for that fault: composite correct 1,141 → 1,144 but composite unwarranted
+  8 → 12, strict unwarranted 29 → 33.
+
+### Development result (36 campaigns, 1,264 faults)
+
+| Variant | Correct | Unwarranted | Strict correct | Strict unwarranted | Attributed correct | Unwarranted targets |
+|---|---:|---:|---:|---:|---:|---:|
+| Round-17 planner | 1,141 | 8 | 1,120 | 29 | 1,134 | 0 |
+| `RECHECK_REQUIRES_BURST` | 1,146 | 8 | 1,125 | 29 | 1,139 | 0 |
+| `UPSTREAM_UNEXPLAINED` | 1,142 | 7 | 1,120 | 29 | 1,134 | 0 |
+| Both | 1,147 | 7 | 1,125 | 29 | 1,139 | 0 |
+
+The burst requirement turns 8 monitored volume drops into escalations (right) and 3 late arrivals
+into escalations (wrong). The upstream rule turns one unwarranted gold rerun (`heldout3-005b`) into
+a rerun plus an escalation. Both flags are set on, as the rule below adopts both on these
+campaigns. The gain is small, and most of it is a flag that already tied once on fresh data.
+
+**Selection rule, fixed now** (`scripts/select_trial32.py`): each flag passes alone against the
+round-17 planner if, pooled over the 36 development campaigns and `tune18`, composite correct
+decisions rise, composite and strict unwarranted changes do not rise, strict and target-attributed
+correct decisions do not fall, and distinct unwarranted plan targets do not rise. Passing flags are
+adopted together if their combination passes too, otherwise the single passing flag with the most
+composite correct decisions. Flags that do not pass are set off before held-out scoring.
+
+Replay: `python scripts/replay_planner_variants.py cache <camps> --var var --cache <dir>`, then
+`... run <camps> --var var --cache <dir> --variants scripts/trial32_variants.json --out <dir>
+--trial 32`, then `python scripts/select_trial32.py <dir> <camps>`. Development rows:
+`docs/benchmarks/results/recovery32/`.
+
+### Trial 32: tune18 and the decision (2026-12-05)
+
+`tune18` (34 faults, generated from `a1f7dfd` before any round-18 code) was scored once with all four
+variants (`docs/benchmarks/results/recovery32/recovery-tune18-trial32.json`).
+
+| Variant | `tune18` correct / unwarranted | Strict correct / unwarranted | Attributed correct | Pooled with development: correct / unwarranted / strict / attributed |
+|---|---|---|---:|---|
+| Round-17 planner | 31 / 0 | 30 / 1 | 31 | 1,172 / 8 / 1,150 (30) / 1,165 |
+| `RECHECK_REQUIRES_BURST` | 31 / 0 | 30 / 1 | 31 | 1,177 / 8 / 1,155 (30) / 1,170 |
+| `UPSTREAM_UNEXPLAINED` | 31 / 0 | 30 / 1 | 31 | 1,173 / 7 / 1,150 (30) / 1,165 |
+| Both | 31 / 0 | 30 / 1 | 31 | 1,178 / 7 / 1,155 (30) / 1,170 |
+
+**Neither flag changed any `tune18` decision.** The committed rule pools development and `tune18`,
+so it adopts both flags on their development gain; both stay on for the held-out pair. On `tune18`
+alone the rule would reject both (no gain). The evidence for the two flags is therefore entirely
+the development campaigns, which earlier rounds were also tuned on, and for
+`RECHECK_REQUIRES_BURST` it is the second fresh set in a row where it changed nothing.
+
+The `tune18` misses are the patterns listed above: a late arrival escalated as a source problem
+(`tune18-000`), a bad transformation blamed on its source (`tune18-008b`), a schema drift whose
+rerun-and-escalate plan is correct except under strict scoring (`tune18-001`), and one late arrival
+not detected (`tune18-021`).
+
+## Trial 33: round 18, freshness floor (protocol, 2026-12-05)
+
+**Diagnosis on development campaigns** (current primary at `a1f7dfd`; alert dumps of the 36 seen
+campaigns with finished directories; `round17a`/`round17b` are no longer on disk). Freshness rules
+measure minutes since a silver table's newest event. Their false alerts are small lags: on the
+first 12 campaigns dumped (all 36: see the result below), all 54 false freshness alerts had a lag under 23 minutes, against service
+levels of 120 to 240 minutes, none above the service level, and 44 of them fell at 18:00 to 21:00.
+36 of the 54 were alone in an incident, so each was a false incident: 36 of the 87 false incidents
+in those campaigns were freshness-only. True freshness alerts are mostly whole missed hourly runs
+(lags of 60, 120, 180 minutes and more) or negative lags (events stamped days ahead).
+
+**Change (`engine.FRESHNESS_FLOOR`, `FRESHNESS_FLOOR_MINUTES = 30`).** Pipelines run hourly. A
+freshness lag of at least 0 and under half a run interval means the latest run delivered data and
+only its last minutes were quiet, so that hour is not alerted on a freshness rule. Negative lags and
+lags of 30 minutes or more alert as before; other metrics are untouched. The 30 minutes come from the
+run interval, not from the false alerts: any floor between 23 and 59 minutes removes the same false
+alerts on the dumped campaigns. Known cost: true freshness alerts with short lags are lost (several
+sit inside larger true incidents; three were alone), so a fault may lose its first alert or its
+detection; the rule below checks this. Unit test:
+`test_freshness_floor_drops_short_lags_but_keeps_missed_runs_and_future_events`.
+
+**Selection rule, fixed before `tune18` is scored** (`scripts/select_trial33.py`, scored by
+`scripts/score_trial33.py` against the current primary). Pooled over the seen development campaigns
+and `tune18`, the floor is adopted only if false incidents fall, detected faults do not fall, faults
+with the cause in the top 3 do not fall, composite correct recovery decisions do not fall, and
+composite and strict unwarranted changes do not rise. Otherwise it stays off. It is set on in the
+branch only if the same rule passes on the development campaigns alone.
+
+### Trial 33: development result (2026-12-05), rejected
+
+Full diagnosis over the 36 dumped seen campaigns (1,264 faults; current primary): 398 false
+incidents, 120 of them freshness-only. All 178 false freshness alerts had a lag under the service
+level (none above), mostly at 18:00-21:00; 429 freshness alerts were true, 96 of them above the
+service level.
+
+`scripts/score_trial33.py` on the same 36 campaigns, current primary without and with the floor:
+
+| Pooled | Floor off | Floor on |
+|---|---|---|
+| False incidents | 398 | 277 |
+| Faults detected | 1,229 | 1,223 |
+| Cause in the top 3 | 1,182 | 1,177 |
+| Correct decisions / unwarranted (composite) | 1,141 / 8 | 1,131 / 10 |
+| Correct / unwarranted (strict) | 1,120 / 29 | 1,113 / 28 |
+
+The committed rule rejects it: false incidents fall by 30%, but six faults are no longer detected (3
+timestamp shifts, 3 volume drops) and ten recovery decisions go wrong. Those faults' only early sign
+is a short freshness lag: a timestamp shift of an hour or less, or a volume drop that leaves longer
+gaps between events (`tune9-018` inventory, 21.6 minutes; `heldout9b-000`, `heldout10a-013b`).
+`FRESHNESS_FLOOR` stays off; `tune18` is not needed to decide.
+
+Also checked, and not pursued: measuring the lag in events' worth at the hour's usual traffic
+(usual rows per minute × lag, a Poisson quiet-stretch test). True and false short-lag alerts overlap
+on that scale too (true alerts from 2.7 events' worth, false up to 13), so any cut-off that removes
+most false alerts also removes true ones. Short freshness lags carry real evidence for volume drops
+and timestamp shifts; the false ones need context other than the lag itself (for example whether
+anything else on the table or its source looks wrong), which belongs in grouping, not detection.
+
+## Round 18 held-out protocol (2026-12-05)
+
+The round-18 system is main `8f7614d` (round 17) plus the flags adopted on development and `tune18`:
+`EXPLAIN_AWAY_FAILED_TASK` (trial 31), `RECHECK_REQUIRES_BURST` and `UPSTREAM_UNEXPLAINED`
+(trial 32). `FRESHNESS_FLOOR` (trial 33) stays off. This commit freezes it. `heldout18a` (seed 9393)
+and `heldout18b` (seed 9595), generated from `a1f7dfd` before any round-18 code existed, have not
+been read. They are scored once, pooled, with `datasentinel evaluate` and `evaluate-recovery
+--planner rule` (21 calibration days), the round-18 system against the round-17 system on the same
+faults.
+
+Targets: top-3 root cause at least round 17's and at least 0.90; top-3 on overlapping faults at
+least round 17's; top-1 not below round 17's; rule planner correct (composite) at least round 17's
+and above always-escalate; unwarranted changes (composite) not above round 17's. Strict scoring is
+reported. No round-18 flag changes detection, so recall, alert precision and false incidents must
+equal round 17's (any difference is a bug) and are reported against the standing targets (recall
+≥ 0.90, precision ≥ 0.85).
+
+Known weakness, stated before scoring: none of the three adopted flags changed a `tune18` result.
+Their support is the development campaigns, which earlier rounds were also tuned on.
+
+### Round 18 held-out result (2026-12-05)
+
+`heldout18a` + `heldout18b` (79 faults, 44 detected faults in overlapping groups) scored once,
+round 18 (`8075fa2`) against round 17 (`8f7614d`).
+
+| | Round 17 | Round 18 |
+|---|---:|---:|
+| Detection recall | 75/79 (0.949) | same |
+| Alert precision / false incidents per day | 0.905 / 0.22 | same |
+| Top-1 root cause | 65/75 (0.867) | 65/75 |
+| Top-3 root cause | 70/75 (0.933) | **73/75 (0.973)** |
+| Top-3, single / overlapping faults | 31/31 / 39/44 | 31/31 / **42/44** |
+| Rule planner correct / unwarranted (composite) | 72/79 / 0 | 72/79 / 0 |
+| Strict correct / unwarranted | 69/79 / 3 | 69/79 / 3 |
+| Target-attributed correct / unwarranted targets | 71/79 / 0 | 71/79 / 0 |
+| Always escalate | 58/79 (0.734) | 58/79 |
+
+Every target is met. Detection is identical, as it must be (same alerts and incidents per
+campaign). Trial 31 moved 3 overlapping faults into the top three and none out. **The two planner
+flags of trial 32 changed no held-out decision**: no plan differs from round 17's. For
+`RECHECK_REQUIRES_BURST` this is the third fresh set in a row (round-17 pair, `tune18`, this pair)
+with no effect; it stays on because the committed rule adopted it, but there is no fresh evidence
+that it helps. Late arrivals remain the weakest kind: 3 of 7 right (1 not detected, 3 escalated).
+

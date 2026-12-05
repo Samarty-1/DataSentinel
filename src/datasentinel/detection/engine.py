@@ -50,7 +50,7 @@ from datasentinel.contracts import Alert, Severity
 from datasentinel.core.clock import ensure_utc
 from datasentinel.core.ids import stable_id
 from datasentinel.detection.detectors import DETECTORS, scale_floor, step_floor, transform_for
-from datasentinel.detection.inhibition import Inhibition, default_inhibitions, inhibit
+from datasentinel.detection.inhibition import Inhibition, default_inhibitions, freshness_metrics, inhibit
 from datasentinel.storage import OperationalStore
 
 # Metrics that describe the platform's own bookkeeping rather than data or pipeline health.
@@ -71,6 +71,13 @@ STEP_FLOOR = True
 SAME_HOUR_GATE = True
 SAME_HOUR_DAYS = 14
 SAME_HOUR_SEEN = 2
+# Trial 33: a freshness rule measures minutes since the table's newest event. Pipelines run hourly,
+# so a lag under half a run interval means the latest run delivered data and only its last minutes
+# were quiet: not a freshness problem, however unusual for the hour. Such hours are not alerted.
+# A negative lag (events stamped in the future) and any lag of half an hour or more still are.
+FRESHNESS_FLOOR = False
+FRESHNESS_FLOOR_MINUTES = 30.0
+FRESHNESS_METRICS = freshness_metrics()
 
 # Fixed platform-wide threshold multiplier of the primary configuration, chosen by the trial 14 rule
 # on tune2r and tune3 (docs/research/TRIALS.md) before heldout3 was scored.
@@ -402,6 +409,8 @@ class AlertEngine:
             for i in hits:
                 if SAME_HOUR_GATE and seen_at_this_hour(s.values, int(i)):
                     continue
+                if FRESHNESS_FLOOR and within_freshness_floor(s.metric, float(s.values[i])):
+                    continue
                 ts = s.index[i].to_pydatetime()
                 best = self.detectors_for(s.metric)[int(np.argmax(stacked[:, i]))]
                 expected = expected_value(s.values, int(i))
@@ -421,6 +430,11 @@ class AlertEngine:
                 )
         out.sort(key=lambda a: (a.ts, -a.score))
         return inhibit(out, self.inhibitions)
+
+
+def within_freshness_floor(metric: str, value: float) -> bool:
+    """Whether ``value`` is a freshness lag too short to matter (0 <= lag < ``FRESHNESS_FLOOR_MINUTES``)."""
+    return metric in FRESHNESS_METRICS and 0.0 <= value < FRESHNESS_FLOOR_MINUTES
 
 
 def seen_at_this_hour(values: np.ndarray, i: int, days: int | None = None, seen: int | None = None) -> bool:
