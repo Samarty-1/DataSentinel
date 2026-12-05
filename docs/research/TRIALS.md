@@ -1724,3 +1724,58 @@ python scripts/compare_campaign_variants.py round17a round17b --var var --out va
   --flag grouping:SUPPRESS_EXPLAINED_WAIT_INCIDENTS --flag recovery:RECHECK_REQUIRES_BURST
 ```
 
+
+## Trial 31: round 18, explain away a failed task (protocol, 2026-12-05)
+
+**Problem.** On the round-15 pair the evidence ranker puts the true cause in the top 3 for 36 of 42
+overlapping faults against 35 of 35 single faults. In the three overlapping misses on `heldout15a`
+the other fault is a crashed task ranked first, and places 2 and 3 go to that task's own inputs (its
+ingest task and source), which explain the same alerts again; the second fault's cause, ranked 1st
+or 2nd on its own alerts, falls to 4th-11th.
+
+**Change (`EXPLAIN_AWAY_FAILED_TASK` in `rca/ranking.py`).** When the first hypothesis is a task with
+its own failure or retry alerts, places 2 and 3 are re-ranked on the alerts it does not explain:
+everything except its own alerts, alerts below it in the lineage, and scheduler waits
+(`finish_delay_s`). This is the same explain-away step shared compute already gets
+(`EXPLAIN_AWAY_INFRA`, trial 20). The first place never changes. If no alert is left, nothing
+changes.
+
+**Data.** Development: the 30 earlier seen campaigns plus `tune14`, `heldout14a/b`, `tune15`,
+`heldout15a/b` (36 campaigns; `round17a/b` are no longer on disk). Tuning: `tune18`. Held-out:
+`heldout18a` + `heldout18b`, generated from main `a1f7dfd` before any round-18 code existed.
+Baseline: main after round 17 (`scripts/score_trial31.py`).
+
+**Selection rule, fixed now** (`scripts/select_trial31.py`): pooled over the development campaigns
+and `tune18`, adopt only if top-3 rises, top-1 does not fall, detection is unchanged, composite
+correct planner decisions do not fall, and unwarranted changes do not rise under composite or strict
+scoring. Otherwise the flag is off.
+
+### Trial 31: diagnosis and selection (2026-12-05)
+
+**Diagnosis (flag off, 36 development campaigns).** 558 overlapping faults are detected and 513 have
+the true cause in the top 3; 671 single faults are detected and 669 do. Of the 45 overlapping misses:
+
+- 34 share their incident with another fault whose cause ranks first, and their own alerts alone
+  would put their cause in the top 3 (the other fault is a crashed task in 16, resource pressure in
+  7, and a data fault in the rest);
+- 7 miss even on their own alerts (ranking);
+- 4 are ranked in the top 3 in another incident that holds some of their alerts, so grouping split
+  them and the scored incident is the wrong one.
+
+**Development (36 campaigns, `scripts/score_trial31.py`).** Top 3 1182 → 1199 of 1229 detected
+(overlapping 513 → 530 of 558, single unchanged at 669 of 671); ranked first unchanged at 1071;
+detection, false incidents (398) and every planner decision unchanged (composite 1141 correct, 8
+unwarranted; strict 1120 correct, 29 unwarranted). 17 faults move into the top 3 (each to 2nd
+place), none moves out.
+
+**`tune18`.** No change: top 3 31 of 33 (overlapping 14 of 16), ranked first 29, planner 31 correct
+and 0 unwarranted (strict 30 and 1). The change does not fire on its two overlapping misses.
+
+**Pooled (development + `tune18`), the committed rule:** top 3 1213 → 1230, top 1 1100 → 1100,
+detection unchanged, composite correct 1172 → 1172, unwarranted 8 → 8, strict unwarranted 30 → 30.
+**ADOPT**: `EXPLAIN_AWAY_FAILED_TASK = True`. On `tune18` alone it ties, so the evidence for the
+change is the development set, which earlier rounds were tuned on; the held-out pair decides.
+Raw output: `docs/benchmarks/results/trial31/`.
+
+Not addressed: the 7 overlapping misses beside resource pressure (shared compute is already
+explained away; these stay crowded), the 7 ranking misses and the 4 split by grouping.

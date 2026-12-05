@@ -175,6 +175,7 @@ def test_third_hypothesis_can_cover_independent_evidence(
             alert(entity, metric, 2.0),
         ),
     )
+    monkeypatch.setattr(ranking, "EXPLAIN_AWAY_FAILED_TASK", False)
     monkeypatch.setattr(ranking, "RESERVE_INDEPENDENT_CAUSE", False)
     baseline = ranking.rank_root_causes(incident, LINEAGE)
     assert [h.node for h in baseline[:3]] == ["task:ingest_orders", "task:silver_orders", "topic:orders"]
@@ -184,3 +185,64 @@ def test_third_hypothesis_can_cover_independent_evidence(
     assert ranked[:2] == baseline[:2]
     assert ranked[2].node == third
     assert {h.node for h in ranked} == {h.node for h in baseline}
+
+
+def crash_beside_payments_drift() -> DetectedIncident:
+    # The orders build crashes and retries; in the same window the payments source drifts.
+    return DetectedIncident(
+        "i",
+        (
+            alert("task:silver_orders", "failed", 10.0),
+            alert("task:silver_orders", "attempts", 8.0),
+            alert("silver.orders", "profile.rows", 9.0),
+            alert("silver.orders", "profile.null_rate.x", 6.0),
+            alert("bronze.orders_raw", "consumer_lag", 3.0),
+            alert("bronze.payments_raw", "profile.mean.amount", 3.0),
+            alert("silver.payments", "profile.mean.amount", 3.0),
+        ),
+    )
+
+
+def test_a_second_fault_beside_a_crashed_task_ranks_next(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ranking, "EXPLAIN_AWAY_FAILED_TASK", False)
+    before = [h.node for h in ranking.rank_root_causes(crash_beside_payments_drift(), LINEAGE)]
+    assert before[:3] == ["task:silver_orders", "task:ingest_orders", "topic:orders"]
+
+    monkeypatch.setattr(ranking, "EXPLAIN_AWAY_FAILED_TASK", True)
+    after = [h.node for h in ranking.rank_root_causes(crash_beside_payments_drift(), LINEAGE)]
+    assert after[0] == before[0]
+    assert after[1] == "topic:payments"
+    assert sorted(after) == sorted(before)
+
+
+def test_a_source_that_broke_the_build_stays_in_the_top_three(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The source's schema change made the build fail: the bronze alert is not explained by the build.
+    incident = DetectedIncident(
+        "i",
+        (
+            alert("task:silver_orders", "failed", 10.0),
+            alert("silver.orders", "profile.rows", 9.0),
+            alert("bronze.orders_raw", "schema.columns", 4.0),
+        ),
+    )
+    monkeypatch.setattr(ranking, "EXPLAIN_AWAY_FAILED_TASK", True)
+    top3 = [h.node for h in ranking.rank_root_causes(incident, LINEAGE)[:3]]
+    assert top3[0] == "task:silver_orders"
+    assert "topic:orders" in top3
+
+
+def test_only_a_failed_task_is_explained_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A lead with latency alone is not a failure: the ranking is left as it is.
+    incident = DetectedIncident(
+        "i",
+        (
+            alert("task:silver_orders", "duration_s", 10.0),
+            alert("silver.orders", "profile.rows", 9.0),
+            alert("bronze.payments_raw", "profile.mean.amount", 3.0),
+        ),
+    )
+    ranked = {}
+    for on in (False, True):
+        monkeypatch.setattr(ranking, "EXPLAIN_AWAY_FAILED_TASK", on)
+        ranked[on] = ranking.rank_root_causes(incident, LINEAGE)
+    assert ranked[True] == ranked[False]
