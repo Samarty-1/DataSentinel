@@ -224,6 +224,7 @@ def test_recheck_expects_a_catchup_burst_when_counts_stayed_moderately_high(
         )
         return proposal.steps[0].op
 
+    monkeypatch.setattr(planner, "RECHECK_REQUIRES_BURST", False)
     assert decide(steady_increase) == "none"
 
     monkeypatch.setattr(planner, "RECHECK_REQUIRES_BURST", True)
@@ -261,6 +262,21 @@ def test_a_repair_escalates_alerts_outside_the_repaired_task_lineage(
     monkeypatch.setattr(planner, "SPLIT_REMAINDER", False)
     kept = with_remainder(_rerun("silver_orders"), incident(*own, other), "silver_orders", LINEAGE)
     assert len(kept.steps) == 1
+
+
+def test_alerts_on_a_repaired_task_inputs_are_escalated(monkeypatch: pytest.MonkeyPatch) -> None:
+    own = (alert("task:silver_orders", "failed", 1, 0), alert("silver.orders", "profile.rows", 20, 150))
+    # Fewer records read from the source: a silver crash cannot cause what was written before it ran.
+    upstream = alert("bronze.orders_raw", "records_written", 10, 150)
+    monkeypatch.setattr(planner, "UPSTREAM_UNEXPLAINED", False)
+    assert unexplained(incident(*own, upstream), "silver_orders", LINEAGE) == []
+    monkeypatch.setattr(planner, "UPSTREAM_UNEXPLAINED", True)
+    assert unexplained(incident(*own, upstream), "silver_orders", LINEAGE) == [upstream]
+    split = with_remainder(_rerun("silver_orders"), incident(*own, upstream), "silver_orders", LINEAGE)
+    assert [s.op for s in split.steps] == ["rerun_tasks", "escalate"]
+    assert "bronze.orders_raw" in split.steps[-1].params["reason"]
+    # The task's own alerts and its outputs stay explained by the repair.
+    assert unexplained(incident(*own), "silver_orders", LINEAGE) == []
 
 
 def test_late_runs_on_the_source_lineage_count_as_timing(monkeypatch: pytest.MonkeyPatch) -> None:
