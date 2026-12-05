@@ -1933,3 +1933,23 @@ on that scale too (true alerts from 2.7 events' worth, false up to 13), so any c
 most false alerts also removes true ones. Short freshness lags carry real evidence for volume drops
 and timestamp shifts; the false ones need context other than the lag itself (for example whether
 anything else on the table or its source looks wrong), which belongs in grouping, not detection.
+
+## Round 18 held-out protocol (2026-12-05)
+
+The round-18 system is main `8f7614d` (round 17) plus the flags adopted on development and `tune18`:
+`EXPLAIN_AWAY_FAILED_TASK` (trial 31), `RECHECK_REQUIRES_BURST` and `UPSTREAM_UNEXPLAINED`
+(trial 32). `FRESHNESS_FLOOR` (trial 33) stays off. This commit freezes it. `heldout18a` (seed 9393)
+and `heldout18b` (seed 9595), generated from `a1f7dfd` before any round-18 code existed, have not
+been read. They are scored once, pooled, with `datasentinel evaluate` and `evaluate-recovery
+--planner rule` (21 calibration days), the round-18 system against the round-17 system on the same
+faults.
+
+Targets: top-3 root cause at least round 17's and at least 0.90; top-3 on overlapping faults at
+least round 17's; top-1 not below round 17's; rule planner correct (composite) at least round 17's
+and above always-escalate; unwarranted changes (composite) not above round 17's. Strict scoring is
+reported. No round-18 flag changes detection, so recall, alert precision and false incidents must
+equal round 17's (any difference is a bug) and are reported against the standing targets (recall
+≥ 0.90, precision ≥ 0.85).
+
+Known weakness, stated before scoring: none of the three adopted flags changed a `tune18` result.
+Their support is the development campaigns, which earlier rounds were also tuned on.
