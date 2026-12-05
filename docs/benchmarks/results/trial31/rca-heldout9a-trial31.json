@@ -1,0 +1,322 @@
+[
+ {
+  "fault": "heldout9a-000-category_shift",
+  "kind": "category_shift",
+  "detected": false,
+  "overlapping": false,
+  "base": null,
+  "new": null
+ },
+ {
+  "fault": "heldout9a-001-duplicate_events",
+  "kind": "duplicate_events",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-002-resource_pressure",
+  "kind": "resource_pressure",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-003-invalid_values",
+  "kind": "invalid_values",
+  "detected": true,
+  "overlapping": true,
+  "base": 2,
+  "new": 2
+ },
+ {
+  "fault": "heldout9a-003b-stuck_partition",
+  "kind": "stuck_partition",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-004-bad_transformation",
+  "kind": "bad_transformation",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-004b-late_arrival",
+  "kind": "late_arrival",
+  "detected": false,
+  "overlapping": true,
+  "base": null,
+  "new": null
+ },
+ {
+  "fault": "heldout9a-005-late_arrival",
+  "kind": "late_arrival",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-006-timestamp_shift",
+  "kind": "timestamp_shift",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-007-null_injection",
+  "kind": "null_injection",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-008-volume_drop",
+  "kind": "volume_drop",
+  "detected": false,
+  "overlapping": false,
+  "base": null,
+  "new": null
+ },
+ {
+  "fault": "heldout9a-009-task_crash",
+  "kind": "task_crash",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-009b-bad_transformation",
+  "kind": "bad_transformation",
+  "detected": true,
+  "overlapping": true,
+  "base": 5,
+  "new": 2
+ },
+ {
+  "fault": "heldout9a-010-stuck_partition",
+  "kind": "stuck_partition",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-010b-schema_drift",
+  "kind": "schema_drift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-011-task_slowdown",
+  "kind": "task_slowdown",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-012-schema_drift",
+  "kind": "schema_drift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-012b-late_arrival",
+  "kind": "late_arrival",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-013-value_drift",
+  "kind": "value_drift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-013b-duplicate_events",
+  "kind": "duplicate_events",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-014-stuck_partition",
+  "kind": "stuck_partition",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-015-task_crash",
+  "kind": "task_crash",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-016-invalid_values",
+  "kind": "invalid_values",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-017-duplicate_events",
+  "kind": "duplicate_events",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-017b-schema_drift",
+  "kind": "schema_drift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-018-task_slowdown",
+  "kind": "task_slowdown",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-018b-schema_drift",
+  "kind": "schema_drift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-019-schema_drift",
+  "kind": "schema_drift",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-020-null_injection",
+  "kind": "null_injection",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-021-volume_drop",
+  "kind": "volume_drop",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-022-category_shift",
+  "kind": "category_shift",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-022b-task_slowdown",
+  "kind": "task_slowdown",
+  "detected": true,
+  "overlapping": true,
+  "base": 4,
+  "new": 4
+ },
+ {
+  "fault": "heldout9a-023-resource_pressure",
+  "kind": "resource_pressure",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-023b-late_arrival",
+  "kind": "late_arrival",
+  "detected": true,
+  "overlapping": true,
+  "base": 2,
+  "new": 2
+ },
+ {
+  "fault": "heldout9a-024-timestamp_shift",
+  "kind": "timestamp_shift",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-025-value_drift",
+  "kind": "value_drift",
+  "detected": true,
+  "overlapping": false,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-026-late_arrival",
+  "kind": "late_arrival",
+  "detected": true,
+  "overlapping": true,
+  "base": 2,
+  "new": 2
+ },
+ {
+  "fault": "heldout9a-026b-task_slowdown",
+  "kind": "task_slowdown",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-027-bad_transformation",
+  "kind": "bad_transformation",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ },
+ {
+  "fault": "heldout9a-027b-task_slowdown",
+  "kind": "task_slowdown",
+  "detected": true,
+  "overlapping": true,
+  "base": 1,
+  "new": 1
+ }
+]

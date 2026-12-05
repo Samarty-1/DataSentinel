@@ -1,0 +1,330 @@
+[
+ {
+  "fault": "heldout14b-000-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-000b-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "unwarranted_change",
+  "new": "unwarranted_change",
+  "base_strict": "unwarranted_change",
+  "new_strict": "unwarranted_change"
+ },
+ {
+  "fault": "heldout14b-001-volume_drop",
+  "kind": "volume_drop",
+  "base": "missed",
+  "new": "missed",
+  "base_strict": "missed",
+  "new_strict": "missed"
+ },
+ {
+  "fault": "heldout14b-001b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-002-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-002b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-003-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-004-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-005-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-006-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-007-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-007b-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "heldout14b-008-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-009-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "heldout14b-009b-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-010-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-010b-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "heldout14b-011-stuck_partition",
+  "kind": "stuck_partition",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-011b-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "missed",
+  "new": "missed",
+  "base_strict": "missed",
+  "new_strict": "missed"
+ },
+ {
+  "fault": "heldout14b-012-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-013-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-014-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-014b-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-015-stuck_partition",
+  "kind": "stuck_partition",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-015b-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-016-category_shift",
+  "kind": "category_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-017-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-018-bad_transformation",
+  "kind": "bad_transformation",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "heldout14b-018b-schema_drift",
+  "kind": "schema_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-019-task_crash",
+  "kind": "task_crash",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-020-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-021-late_arrival",
+  "kind": "late_arrival",
+  "base": "wrong",
+  "new": "wrong",
+  "base_strict": "wrong",
+  "new_strict": "wrong"
+ },
+ {
+  "fault": "heldout14b-022-invalid_values",
+  "kind": "invalid_values",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-022b-resource_pressure",
+  "kind": "resource_pressure",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-023-task_slowdown",
+  "kind": "task_slowdown",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-023b-late_arrival",
+  "kind": "late_arrival",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-024-value_drift",
+  "kind": "value_drift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-025-timestamp_shift",
+  "kind": "timestamp_shift",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-026-volume_drop",
+  "kind": "volume_drop",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-026b-duplicate_events",
+  "kind": "duplicate_events",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ },
+ {
+  "fault": "heldout14b-027-null_injection",
+  "kind": "null_injection",
+  "base": "correct",
+  "new": "correct",
+  "base_strict": "correct",
+  "new_strict": "correct"
+ }
+]
