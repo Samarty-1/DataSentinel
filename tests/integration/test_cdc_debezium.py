@@ -29,6 +29,7 @@ import sqlalchemy as sa
 from datasentinel.core.clock import SimulatedClock
 from datasentinel.eventlog import SeekTo
 from datasentinel.ingestion.cdc import CdcIngestion, debezium_postgres_config
+from datasentinel.ingestion.connect import register_connector
 from datasentinel.lakehouse import Lakehouse
 
 KAFKA, PG, CONNECT = (os.environ.get(k) for k in ("DS_TEST_KAFKA", "DS_TEST_PG", "DS_TEST_CONNECT"))
@@ -97,30 +98,6 @@ def _apply_changes(engine: sa.Engine, table: str) -> None:
                 conn.execute(sa.text(statement.format(t=table)))
 
 
-def _register(connect: httpx.Client, name: str, config: dict[str, str]) -> None:
-    def rest_ready() -> bool:
-        try:
-            return connect.get("/connectors").status_code == 200
-        except httpx.TransportError:  # the worker's REST API starts after the container
-            return False
-
-    def running() -> bool:
-        status = connect.get(f"/connectors/{name}/status").json()
-        tasks = status.get("tasks", [])
-        failed = [t for t in tasks if t.get("state") == "FAILED"]
-        assert not failed, failed[0].get("trace", "")[:2000]
-        return (
-            status.get("connector", {}).get("state") == "RUNNING"
-            and bool(tasks)
-            and all(t.get("state") == "RUNNING" for t in tasks)
-        )
-
-    _wait(rest_ready, "the Kafka Connect REST API")
-    response = connect.post("/connectors", json={"name": name, "config": config})
-    assert response.status_code == 201, response.text
-    _wait(running, "the Debezium connector to run")
-
-
 def _records_at_least(event_log: Any, topic: str, n: int) -> Callable[[], bool]:
     def probe() -> bool:
         try:
@@ -186,8 +163,9 @@ def test_debezium_changes_reach_silver(lakehouse: Lakehouse, clock: SimulatedClo
         config = debezium_postgres_config(
             topic_prefix=f"{prefix}cdc", tables=[f"public.{table}"], slot=slot, drop_slot_on_stop=True
         )
-        _register(connect, name, config)
+        register_connector(str(connect.base_url), name, config, wait_seconds=120)
         _wait(_records_at_least(event_log, topic, 3), "the snapshot")
+        register_connector(str(connect.base_url), name, config, wait_seconds=120)
         _apply_changes(engine, table)
         _wait(_records_at_least(event_log, topic, EVENTS), f"{EVENTS} change events")
 

@@ -143,10 +143,29 @@ cp deploy/k8s/secrets.env.example deploy/k8s/secrets.env
 docker save datasentinel:0.1.0 | docker exec -i desktop-control-plane ctr -n k8s.io images import -
 kubectl apply -k deploy/k8s
 kubectl -n datasentinel wait --for=condition=complete job/datasentinel-simulate --timeout=900s
+kubectl -n datasentinel wait --for=condition=complete job/datasentinel-cdc --timeout=900s
 ```
 
 On Docker Desktop's Kubernetes, a fresh `apply` starts every pod with no restarts. The one-day
 simulation Job then produces the same event counts as the Compose run.
+
+The CDC Job waits for Kafka Connect, registers the `datasentinel-customers` connector, and waits
+for it to run. Debezium publishes `shop.public.customers` changes to `cdc.public.customers`.
+The connector configuration contains a reference to `DS_PG_PASSWORD`, which Connect resolves
+from its Kubernetes Secret. The registration Job never receives the password.
+
+To register again or target another Connect worker, port-forward the service and run the CLI:
+
+```bash
+kubectl -n datasentinel port-forward service/connect 8083:8083
+# In a second terminal
+DS_CDC_CONNECT_URL=http://127.0.0.1:8083 datasentinel cdc
+```
+
+Override `DS_CDC_CONNECTOR_NAME`, `DS_CDC_DATABASE`, `DS_CDC_HOST`, `DS_CDC_PORT`, `DS_CDC_USER`,
+`DS_CDC_TABLES` (comma-separated), `DS_CDC_SLOT`, `DS_CDC_TOPIC_PREFIX`, or `DS_CDC_WAIT_SECONDS`
+as needed. Database host and port are resolved by the Connect worker. Keep the slot and topic prefix
+stable across restarts. Running the command again leaves an identical connector configuration in place.
 
 The Compose credentials are local development defaults; override them with `DS_PG_PASSWORD` and
 `DS_S3_SECRET`.

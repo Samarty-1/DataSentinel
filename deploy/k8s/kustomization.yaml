@@ -14,6 +14,7 @@ resources:
   - kafka.yaml
   - s3.yaml
   - connect.yaml
+  - cdc.yaml
   - datasentinel.yaml
 secretGenerator:
   - name: datasentinel-secrets
