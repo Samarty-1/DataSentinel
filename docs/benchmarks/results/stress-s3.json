@@ -1,0 +1,922 @@
+{
+  "tag": "s3",
+  "scenarios": [
+    {
+      "scenario": "baseline",
+      "description": "the conditions every held-out campaign so far was run in",
+      "seed": 9001,
+      "faults": 17,
+      "recall": 0.8823529411764706,
+      "alert_precision": 0.9202453987730062,
+      "false_incidents_per_day": 0.21483375959079282,
+      "median_latency_hours": 0.0,
+      "top1": 0.8,
+      "top3": 0.9333333333333333,
+      "top3_overlapping": 0.8333333333333334,
+      "planner_valid": 0.7058823529411765,
+      "always_escalate": 0.7058823529411765,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/2",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "2/2",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "2/2",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "0/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "wrong": 1,
+          "missed": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "wrong": 1,
+          "correct": 1
+        },
+        "late_arrival": {
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 2
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "wrong": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "missed": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "low_traffic",
+      "description": "a quarter of the usual orders: sparse, noisy hourly counts",
+      "seed": 9002,
+      "faults": 15,
+      "recall": 0.9333333333333333,
+      "alert_precision": 0.8525179856115108,
+      "false_incidents_per_day": 0.1994459833795014,
+      "median_latency_hours": 1.0,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.9333333333333333,
+      "always_escalate": 0.7333333333333333,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "0/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "2/2",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "missed": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 2
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "high_traffic",
+      "description": "four times the usual orders",
+      "seed": 9003,
+      "faults": 19,
+      "recall": 1.0,
+      "alert_precision": 0.9604651162790697,
+      "false_incidents_per_day": 0.12990527740189445,
+      "median_latency_hours": 1.0,
+      "top1": 0.8421052631578947,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.8947368421052632,
+      "always_escalate": 0.6842105263157895,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "2/2",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "2/2",
+        "late_arrival": "2/2",
+        "null_injection": "2/2",
+        "resource_pressure": "2/2",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1,
+          "wrong": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 2
+        },
+        "late_arrival": {
+          "wrong": 1,
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 2
+        },
+        "resource_pressure": {
+          "correct": 2
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "sales_peaks",
+      "description": "weekly 3x rushes and a monthly 5x sale day, declared to the platform in advance",
+      "seed": 9004,
+      "faults": 16,
+      "recall": 0.9375,
+      "alert_precision": 0.7774390243902439,
+      "false_incidents_per_day": 0.23587223587223588,
+      "median_latency_hours": 0.0,
+      "top1": 0.8666666666666667,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.9375,
+      "always_escalate": 0.75,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "2/2",
+        "schema_drift": "1/1",
+        "stuck_partition": "2/2",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "0/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 2
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 2
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "missed": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "sales_peaks_undeclared",
+      "description": "the same sales peaks, without telling the platform when they are",
+      "seed": 9005,
+      "faults": 20,
+      "recall": 1.0,
+      "alert_precision": 0.4232142857142857,
+      "false_incidents_per_day": 0.29739776951672864,
+      "median_latency_hours": 1.0,
+      "top1": 0.85,
+      "top3": 0.95,
+      "top3_overlapping": 0.9166666666666666,
+      "planner_valid": 0.95,
+      "always_escalate": 0.7,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "1/1",
+        "duplicate_events": "2/2",
+        "invalid_values": "3/3",
+        "late_arrival": "2/2",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "3/3"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 2
+        },
+        "invalid_values": {
+          "correct": 3
+        },
+        "late_arrival": {
+          "correct": 2
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "wrong": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 3
+        }
+      }
+    },
+    {
+      "scenario": "fast_growth",
+      "description": "orders grow 2 % a day (about 80 % a month) instead of 0.2 %",
+      "seed": 9006,
+      "faults": 16,
+      "recall": 1.0,
+      "alert_precision": 0.93359375,
+      "false_incidents_per_day": 0.09266409266409266,
+      "median_latency_hours": 0.5,
+      "top1": 0.875,
+      "top3": 0.9375,
+      "top3_overlapping": 1.0,
+      "planner_valid": 1.0,
+      "always_escalate": 0.625,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "2/2",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "2/2",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 2
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 2
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "noisy_lateness",
+      "description": "15 % of events naturally late by 2-10 hours (2 % by 1-6 normally)",
+      "seed": 9007,
+      "faults": 21,
+      "recall": 1.0,
+      "alert_precision": 0.8835978835978836,
+      "false_incidents_per_day": 0.3263288009888751,
+      "median_latency_hours": 1.0,
+      "top1": 0.8571428571428571,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 1.0,
+      "always_escalate": 0.6666666666666666,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "2/2",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "2/2",
+        "stuck_partition": "1/1",
+        "task_crash": "3/3",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "2/2",
+        "volume_drop": "3/3"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "correct": 2
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 2
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 3
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1
+        },
+        "value_drift": {
+          "correct": 2
+        },
+        "volume_drop": {
+          "correct": 3
+        }
+      }
+    },
+    {
+      "scenario": "dense_overlap",
+      "description": "most faults share their window with a second fault",
+      "seed": 9008,
+      "faults": 22,
+      "recall": 1.0,
+      "alert_precision": 0.9325581395348838,
+      "false_incidents_per_day": 0.181360201511335,
+      "median_latency_hours": 1.0,
+      "top1": 0.7272727272727273,
+      "top3": 0.9090909090909091,
+      "top3_overlapping": 0.875,
+      "planner_valid": 0.9545454545454546,
+      "always_escalate": 0.6818181818181818,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "2/2",
+        "category_shift": "2/2",
+        "duplicate_events": "3/3",
+        "invalid_values": "1/1",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "4/4",
+        "value_drift": "1/1",
+        "volume_drop": "2/2"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 2
+        },
+        "category_shift": {
+          "correct": 2
+        },
+        "duplicate_events": {
+          "correct": 3
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "wrong": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 4
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 2
+        }
+      }
+    },
+    {
+      "scenario": "short_faults",
+      "description": "faults of 1-2 hours",
+      "seed": 9009,
+      "faults": 18,
+      "recall": 0.8888888888888888,
+      "alert_precision": 0.8514851485148515,
+      "false_incidents_per_day": 0.21132075471698114,
+      "median_latency_hours": 1.0,
+      "top1": 1.0,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.8333333333333334,
+      "always_escalate": 0.7222222222222222,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "2/2",
+        "duplicate_events": "2/2",
+        "invalid_values": "1/1",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/3",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 2
+        },
+        "duplicate_events": {
+          "correct": 2
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "wrong": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 1,
+          "missed": 2
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "long_faults",
+      "description": "faults of 12-24 hours",
+      "seed": 9010,
+      "faults": 17,
+      "recall": 1.0,
+      "alert_precision": 0.932,
+      "false_incidents_per_day": 0.35443037974683544,
+      "median_latency_hours": 0.0,
+      "top1": 0.8823529411764706,
+      "top3": 0.9411764705882353,
+      "top3_overlapping": 0.8333333333333334,
+      "planner_valid": 0.8823529411764706,
+      "always_escalate": 0.7058823529411765,
+      "unwarranted_changes": 1,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "2/2",
+        "late_arrival": "1/1",
+        "null_injection": "1/1",
+        "resource_pressure": "1/1",
+        "schema_drift": "1/1",
+        "stuck_partition": "1/1",
+        "task_crash": "2/2",
+        "task_slowdown": "2/2",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "unwarranted_change": 1
+        },
+        "invalid_values": {
+          "correct": 2
+        },
+        "late_arrival": {
+          "correct": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 2
+        },
+        "task_slowdown": {
+          "correct": 2
+        },
+        "timestamp_shift": {
+          "wrong": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "packed_faults",
+      "description": "a fault every 8-16 hours instead of every 30-54",
+      "seed": 9011,
+      "faults": 17,
+      "recall": 0.9411764705882353,
+      "alert_precision": 0.9148936170212766,
+      "false_incidents_per_day": 0.17690417690417692,
+      "median_latency_hours": 1.0,
+      "top1": 0.8125,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.9411764705882353,
+      "always_escalate": 0.7647058823529411,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "1/1",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "0/1",
+        "null_injection": "2/2",
+        "resource_pressure": "1/1",
+        "schema_drift": "2/2",
+        "stuck_partition": "1/1",
+        "task_crash": "1/1",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "2/2",
+        "value_drift": "1/1",
+        "volume_drop": "1/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "correct": 1
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "missed": 1
+        },
+        "null_injection": {
+          "correct": 2
+        },
+        "resource_pressure": {
+          "correct": 1
+        },
+        "schema_drift": {
+          "correct": 2
+        },
+        "stuck_partition": {
+          "correct": 1
+        },
+        "task_crash": {
+          "correct": 1
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "correct": 2
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "correct": 1
+        }
+      }
+    },
+    {
+      "scenario": "short_calibration",
+      "description": "one week of fault-free history instead of three",
+      "seed": 9012,
+      "faults": 19,
+      "recall": 0.8947368421052632,
+      "alert_precision": 0.94579945799458,
+      "false_incidents_per_day": 0.09716599190283401,
+      "median_latency_hours": 0.0,
+      "top1": 0.7647058823529411,
+      "top3": 1.0,
+      "top3_overlapping": 1.0,
+      "planner_valid": 0.7368421052631579,
+      "always_escalate": 0.6842105263157895,
+      "unwarranted_changes": 0,
+      "per_kind_detected": {
+        "bad_transformation": "2/2",
+        "category_shift": "1/1",
+        "duplicate_events": "1/1",
+        "invalid_values": "1/1",
+        "late_arrival": "0/1",
+        "null_injection": "1/1",
+        "resource_pressure": "2/2",
+        "schema_drift": "1/1",
+        "stuck_partition": "3/3",
+        "task_crash": "2/2",
+        "task_slowdown": "1/1",
+        "timestamp_shift": "1/1",
+        "value_drift": "1/1",
+        "volume_drop": "0/1"
+      },
+      "planner_per_kind": {
+        "bad_transformation": {
+          "wrong": 2
+        },
+        "category_shift": {
+          "correct": 1
+        },
+        "duplicate_events": {
+          "correct": 1
+        },
+        "invalid_values": {
+          "correct": 1
+        },
+        "late_arrival": {
+          "missed": 1
+        },
+        "null_injection": {
+          "correct": 1
+        },
+        "resource_pressure": {
+          "correct": 2
+        },
+        "schema_drift": {
+          "correct": 1
+        },
+        "stuck_partition": {
+          "correct": 3
+        },
+        "task_crash": {
+          "correct": 2
+        },
+        "task_slowdown": {
+          "correct": 1
+        },
+        "timestamp_shift": {
+          "wrong": 1
+        },
+        "value_drift": {
+          "correct": 1
+        },
+        "volume_drop": {
+          "missed": 1
+        }
+      }
+    }
+  ]
+}

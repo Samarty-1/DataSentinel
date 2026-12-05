@@ -400,7 +400,7 @@ evidence ranker.
    false.
 4. Undeclared sales peaks (precision 0.38 in `s2`), crashed tasks under stress (10/19 in `s2`; 42
    of 46 on the normal campaigns), `bad_transformation` blamed on its source (15/20 in `s2`). A
-   new stress run with the current system is due.
+   round-18 [stress run s3](benchmarks/RESULTS.md#stress-run-s3) is complete.
 5. Live check of the in-cluster CDC Job (needs Docker Desktop Kubernetes); score online proposals against ground truth and make the hourly re-scoring incremental.
 
 ## Commits
