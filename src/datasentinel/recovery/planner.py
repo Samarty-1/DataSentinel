@@ -54,7 +54,7 @@ RECHECK_AFTER = timedelta(hours=18)
 RETURNED = 0.5
 # A steady increase can accumulate more than the entire shortfall without any delayed records.
 # Require a catch-up burst during the recheck before treating the source as recovered.
-RECHECK_REQUIRES_BURST = False
+RECHECK_REQUIRES_BURST = True
 # Count the deficit for as long as the counts stay below usual, not only while the incident lasts:
 # an incident can be an hour long while the source sends too little for several (trial 24).
 EXTEND_SHORTFALL = True
@@ -79,6 +79,9 @@ TASK_TIMING = True
 # explanations (re-sent records, delayed records, a shortfall that came back) as if the source were
 # the top hypothesis (trial 26): the ranker cannot always tell a source from the task reading it.
 TASK_SOURCE = True
+# A task's failure cannot change what was written before it ran: alerts on its inputs are not
+# explained by a repair of the task and are escalated with the rest of the incident (trial 32).
+UPSTREAM_UNEXPLAINED = True
 
 
 def _days(start: datetime, end: datetime) -> list[date]:
@@ -552,8 +555,13 @@ def task_scope(lineage: LineageGraph, task_id: str) -> set[str]:
 
 
 def unexplained(incident: DetectedIncident, task_id: str, lineage: LineageGraph) -> list[Alert]:
-    """Alerts outside the task's lineage: nothing the task did can have caused them."""
-    scope = task_scope(lineage, task_id)
+    """Alerts outside the task's lineage: nothing the task did can have caused them.
+
+    With ``UPSTREAM_UNEXPLAINED`` the task's inputs count as outside too: a failed or misbehaving
+    run cannot change what was written before it ran.
+    """
+    node = f"task:{task_id}"
+    scope = lineage.downstream(node) | {node} if UPSTREAM_UNEXPLAINED else task_scope(lineage, task_id)
     return [a for a in incident.alerts if a.entity not in scope]
 
 

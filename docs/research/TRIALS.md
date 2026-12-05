@@ -1779,3 +1779,100 @@ Raw output: `docs/benchmarks/results/trial31/`.
 
 Not addressed: the 7 overlapping misses beside resource pressure (shared compute is already
 explained away; these stay crowded), the 7 ranking misses and the 4 split by grouping.
+
+## Trial 32: round 18, rule planner (2026-12-05)
+
+Baseline: main `a1f7dfd` (round 17). Development data: every seen campaign on disk, the 30 earlier
+ones plus `tune14`, `heldout14a`, `heldout14b`, `tune15`, `heldout15a` and `heldout15b` (36
+campaigns, 1,264 faults, 21 days of calibration). `round17a` and `round17b` are no longer on disk
+and are not included. Nothing from `tune18`, `heldout18a` or `heldout18b` was read.
+
+### Where the planner goes wrong (development, round-17 planner)
+
+1,141 of 1,264 decisions are correct (composite), 8 are unwarranted changes, 80 are wrong and 35
+faults are not detected. Strict scoring finds 29 unwarranted changes; 21 of them are repair plans
+that also escalate, and the target-attributed score finds 17 of those 21 aim their repair at
+another fault in the same incident. Of the 96 decisions that are wrong under composite or
+attributed scoring:
+
+| Group | Decisions | Why |
+|---|---:|---|
+| Late arrival escalated | 23 | 14 show no burst and under half the shortfall back after 18 h; 6 share the source's lineage with alerts that changed values (4 of them a gold ratio such as `captured_per_order`); 3 are ranked on shared compute |
+| Bad transformation blamed on a source or shared compute | 17 | The ranker puts a source or `infra:compute` first. In 11 of 15 source cases the source's bronze values also moved or the fault shows only on a gold measure |
+| Repeated records escalated | 12 | Mostly overlapping a bad transformation on the same source, or ranked on shared compute |
+| Volume drop monitored as delayed | 11 | The counts after the incident exceed the deficit without a catch-up burst |
+| Composite unwarranted change | 8 | Rebuilds or reruns for another task's fault |
+| Composite correct, attributed wrong | 8 | The repair is right for a paired fault, but the fault's own alerts sit inside the repaired task's lineage, so they are not escalated |
+| Other | 17 | Crashes, value drift, timestamp shifts and null injections ranked on the wrong task |
+
+### Candidates
+
+- **`UPSTREAM_UNEXPLAINED` (new).** A repair plan for a task escalates the incident's alerts
+  outside that task's lineage (trial 21). The lineage included the task's inputs, but a failed or
+  misbehaving run cannot change what was written before it ran. With the flag, alerts on the
+  task's inputs are escalated with the rest.
+- **`RECHECK_REQUIRES_BURST` (round 17's recovery candidate, re-tested).** A source shortfall is
+  monitored as delayed only if a catch-up burst follows it. Round 17 left it off after it tied on
+  its 30-fault fresh pair. Its development gains below include campaigns round 17 developed it on.
+
+Rejected on development and removed from the code (negative results):
+
+- **Cap on the returned fraction** (monitor only if at most twice the shortfall came back). It
+  assumed delayed records return once, so a much larger "return" is the source running high. False:
+  8 true late arrivals return 2.2 to 6 times the measured shortfall, because the deficit is
+  measured against a usual level that the catch-up overshoots. Composite 1,141 → 1,136.
+- **Rebuild the silver task when the top hypothesis is a source** whose bronze values did not move
+  but its silver values did. It catches 4 bad transformations, but each incident also holds another
+  fault on the same source (repeated records three times, a schema change once), and the rebuild is
+  an unwarranted change for that fault: composite correct 1,141 → 1,144 but composite unwarranted
+  8 → 12, strict unwarranted 29 → 33.
+
+### Development result (36 campaigns, 1,264 faults)
+
+| Variant | Correct | Unwarranted | Strict correct | Strict unwarranted | Attributed correct | Unwarranted targets |
+|---|---:|---:|---:|---:|---:|---:|
+| Round-17 planner | 1,141 | 8 | 1,120 | 29 | 1,134 | 0 |
+| `RECHECK_REQUIRES_BURST` | 1,146 | 8 | 1,125 | 29 | 1,139 | 0 |
+| `UPSTREAM_UNEXPLAINED` | 1,142 | 7 | 1,120 | 29 | 1,134 | 0 |
+| Both | 1,147 | 7 | 1,125 | 29 | 1,139 | 0 |
+
+The burst requirement turns 8 monitored volume drops into escalations (right) and 3 late arrivals
+into escalations (wrong). The upstream rule turns one unwarranted gold rerun (`heldout3-005b`) into
+a rerun plus an escalation. Both flags are set on, as the rule below adopts both on these
+campaigns. The gain is small, and most of it is a flag that already tied once on fresh data.
+
+**Selection rule, fixed now** (`scripts/select_trial32.py`): each flag passes alone against the
+round-17 planner if, pooled over the 36 development campaigns and `tune18`, composite correct
+decisions rise, composite and strict unwarranted changes do not rise, strict and target-attributed
+correct decisions do not fall, and distinct unwarranted plan targets do not rise. Passing flags are
+adopted together if their combination passes too, otherwise the single passing flag with the most
+composite correct decisions. Flags that do not pass are set off before held-out scoring.
+
+Replay: `python scripts/replay_planner_variants.py cache <camps> --var var --cache <dir>`, then
+`... run <camps> --var var --cache <dir> --variants scripts/trial32_variants.json --out <dir>
+--trial 32`, then `python scripts/select_trial32.py <dir> <camps>`. Development rows:
+`docs/benchmarks/results/recovery32/`.
+
+### Trial 32: tune18 and the decision (2026-12-05)
+
+`tune18` (34 faults, generated from `a1f7dfd` before any round-18 code) was scored once with all four
+variants (`docs/benchmarks/results/recovery32/recovery-tune18-trial32.json`).
+
+| Variant | `tune18` correct / unwarranted | Strict correct / unwarranted | Attributed correct | Pooled with development: correct / unwarranted / strict / attributed |
+|---|---|---|---:|---|
+| Round-17 planner | 31 / 0 | 30 / 1 | 31 | 1,172 / 8 / 1,150 (30) / 1,165 |
+| `RECHECK_REQUIRES_BURST` | 31 / 0 | 30 / 1 | 31 | 1,177 / 8 / 1,155 (30) / 1,170 |
+| `UPSTREAM_UNEXPLAINED` | 31 / 0 | 30 / 1 | 31 | 1,173 / 7 / 1,150 (30) / 1,165 |
+| Both | 31 / 0 | 30 / 1 | 31 | 1,178 / 7 / 1,155 (30) / 1,170 |
+
+**Neither flag changed any `tune18` decision.** The committed rule pools development and `tune18`,
+so it adopts both flags on their development gain; both stay on for the held-out pair. On `tune18`
+alone the rule would reject both (no gain). The evidence for the two flags is therefore entirely
+the development campaigns, which earlier rounds were also tuned on, and for
+`RECHECK_REQUIRES_BURST` it is the second fresh set in a row where it changed nothing.
+
+The `tune18` misses are the patterns listed above: a late arrival escalated as a source problem
+(`tune18-000`), a bad transformation blamed on its source (`tune18-008b`), a schema drift whose
+rerun-and-escalate plan is correct except under strict scoring (`tune18-001`), and one late arrival
+not detected (`tune18-021`).
+
